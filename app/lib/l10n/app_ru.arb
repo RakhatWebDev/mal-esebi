@@ -1,7 +1,968 @@
 {
   "@@locale": "ru",
   "appTitle": "Мал есебі",
-  "@appTitle": {"description": "Product name, the same in both languages"},
+  "@appTitle": {
+    "description": "Product name, the same in both languages"
+  },
   "appTagline": "Учёт скота",
-  "@appTagline": {"description": "One-line description under the product name"}
+  "@appTagline": {
+    "description": "One-line description under the product name"
+  },
+  "navLabel": "Разделы",
+  "@navLabel": {
+    "description": "Screen reader label of the bottom bar"
+  },
+  "tabToday": "Сегодня",
+  "@tabToday": {
+    "description": "Bottom bar and screen title"
+  },
+  "tabHerd": "Стадо",
+  "@tabHerd": {
+    "description": "Bottom bar and screen title"
+  },
+  "tabWeigh": "Вес",
+  "@tabWeigh": {
+    "description": "Bottom bar"
+  },
+  "tabAdd": "Добавить",
+  "@tabAdd": {
+    "description": "Bottom bar"
+  },
+  "tabHay": "Сено",
+  "@tabHay": {
+    "description": "Bottom bar"
+  },
+  "languageSwitch": "ҚАЗ",
+  "@languageSwitch": {
+    "description": "Button that switches to the other language, named in that language"
+  },
+  "languageSwitchLabel": "Қазақ тіліне ауысу",
+  "@languageSwitchLabel": {
+    "description": "Screen reader label of languageSwitch, in the language it switches to"
+  },
+  "groupPlural": "{group, select, cow{Коровы} bull{Быки} heifer{Тёлки} steer{Бычки} calf{Телята до года} sheep{Овцы} other{Другие}}",
+  "@groupPlural": {
+    "description": "Name of a group; group is an AnimalGroup code",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSingle": "{group, select, cow{Корова} bull{Бык} heifer{Тёлка} steer{Бычок} calf{Телёнок} sheep{Овца} other{Животное}}",
+  "@groupSingle": {
+    "description": "One animal of a group; group is an AnimalGroup code",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "breedDefault": "казахская белоголовая",
+  "@breedDefault": {
+    "description": "Breed of cattle when no other is given"
+  },
+  "valueKg": "{kg} кг",
+  "@valueKg": {
+    "description": "A weight; kg is already formatted",
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "valueTonnes": "{tonnes} т",
+  "@valueTonnes": {
+    "description": "An amount of hay; tonnes is already formatted",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "valueDays": "{days} дн.",
+  "@valueDays": {
+    "description": "A number of days; days is already formatted",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Сохранить",
+  "@save": {
+    "description": "Button"
+  },
+  "cancel": "Отмена",
+  "@cancel": {
+    "description": "Button"
+  },
+  "deleteConfirm": "Точно удалить?",
+  "@deleteConfirm": {
+    "description": "Replaces the delete button after the first tap"
+  },
+  "doneSaved": "Сохранено",
+  "@doneSaved": {
+    "description": "Short message at the bottom"
+  },
+  "doneDeleted": "Удалено",
+  "@doneDeleted": {
+    "description": "Short message at the bottom"
+  },
+  "back": "Назад",
+  "@back": {
+    "description": "Screen reader label of the back button"
+  },
+  "syncSaved": "Сохранено",
+  "@syncSaved": {
+    "description": "Everything is on the server"
+  },
+  "syncLocalOnly": "Только на этом телефоне",
+  "@syncLocalOnly": {
+    "description": "The farm is not on the server yet"
+  },
+  "syncOffline": "{count, plural, =0{Нет сети} one{Нет сети · {count} ждёт} other{Нет сети · {count} ждут}}",
+  "@syncOffline": {
+    "description": "No network; count changes wait to be sent",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "syncSending": "{count, plural, =0{Подключение…} other{Отправка · {count}}}",
+  "@syncSending": {
+    "description": "Sync is running; count is 0 when there is nothing to send",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "syncFailed": "Не сохранилось: {count}",
+  "@syncFailed": {
+    "description": "Changes that the server refused",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayTotal": "Всего голов",
+  "@todayTotal": {
+    "description": "Label of the head count"
+  },
+  "todayWeigh": "Пора взвесить: {count}",
+  "@todayWeigh": {
+    "description": "Task card title",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayWeighHint": "Не взвешивали больше 30 дней или ни разу",
+  "@todayWeighHint": {
+    "description": "Task card text"
+  },
+  "todayOpenList": "Открыть список",
+  "@todayOpenList": {
+    "description": "Task card link"
+  },
+  "todayHayLasts": "Сена хватит на {days} дн.",
+  "@todayHayLasts": {
+    "description": "Task card title; days is already formatted",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "todayHayShort": "На {days} дн. не хватает {tonnes} т",
+  "@todayHayShort": {
+    "description": "Task card text; both values are already formatted",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "todayHayEnough": "Запаса хватает на {days} дн.",
+  "@todayHayEnough": {
+    "description": "Task card text; days is already formatted",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "todayHayNoStock": "Сено: впишите запас",
+  "@todayHayNoStock": {
+    "description": "Task card title when the stock is 0"
+  },
+  "todayHayDaily": "Расход сейчас {tonnes} т в день",
+  "@todayHayDaily": {
+    "description": "Task card text; tonnes is already formatted",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "todayOpenHay": "Открыть расчёт",
+  "@todayOpenHay": {
+    "description": "Task card link"
+  },
+  "todayApprox": "Возраст примерно: {count}",
+  "@todayApprox": {
+    "description": "Task card title",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayApproxHint": "Впишите дату рождения, когда узнаете",
+  "@todayApproxHint": {
+    "description": "Task card text"
+  },
+  "todayPending": "Ждут отправки: {count}",
+  "@todayPending": {
+    "description": "Task card title",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayPendingHint": "Отправятся сами, когда появится сеть",
+  "@todayPendingHint": {
+    "description": "Task card text"
+  },
+  "todayTagConflict": "Бирка № {tag} заведена дважды",
+  "@todayTagConflict": {
+    "description": "Task card title: two animals have the same tag",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "todayTagConflictHint": "Проверьте обоих животных и исправьте номер у одного",
+  "@todayTagConflictHint": {
+    "description": "Task card text"
+  },
+  "todayExamples": "В списке есть примеры: {count}. Удалите их, когда начнёте вести своё стадо.",
+  "@todayExamples": {
+    "description": "Banner about example animals",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayExamplesDelete": "Удалить примеры",
+  "@todayExamplesDelete": {
+    "description": "Button in the banner"
+  },
+  "emptyTitle": "Стадо пока пустое",
+  "@emptyTitle": {
+    "description": "Shown when there are no animals"
+  },
+  "emptyHint": "Добавьте первое животное или сразу целую группу по номерам бирок.",
+  "@emptyHint": {
+    "description": "Text under emptyTitle"
+  },
+  "emptyAddOne": "Добавить животное",
+  "@emptyAddOne": {
+    "description": "Button"
+  },
+  "emptyAddMany": "Добавить группой",
+  "@emptyAddMany": {
+    "description": "Button"
+  },
+  "herdSearch": "Поиск по номеру бирки",
+  "@herdSearch": {
+    "description": "Label of the search field"
+  },
+  "herdSearchHint": "Например, 0412",
+  "@herdSearchHint": {
+    "description": "Placeholder of the search field"
+  },
+  "filterAll": "Все",
+  "@filterAll": {
+    "description": "Filter"
+  },
+  "filterWeigh": "Пора взвесить",
+  "@filterWeigh": {
+    "description": "Filter"
+  },
+  "filterApprox": "Возраст примерно",
+  "@filterApprox": {
+    "description": "Filter"
+  },
+  "herdMore": "Показать ещё ({count})",
+  "@herdMore": {
+    "description": "Button that shows the next page; count is how many animals are not shown yet",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "herdNothing": "Ничего не найдено",
+  "@herdNothing": {
+    "description": "Empty search result"
+  },
+  "herdExample": "пример",
+  "@herdExample": {
+    "description": "Mark on an example animal"
+  },
+  "animalTitle": "№ {tag}",
+  "@animalTitle": {
+    "description": "Tag number",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "animalBackToHerd": "Назад к стаду",
+  "@animalBackToHerd": {
+    "description": "Link"
+  },
+  "animalMother": "Мать: № {tag}",
+  "@animalMother": {
+    "description": "Tag of the mother",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "ageLabel": "Возраст",
+  "@ageLabel": {
+    "description": "Label"
+  },
+  "ageYears": "{count, plural, one{{count} год} few{{count} года} many{{count} лет} other{{count} года}}",
+  "@ageYears": {
+    "description": "Full years of age",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "ageMonths": "{count, plural, other{{count} мес}}",
+  "@ageMonths": {
+    "description": "Months of age on top of full years",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "ageLessThanMonth": "меньше месяца",
+  "@ageLessThanMonth": {
+    "description": "Age under one month"
+  },
+  "ageApprox": "примерно {age}",
+  "@ageApprox": {
+    "description": "Age entered by hand; age is made of ageYears and ageMonths",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "ageUnknown": "не указан",
+  "@ageUnknown": {
+    "description": "Age is not known"
+  },
+  "bornOn": "Дата рождения {date}",
+  "@bornOn": {
+    "description": "date is already formatted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bornApprox": "Дата рождения примерная",
+  "@bornApprox": {
+    "description": "Shown instead of bornOn when the age was entered by hand"
+  },
+  "bornUnknown": "Дата рождения не указана",
+  "@bornUnknown": {
+    "description": "Shown instead of bornOn"
+  },
+  "weightLabel": "Вес",
+  "@weightLabel": {
+    "description": "Label"
+  },
+  "weightNone": "не измерен",
+  "@weightNone": {
+    "description": "No weighings yet"
+  },
+  "weightSource": "{source, select, scale{с весов} photo{по фото} manual_estimate{на глаз} other{другое}}",
+  "@weightSource": {
+    "description": "How the weight was found; source is a WeighingSource code",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "weightRange": "{low}–{high} кг",
+  "@weightRange": {
+    "description": "Range of a weight found by photo; both values are already formatted",
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "weightGain": "{kg} кг за {days} дн. · {perDay} кг в день",
+  "@weightGain": {
+    "description": "Change since the previous weighing; kg has its sign, all values are already formatted",
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      },
+      "perDay": {
+        "type": "String"
+      }
+    }
+  },
+  "weightHistory": "История веса",
+  "@weightHistory": {
+    "description": "Section title"
+  },
+  "weightAdd": "Вписать вес с весов",
+  "@weightAdd": {
+    "description": "Section title"
+  },
+  "weightDelete": "Удалить",
+  "@weightDelete": {
+    "description": "Deletes one weighing"
+  },
+  "animalEdit": "Изменить данные",
+  "@animalEdit": {
+    "description": "Button"
+  },
+  "animalDelete": "Удалить животное",
+  "@animalDelete": {
+    "description": "Button"
+  },
+  "addTitle": "Новое животное",
+  "@addTitle": {
+    "description": "Screen title"
+  },
+  "editTitle": "Изменить данные",
+  "@editTitle": {
+    "description": "Screen title"
+  },
+  "addOne": "Одно животное",
+  "@addOne": {
+    "description": "Switch"
+  },
+  "addMany": "Группой",
+  "@addMany": {
+    "description": "Switch"
+  },
+  "fieldTag": "Номер бирки",
+  "@fieldTag": {
+    "description": "Field"
+  },
+  "fieldSpeciesSex": "Вид и пол",
+  "@fieldSpeciesSex": {
+    "description": "Field"
+  },
+  "species": "{species, select, cattle{КРС} sheep{Овца} other{Другой вид}}",
+  "@species": {
+    "description": "Choice; species is a Species code",
+    "placeholders": {
+      "species": {
+        "type": "String"
+      }
+    }
+  },
+  "sex": "{sex, select, f{Самка} m{Самец} other{Не указан}}",
+  "@sex": {
+    "description": "Choice; sex is a Sex code",
+    "placeholders": {
+      "sex": {
+        "type": "String"
+      }
+    }
+  },
+  "ageByDate": "Дата рождения",
+  "@ageByDate": {
+    "description": "Switch and field"
+  },
+  "ageByHand": "Вписать самому",
+  "@ageByHand": {
+    "description": "Switch"
+  },
+  "fieldYears": "Лет",
+  "@fieldYears": {
+    "description": "Field"
+  },
+  "fieldMonths": "Месяцев",
+  "@fieldMonths": {
+    "description": "Field"
+  },
+  "ageByHandHint": "Возраст будет помечен «примерно» и дальше считается сам. Точную дату можно вписать позже.",
+  "@ageByHandHint": {
+    "description": "Text under the age fields"
+  },
+  "fieldMother": "Номер бирки матери, если известен",
+  "@fieldMother": {
+    "description": "Field"
+  },
+  "fieldMotherHint": "Не указан",
+  "@fieldMotherHint": {
+    "description": "Placeholder of fieldMother"
+  },
+  "fieldFirstWeight": "Вес с весов, кг (если взвешивали)",
+  "@fieldFirstWeight": {
+    "description": "Field"
+  },
+  "fieldFromTag": "С бирки №",
+  "@fieldFromTag": {
+    "description": "Field: first tag of the group"
+  },
+  "fieldCount": "Сколько голов",
+  "@fieldCount": {
+    "description": "Field"
+  },
+  "addManyHint": "Номера идут подряд. Бирки, которые уже есть в стаде, будут пропущены.",
+  "@addManyHint": {
+    "description": "Text under the group fields"
+  },
+  "addManySubmit": "Добавить группу",
+  "@addManySubmit": {
+    "description": "Button"
+  },
+  "doneAdded": "№ {tag} добавлено",
+  "@doneAdded": {
+    "description": "Short message at the bottom",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "doneAddedMany": "{skipped, plural, =0{Добавлено: {added}} other{Добавлено: {added}, пропущено: {skipped}}}",
+  "@doneAddedMany": {
+    "description": "Short message at the bottom; skipped tags were already in the herd",
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "skipped": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "weighTitle": "Взвешивание",
+  "@weighTitle": {
+    "description": "Screen title"
+  },
+  "fieldKg": "Вес, кг",
+  "@fieldKg": {
+    "description": "Field"
+  },
+  "fieldDate": "Дата",
+  "@fieldDate": {
+    "description": "Field"
+  },
+  "weighSave": "Сохранить вес",
+  "@weighSave": {
+    "description": "Button"
+  },
+  "weighByPhoto": "По фото",
+  "@weighByPhoto": {
+    "description": "Button, only on an iPhone Pro"
+  },
+  "weighPhotoHint": "Вес по фото появится в приложении для iPhone Pro. Пока вписывайте вес с весов.",
+  "@weighPhotoHint": {
+    "description": "Shown on phones that cannot weigh by photo"
+  },
+  "weighedToday": "Взвешено сегодня: {count}",
+  "@weighedToday": {
+    "description": "Section title",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doneWeighed": "№ {tag}: {kg} кг сохранено",
+  "@doneWeighed": {
+    "description": "Short message at the bottom; kg is already formatted",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      },
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "calibrationTitle": "Снять фото для точности?",
+  "@calibrationTitle": {
+    "description": "Offered after a weighing on scales, only on an iPhone Pro"
+  },
+  "calibrationTake": "Снять фото",
+  "@calibrationTake": {
+    "description": "Button"
+  },
+  "calibrationSkip": "Пропустить",
+  "@calibrationSkip": {
+    "description": "Button"
+  },
+  "cameraHint": "{reason, select, noAnimal{Наведите камеру на корову} cropped{Корова должна быть в кадре целиком} covered{Корову что-то закрывает} legsHidden{Ноги должны быть видны} wrongAngle{Встаньте сбоку} tooClose{Отойдите дальше} tooFar{Подойдите ближе} poorDepth{Расстояние не измеряется, попробуйте в тени} other{Встаньте сбоку, в 2–4 метрах}}",
+  "@cameraHint": {
+    "description": "What to change while the frame is not green; reason is a RefusalReason name",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraHold": "Держите ровно, снимаю",
+  "@cameraHold": {
+    "description": "The frame is green, photos are being taken"
+  },
+  "cameraDistance": "{metres} м",
+  "@cameraDistance": {
+    "description": "Distance to the animal; metres is already formatted",
+    "placeholders": {
+      "metres": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRefused": "{reason, select, noAnimal{Переснимите: коровы не видно} cropped{Переснимите: корова не поместилась в кадр} covered{Переснимите: корову что-то закрывает} legsHidden{Переснимите: не видно ног} wrongAngle{Переснимите: снято не сбоку} tooClose{Переснимите: слишком близко} tooFar{Переснимите: слишком далеко} poorDepth{Переснимите: не удалось измерить расстояние} other{Переснимите: кадр не подходит}}",
+  "@cameraRefused": {
+    "description": "Shown instead of a weight; reason is a RefusalReason name",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRetake": "Переснять",
+  "@cameraRetake": {
+    "description": "Button"
+  },
+  "cameraLowAccuracy": "Точность низкая, лучше взвесить на весах",
+  "@cameraLowAccuracy": {
+    "description": "Shown next to a weight with a wide range"
+  },
+  "cameraNoAccess": "Нет доступа к камере. Разрешите его в настройках телефона.",
+  "@cameraNoAccess": {
+    "description": "Shown instead of the camera"
+  },
+  "cameraOpenSettings": "Открыть настройки",
+  "@cameraOpenSettings": {
+    "description": "Button that opens the phone settings"
+  },
+  "fieldCondition": "Упитанность",
+  "@fieldCondition": {
+    "description": "Field: body condition from 1 to 5"
+  },
+  "fieldConditionHint": "1 — худая, 5 — жирная. Можно не указывать.",
+  "@fieldConditionHint": {
+    "description": "Text under fieldCondition"
+  },
+  "hayTitle": "Расход сена",
+  "@hayTitle": {
+    "description": "Screen title"
+  },
+  "fieldDaysOnHay": "Дней на сене",
+  "@fieldDaysOnHay": {
+    "description": "Field"
+  },
+  "fieldStock": "Запас сена, тонн",
+  "@fieldStock": {
+    "description": "Field"
+  },
+  "hayGroup": "Группа",
+  "@hayGroup": {
+    "description": "Table header"
+  },
+  "hayHeads": "Голов",
+  "@hayHeads": {
+    "description": "Table header"
+  },
+  "hayNorm": "кг в день на голову",
+  "@hayNorm": {
+    "description": "Table header"
+  },
+  "hayPerDay": "Тонн в день",
+  "@hayPerDay": {
+    "description": "Table header"
+  },
+  "hayDaily": "Расход в день",
+  "@hayDaily": {
+    "description": "Result label"
+  },
+  "hayNeed": "Нужно на {days} дн.",
+  "@hayNeed": {
+    "description": "Result label; days is already formatted",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "hayLasts": "Запаса хватит на",
+  "@hayLasts": {
+    "description": "Result label, followed by valueDays"
+  },
+  "hayShort": "Не хватает {tonnes} т сена",
+  "@hayShort": {
+    "description": "Result; tonnes is already formatted",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "hayEnough": "Запаса хватает, остаток {tonnes} т",
+  "@hayEnough": {
+    "description": "Result; tonnes is already formatted",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "hayNormsHint": "Количество голов берётся из учёта. Норму на голову можно менять. Сейчас стоят примерные нормы, около 2 % от веса животного: замените их своими.",
+  "@hayNormsHint": {
+    "description": "Text under the table"
+  },
+  "startTitle": "Ваша ферма",
+  "@startTitle": {
+    "description": "Title of the first screen"
+  },
+  "startHint": "Создайте ферму, чтобы вести учёт с нескольких телефонов, или вступите по коду владельца. Можно начать и без этого.",
+  "@startHint": {
+    "description": "Text of the first screen"
+  },
+  "startCreate": "Создать ферму",
+  "@startCreate": {
+    "description": "Button"
+  },
+  "startJoin": "Вступить по коду",
+  "@startJoin": {
+    "description": "Button"
+  },
+  "startLater": "Позже",
+  "@startLater": {
+    "description": "Button"
+  },
+  "fieldFarmName": "Название фермы",
+  "@fieldFarmName": {
+    "description": "Field"
+  },
+  "fieldJoinCode": "Код приглашения",
+  "@fieldJoinCode": {
+    "description": "Field"
+  },
+  "joinSubmit": "Вступить",
+  "@joinSubmit": {
+    "description": "Button"
+  },
+  "doneFarmCreated": "Ферма создана. Код для работников: {code}",
+  "@doneFarmCreated": {
+    "description": "code is what workers type to join",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "doneJoined": "Вы подключены к ферме «{farm}»",
+  "@doneJoined": {
+    "description": "farm is the name of the farm",
+    "placeholders": {
+      "farm": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTitle": "Настройки",
+  "@settingsTitle": {
+    "description": "Screen title"
+  },
+  "settingsLanguage": "Язык",
+  "@settingsLanguage": {
+    "description": "Section title"
+  },
+  "settingsFarm": "Ферма",
+  "@settingsFarm": {
+    "description": "Section title"
+  },
+  "settingsJoinCode": "Код приглашения",
+  "@settingsJoinCode": {
+    "description": "Label"
+  },
+  "settingsJoinCodeShare": "Отправить код",
+  "@settingsJoinCodeShare": {
+    "description": "Button that opens the share sheet"
+  },
+  "settingsMembers": "Участники",
+  "@settingsMembers": {
+    "description": "Section title"
+  },
+  "memberRole": "{role, select, owner{Владелец} worker{Работник} other{Участник}}",
+  "@memberRole": {
+    "description": "role is a MemberRole code",
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsGroups": "Возраст групп",
+  "@settingsGroups": {
+    "description": "Section title"
+  },
+  "settingsCalfUntil": "Телята: до скольки месяцев",
+  "@settingsCalfUntil": {
+    "description": "Field"
+  },
+  "settingsSteerUntil": "Бычки: до скольки месяцев",
+  "@settingsSteerUntil": {
+    "description": "Field"
+  },
+  "settingsHeiferUntil": "Тёлки: до скольки месяцев",
+  "@settingsHeiferUntil": {
+    "description": "Field"
+  },
+  "settingsPhotosMobile": "Отправлять фото по мобильной сети",
+  "@settingsPhotosMobile": {
+    "description": "Switch; off means Wi-Fi only"
+  },
+  "settingsSyncNow": "Отправить сейчас",
+  "@settingsSyncNow": {
+    "description": "Button"
+  },
+  "settingsExport": "Выгрузить стадо в Excel",
+  "@settingsExport": {
+    "description": "Button"
+  },
+  "settingsBackup": "Сохранить резервную копию",
+  "@settingsBackup": {
+    "description": "Button"
+  },
+  "settingsRestore": "Восстановить из копии",
+  "@settingsRestore": {
+    "description": "Button"
+  },
+  "settingsRestoreConfirm": "Точно восстановить данные из копии?",
+  "@settingsRestoreConfirm": {
+    "description": "Question before restoring"
+  },
+  "settingsRecoveryKey": "Ключ восстановления",
+  "@settingsRecoveryKey": {
+    "description": "Label"
+  },
+  "settingsRecoveryKeyHint": "Он вернёт доступ к ферме на новом телефоне. Сохраните его и никому не показывайте.",
+  "@settingsRecoveryKeyHint": {
+    "description": "Text under settingsRecoveryKey"
+  },
+  "settingsModel": "Версия расчёта веса по фото: {version}",
+  "@settingsModel": {
+    "description": "version is the version of the weight model",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "failedTitle": "Не сохранилось",
+  "@failedTitle": {
+    "description": "Title of the list of changes that the server refused"
+  },
+  "failedRetry": "Отправить ещё раз",
+  "@failedRetry": {
+    "description": "Button"
+  },
+  "failedReason": "{code, select, invalid{В записи ошибка} forbidden{Это может сделать только владелец} not_found{Этой записи уже нет} other{Неизвестная ошибка}}",
+  "@failedReason": {
+    "description": "code is an OpErrorCode code",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "errorTagEmpty": "Впишите номер бирки",
+  "@errorTagEmpty": {
+    "description": "Form error"
+  },
+  "errorTagTaken": "Бирка № {tag} уже есть в стаде",
+  "@errorTagTaken": {
+    "description": "Form error",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "errorTagUnknown": "Бирки № {tag} нет в стаде",
+  "@errorTagUnknown": {
+    "description": "Form error",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "errorKg": "Впишите вес в килограммах, меньше 1500",
+  "@errorKg": {
+    "description": "Form error"
+  },
+  "errorCount": "Впишите количество от 1 до 300",
+  "@errorCount": {
+    "description": "Form error"
+  },
+  "errorJoinCode": "Код не подошёл. Проверьте его у владельца.",
+  "@errorJoinCode": {
+    "description": "Form error"
+  },
+  "errorNetwork": "Нужен интернет. Попробуйте, когда появится сеть.",
+  "@errorNetwork": {
+    "description": "Shown when an action cannot work offline"
+  },
+  "errorUnknown": "Что-то пошло не так. Попробуйте ещё раз.",
+  "@errorUnknown": {
+    "description": "Any other error"
+  }
 }
