@@ -1,6 +1,6 @@
 -- Creating a farm, joining it by code and moving to another phone.
 begin;
-select plan(36);
+select plan(46);
 
 delete from public.farms;
 insert into auth.users (id) values
@@ -23,6 +23,7 @@ select throws_ok($$ select public.join_farm('AAAAAA') $$, '42501', null, 'a farm
 select throws_ok($$ select public.create_recovery_key() $$, '42501', null, 'there is no recovery key without signing in');
 select throws_ok($$ select public.use_recovery_key('x') $$, '42501', null, 'a recovery key cannot be used without signing in');
 select throws_ok($$ select public.change_join_code('00000000-0000-7000-8000-0000000000a1') $$, '42501', null, 'the code cannot be changed without signing in');
+select throws_ok($$ select public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b0') $$, '42501', null, 'a member cannot be removed without signing in');
 
 -- Creating
 select pg_temp.sign_in('00000000-0000-4000-8000-0000000000a0');
@@ -117,6 +118,32 @@ select results_eq(
   $$ select user_id, role::text from public.farm_members where farm_id = '00000000-0000-7000-8000-0000000000a1' $$,
   $$ values ('00000000-0000-4000-8000-0000000000b0'::uuid, 'owner') $$, 'a worker with the key of the owner becomes the owner'
 );
+
+-- Removing a member
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000b0');
+insert into saved select 'code before', join_code from public.farms where id = '00000000-0000-7000-8000-0000000000a1';
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000d0');
+select isnt_empty($$ select * from public.join_farm((select value from saved where name = 'code before'), 'Leaver') $$, 'a worker joins and will leave');
+select throws_ok($$ select public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b0') $$, '42501', null, 'a worker cannot remove anyone');
+select throws_ok($$ select public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d0') $$, '42501', null, 'not even themselves');
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000b0');
+select throws_ok($$ select public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b0') $$, '23514', null, 'the owner cannot remove themselves');
+insert into saved values ('code after', public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d0'));
+select results_eq(
+  $$ select user_id from public.farm_members where farm_id = '00000000-0000-7000-8000-0000000000a1' $$,
+  $$ values ('00000000-0000-4000-8000-0000000000b0'::uuid) $$, 'the owner removes a worker'
+);
+select results_eq(
+  $$ select join_code from public.farms where id = '00000000-0000-7000-8000-0000000000a1' and join_code <> (select value from saved where name = 'code before') $$,
+  $$ select value from saved where name = 'code after' $$, 'and the farm gets the new code that the owner is told'
+);
+select is(
+  public.remove_member('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d0'),
+  (select value from saved where name = 'code after'), 'a repeated request does not change the code again'
+);
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000d0');
+select is_empty($$ select * from public.farms where id = '00000000-0000-7000-8000-0000000000a1' $$, 'the removed worker sees the farm no more');
+select is_empty($$ select * from public.join_farm((select value from saved where name = 'code before')) $$, 'and cannot return with the old code');
 
 reset role;
 select is_empty(
