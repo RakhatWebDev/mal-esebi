@@ -1,0 +1,515 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:app/data/local/local_farm.dart';
+import 'package:app/data/providers.dart';
+import 'package:app/data/repositories/animal_repository.dart';
+import 'package:app/data/repositories/weighing_repository.dart';
+import 'package:app/data/schema/app_database.dart';
+import 'package:app/domain/models/models.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:json_schema/json_schema.dart';
+
+void main() {
+  late DateTime now;
+  late AppDatabase db;
+  late LocalFarm farm;
+  setUp(() async {
+    now = DateTime.utc(2026, 12, 25, 3);
+    db = AppDatabase(NativeDatabase.memory());
+    farm = await LocalFarm.open(
+      db,
+      farmName: 'Ферма',
+      now: () => now = now.add(const Duration(seconds: 1)),
+    );
+  });
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+  tearDown(() => db.close());
+
+  Future<List<Op>> ops() =>
+      (db.select(db.ops)..orderBy([(o) => OrderingTerm.asc(o.seq)])).get();
+  Future<List<Op>> newOps(Future<void> Function() change) async {
+    final before = (await ops()).length;
+    await change();
+    return (await ops()).skip(before).toList();
+  }
+
+  AnimalDraft cow(String tag, {bool isExample = false}) => AnimalDraft(
+    tag: tag,
+    species: Species.cattle,
+    sex: Sex.female,
+    isExample: isExample,
+  );
+  WeighingDraft kg(double kg, int day) =>
+      WeighingDraft(date: CalendarDate(2026, 12, day), kg: kg);
+  Future<Animal> animal(String id) =>
+      (db.select(db.animals)..where((a) => a.id.equals(id))).getSingle();
+
+  group('first start', () {
+    test('creates the farm once and queues nothing', () async {
+      final first = await farm.farm.watch().first;
+      final again = await LocalFarm.open(db, farmName: 'Other');
+      expect(await again.farm.watch().first, first);
+      expect(first.name, 'Ферма');
+      expect((await farm.hay.watch().first).farmId, first.id);
+      expect(await farm.farm.watchMembers().first, isEmpty);
+      expect(await ops(), isEmpty);
+    });
+
+    test('screens get the repositories through the providers', () {
+      final container = ProviderContainer(overrides: farm.overrides);
+      addTearDown(container.dispose);
+      expect(container.read(animalRepositoryProvider), farm.animals);
+      expect(container.read(weighingRepositoryProvider), farm.weighings);
+      expect(container.read(hayRepositoryProvider), farm.hay);
+      expect(container.read(farmRepositoryProvider), farm.farm);
+    });
+  });
+
+  group('herd', () {
+    test('shows the latest weighing and follows changes', () async {
+      final id = await farm.animals.add(
+        cow('0412'),
+        firstWeighing: kg(400, 20),
+      );
+      final weights = StreamIterator(
+        farm.animals.watchHerd().map((herd) => herd.single.lastWeighing?.kg),
+      );
+      Future<double?> next() async {
+        await weights.moveNext();
+        return weights.current;
+      }
+
+      expect(await next(), 400);
+      await farm.weighings.add(id, kg(390, 1)); // An older one entered later.
+      expect(await next(), 400);
+      await farm.weighings.add(id, kg(405, 20)); // The same day, corrected.
+      expect(await next(), 405);
+      final last = await farm.weighings.add(id, kg(415, 25));
+      expect(await next(), 415);
+      await farm.weighings.delete(last);
+      expect(await next(), 405);
+      await weights.cancel();
+    });
+
+    test('has everything that lists need, but not the avatar', () async {
+      final id = await farm.animals.add(
+        AnimalDraft(
+          tag: '7',
+          species: Species.sheep,
+          sex: Sex.male,
+          birthDate: CalendarDate(2025, 3, 1),
+          birthApprox: true,
+          isExample: true,
+        ),
+      );
+      final opened = await animal(id);
+      await farm.animals.edit(
+        from: opened,
+        to: opened.copyWith(avatar: '<svg/>'),
+      );
+      await farm.animals.add(cow('8'));
+      final herd = {
+        for (final e in await farm.animals.watchHerd().first) e.tag: e,
+      };
+      final sheep = herd['7']!;
+      expect(
+        (sheep.id, sheep.species, sheep.sex, sheep.birthDate),
+        (id, Species.sheep, Sex.male, CalendarDate(2025, 3, 1)),
+      );
+      expect(
+        (sheep.birthApprox, sheep.isExample, sheep.hasAvatar),
+        (true, true, true),
+      );
+      expect(sheep.lastWeighing, isNull);
+      expect(herd['8']!.hasAvatar, isFalse);
+      expect(await farm.animals.avatar(id), '<svg/>');
+      expect(await farm.animals.avatar(newId()), isNull);
+    });
+  });
+
+  group('tags', () {
+    test('are trimmed and never repeat', () async {
+      final id = await farm.animals.add(cow(' 0412 '));
+      expect((await farm.animals.findByTag('0412 '))?.id, id);
+      final queued = await newOps(() async {
+        await expectLater(
+          farm.animals.add(cow('0412'), firstWeighing: kg(400, 1)),
+          throwsA(isA<TagTakenException>()),
+        );
+        await expectLater(
+          farm.animals.add(cow('  ')),
+          throwsA(isA<EmptyTagException>()),
+        );
+      });
+      expect(queued, isEmpty);
+      await farm.animals.delete(id);
+      expect(await farm.animals.findByTag('0412'), isNull);
+      await farm.animals.add(cow('0412'));
+    });
+
+    test('can be edited only to a free one', () async {
+      await farm.animals.add(cow('1'));
+      final opened = await animal(await farm.animals.add(cow('2')));
+      await expectLater(
+        farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(tag: '1'),
+        ),
+        throwsA(isA<TagTakenException>()),
+      );
+      await expectLater(
+        farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(tag: ' '),
+        ),
+        throwsA(isA<EmptyTagException>()),
+      );
+      expect(await animal(opened.id), opened);
+    });
+
+    test('are found when a sync brought the same one twice', () async {
+      final first = await animal(await farm.animals.add(cow('1')));
+      await db.into(db.animals).insert(_copy(first, id: newId()));
+      expect((await farm.animals.findByTag('1'))?.id, first.id);
+    });
+  });
+
+  group('a batch', () {
+    test('skips tags taken in the herd and repeated in the batch', () async {
+      await farm.animals.add(cow('0401'));
+      late BatchResult result;
+      final queued = await newOps(
+        () async => result = await farm.animals.addBatch([
+          for (final tag in ['0400', '0401', '0402', '0402']) cow(tag),
+        ]),
+      );
+      expect((result.added, result.skipped), (2, 2));
+      expect(queued.map((o) => o.patch['tag']), ['0400', '0402']);
+      expect(await farm.animals.watchHerd().first, hasLength(3));
+    });
+
+    test('with an empty tag adds nothing', () async {
+      await expectLater(
+        farm.animals.addBatch([cow('1'), cow('')]),
+        throwsA(isA<EmptyTagException>()),
+      );
+      expect(await farm.animals.watchHerd().first, isEmpty);
+      expect(await ops(), isEmpty);
+    });
+
+    test('can be empty but not above the limit', () async {
+      expect((await farm.animals.addBatch(const [])).added, 0);
+      await expectLater(
+        () => farm.animals.addBatch([
+          for (var i = 0; i <= AnimalRepository.maxBatch; i++) cow('$i'),
+        ]),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('an edit', () {
+    test('keeps and does not resend a change from another phone', () async {
+      final id = await farm.animals.add(cow('0412'));
+      final opened = await animal(id);
+      await (db.update(db.animals)..where((a) => a.id.equals(id))).write(
+        const AnimalsCompanion(notes: Value('from another phone')),
+      );
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(tag: ' 0413 ', motherTag: '7'),
+        ),
+      );
+      final saved = await animal(id);
+      expect((saved.tag, saved.notes), ('0413', 'from another phone'));
+      expect(queued.single.patch, {'tag': '0413', 'mother_tag': '7'});
+      expect(saved.fieldTs['tag'], queued.single.clientTs);
+      expect(saved.fieldTs['mother_tag'], queued.single.clientTs);
+      expect(saved.fieldTs['species'], opened.fieldTs['species']);
+    });
+
+    test('can clear a field', () async {
+      final opened = await animal(
+        await farm.animals.add(
+          const AnimalDraft(
+            tag: '1',
+            species: Species.cattle,
+            sex: Sex.male,
+            motherTag: '7',
+          ),
+        ),
+      );
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(motherTag: null),
+        ),
+      );
+      expect((await animal(opened.id)).motherTag, isNull);
+      expect(queued.single.patch, {'mother_tag': null});
+    });
+
+    test('without changes is not saved', () async {
+      final opened = await animal(await farm.animals.add(cow('1')));
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(tag: '1 '),
+        ),
+      );
+      expect(queued, isEmpty);
+    });
+
+    test('cannot touch what only the server sets', () async {
+      final opened = await animal(await farm.animals.add(cow('1')));
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(tagConflict: true, farmId: newId()),
+        ),
+      );
+      expect(queued, isEmpty);
+    });
+
+    test('is newer than the value it replaces on a slow clock', () async {
+      final id = await farm.animals.add(cow('1'));
+      final ahead = now.add(const Duration(hours: 1));
+      await (db.update(db.animals)..where((a) => a.id.equals(id))).write(
+        AnimalsCompanion(fieldTs: Value({'notes': ahead})),
+      );
+      final opened = await animal(id);
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(notes: 'x'),
+        ),
+      );
+      expect(queued.single.clientTs.isAfter(ahead), isTrue);
+    });
+  });
+
+  group('deleting', () {
+    test('an animal hides it and its weighings, once', () async {
+      final id = await farm.animals.add(cow('1'), firstWeighing: kg(400, 25));
+      final queued = await newOps(() async {
+        await farm.animals.delete(id);
+        await farm.animals.delete(id);
+      });
+      expect(queued.single.patch.keys, ['deleted_at']);
+      expect((await animal(id)).deletedAt, isNotNull);
+      expect(await farm.animals.watchAnimal(id).first, isNull);
+      expect(await farm.animals.watchHerd().first, isEmpty);
+      expect(
+        await farm.weighings.watchDay(CalendarDate(2026, 12, 25)).first,
+        isEmpty,
+      );
+    });
+
+    test('the examples leaves the other animals', () async {
+      await farm.animals.add(cow('1'));
+      await farm.animals.add(cow('2', isExample: true));
+      await farm.animals.add(cow('3', isExample: true));
+      late int deleted;
+      final queued = await newOps(
+        () async => deleted = await farm.animals.deleteExamples(),
+      );
+      expect(deleted, 2);
+      expect(queued, hasLength(2));
+      expect((await farm.animals.watchHerd().first).single.tag, '1');
+    });
+  });
+
+  group('weighings', () {
+    test('history is by date, a day is by time of entry', () async {
+      final a = await farm.animals.add(cow('1'));
+      final b = await farm.animals.add(cow('2'));
+      await farm.weighings.add(a, kg(410, 25));
+      await farm.weighings.add(a, kg(390, 1));
+      await farm.weighings.add(b, kg(500, 25));
+      final history = await farm.weighings.watchHistory(a).first;
+      expect(history.map((w) => w.kg), [410, 390]);
+      final day = await farm.weighings
+          .watchDay(CalendarDate(2026, 12, 25))
+          .first;
+      expect(day.map((w) => w.kg), [500, 410]);
+    });
+
+    test('are deleted once and never changed', () async {
+      final a = await farm.animals.add(cow('1'));
+      final id = await farm.weighings.add(a, kg(410, 25));
+      final queued = await newOps(() async {
+        await farm.weighings.delete(id);
+        await farm.weighings.delete(id);
+      });
+      expect(queued.single.patch.keys, ['deleted_at']);
+      expect(await farm.weighings.watchHistory(a).first, isEmpty);
+      expect(await db.select(db.weighings).get(), hasLength(1));
+    });
+
+    test('are rounded like on the server', () async {
+      final a = await farm.animals.add(cow('1'));
+      await farm.weighings.add(a, kg(410.26, 25));
+      expect((await farm.weighings.watchHistory(a).first).single.kg, 410.3);
+      expect((await ops()).last.patch['kg'], 410.3);
+    });
+
+    test('from a photo need the version of the model', () async {
+      final a = await farm.animals.add(cow('1'));
+      await expectLater(
+        farm.weighings.add(
+          a,
+          WeighingDraft(
+            date: CalendarDate(2026, 12, 25),
+            kg: 410,
+            source: WeighingSource.photo,
+            kgLow: 370,
+            kgHigh: 450,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('are refused when impossible, also with a new animal', () async {
+      final a = await farm.animals.add(cow('1'));
+      for (final bad in [0.0, 0.04, -1.0, 1499.96, 1500.0, double.nan]) {
+        await expectLater(
+          farm.weighings.add(a, kg(bad, 1)),
+          throwsA(isA<InvalidWeightException>()),
+        );
+      }
+      await expectLater(
+        farm.animals.add(cow('2'), firstWeighing: kg(0, 1)),
+        throwsA(isA<InvalidWeightException>()),
+      );
+      expect(await farm.animals.watchHerd().first, hasLength(1));
+      expect(await ops(), hasLength(1));
+    });
+  });
+
+  group('hay and settings', () {
+    test('a norm changes only its group', () async {
+      await farm.hay.setDaysOnHay(200);
+      await farm.hay.setStock(900.54);
+      await farm.hay.setNorm(AnimalGroup.sheep, 1.8);
+      await farm.hay.setNorm(AnimalGroup.sheep, 1.8); // No change.
+      final hay = await farm.hay.watch().first;
+      expect((hay.daysOnHay, hay.stockT), (200, 900.5));
+      expect((hay.norms.sheep, hay.norms.cow), (1.8, 10));
+      expect(hay.fieldTs.keys, ['days_on_hay', 'stock_t', 'norms.sheep']);
+      expect((await ops()).map((o) => o.patch), [
+        {'days_on_hay': 200},
+        {'stock_t': 900.5},
+        {
+          'norms': {'sheep': 1.8},
+        },
+      ]);
+    });
+
+    test('impossible numbers are refused', () async {
+      await expectLater(() => farm.hay.setDaysOnHay(367), throwsRangeError);
+      await expectLater(() => farm.hay.setStock(-1), throwsArgumentError);
+      await expectLater(
+        () => farm.hay.setStock(double.infinity),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => farm.hay.setNorm(AnimalGroup.cow, double.nan),
+        throwsArgumentError,
+      );
+      await expectLater(() => farm.farm.rename(' '), throwsArgumentError);
+      await expectLater(
+        () => farm.farm.saveSettings(const FarmSettings(calfUntilMonths: -1)),
+        throwsRangeError,
+      );
+    });
+
+    test('only changed settings are sent', () async {
+      await farm.farm.rename(' Сая ');
+      await farm.farm.rename('Сая');
+      await farm.farm.saveSettings(const FarmSettings(heiferUntilMonths: 28));
+      await farm.farm.saveSettings(const FarmSettings(heiferUntilMonths: 28));
+      final saved = await farm.farm.watch().first;
+      expect((saved.name, saved.settings.heiferUntilMonths), ('Сая', 28));
+      expect(saved.fieldTs.keys, ['name', 'settings.heifer_until_months']);
+      expect((await ops()).map((o) => o.patch), [
+        {'name': 'Сая'},
+        {
+          'settings': {'heifer_until_months': 28},
+        },
+      ]);
+    });
+  });
+
+  test('every queued operation matches the contract', () async {
+    final id = await farm.animals.add(
+      AnimalDraft(
+        tag: 'Қ-961',
+        species: Species.cattle,
+        sex: Sex.female,
+        birthDate: CalendarDate(2021, 10, 25),
+      ),
+      firstWeighing: WeighingDraft(
+        date: CalendarDate(2026, 12, 25),
+        kg: 410,
+        source: WeighingSource.photo,
+        kgLow: 370,
+        kgHigh: 450,
+        modelVersion: 'v1',
+        measurements: const Measurements(
+          distanceM: 2.8,
+          angleDeg: 6.5,
+          depthValidRatio: 0.91,
+          framesUsed: 3,
+          quality: 0.87,
+        ),
+      ),
+    );
+    final opened = await animal(id);
+    await farm.animals.edit(
+      from: opened,
+      to: opened.copyWith(notes: 'Хромает', birthDate: null),
+    );
+    await farm.weighings.delete(await farm.weighings.add(id, kg(400, 1)));
+    await farm.animals.delete(id);
+    await farm.hay.setNorm(AnimalGroup.cow, 11);
+    await farm.farm.saveSettings(const FarmSettings(calfUntilMonths: 10));
+
+    final schema = jsonDecode(
+      File('../contracts/sync.schema.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final op = JsonSchema.create({
+      r'$schema': schema[r'$schema'],
+      r'$defs': schema[r'$defs'],
+      r'$ref': r'#/$defs/op',
+    });
+    final queued = await ops();
+    expect(queued, hasLength(8));
+    for (final queuedOp in queued) {
+      final json = jsonDecode(jsonEncode(queuedOp.toJson()));
+      expect(op.validate(json).errors, isEmpty, reason: '$json');
+    }
+    expect(queued.map((o) => o.opId).toSet(), hasLength(8));
+    expect(queued.map((o) => o.deviceId).toSet(), hasLength(1));
+  });
+}
+
+Insertable<Animal> _copy(Animal a, {required String id}) =>
+    AnimalsCompanion.insert(
+      id: id,
+      farmId: a.farmId,
+      tag: a.tag,
+      species: a.species,
+      sex: a.sex,
+      birthApprox: a.birthApprox,
+      isExample: a.isExample,
+      tagConflict: true,
+      fieldTs: a.fieldTs,
+      updatedAt: a.updatedAt,
+    );
