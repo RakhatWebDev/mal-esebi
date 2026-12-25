@@ -55,6 +55,20 @@ void main() {
   for (final language in ['ru', 'kk']) {
     final l10n = lookupAppLocalizations(Locale(language));
 
+    test(
+      '$language: a value is not torn from its unit at the end of a line',
+      () {
+        for (final value in [
+          l10n.valueKg('5'),
+          l10n.valueTonnes('5'),
+          l10n.valueDays('5'),
+          l10n.weightRange('5', '6'),
+        ]) {
+          expect(value, isNot(contains(' ')));
+        }
+      },
+    );
+
     test('$language: every code has its own text', () {
       void check(String Function(String) text, Iterable<String> codes) {
         final fallback = text('no such code');
