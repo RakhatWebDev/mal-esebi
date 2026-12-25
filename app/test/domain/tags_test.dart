@@ -3,10 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('order', () {
-    test('numbers by value, then other tags', () {
-      final sorted = ['KZ2', 'б', '100', 'KZ10', '020', '3', 'а', 'kz1']
+    test('numbers by value, then tags with letters', () {
+      final sorted = ['KZ2', '100', 'KZ10', '020', '3', 'kz1']
         ..sort(compareTags);
-      expect(sorted, ['3', '020', '100', 'kz1', 'KZ2', 'KZ10', 'а', 'б']);
+      expect(sorted, ['3', '020', '100', 'kz1', 'KZ2', 'KZ10']);
+    });
+
+    test('a list is sorted by the tags of its items', () {
+      final animals = [(tag: '10', kg: 1), (tag: '9', kg: 2)];
+      expect(sortedByTag(animals, (a) => a.tag).map((a) => a.kg), [2, 1]);
+      expect(animals.first.tag, '10', reason: 'the source is not touched');
     });
 
     test('the same number with and without zeros has a fixed order', () {

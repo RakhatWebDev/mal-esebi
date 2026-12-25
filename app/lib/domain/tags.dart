@@ -4,16 +4,16 @@ import '../data/repositories/animal_repository.dart';
 
 /// Orders tags the way people read them: numbers by value (`9`, `77`, `0412`,
 /// `1200`), also inside a tag (`A-9`, `A-10`). Upper and lower case are equal.
-int compareTags(String a, String b) {
-  final left = _parts(a);
-  final right = _parts(b);
-  for (var i = 0; i < min(left.length, right.length); i++) {
-    final order = _comparePart(left[i], right[i]);
-    if (order != 0) return order;
-  }
-  final byLength = left.length.compareTo(right.length);
-  // `0412` and `412` are different tags: keep their order the same every time.
-  return byLength != 0 ? byLength : a.compareTo(b);
+int compareTags(String a, String b) => _TagKey(a).compareTo(_TagKey(b));
+
+/// [items] in the order of [compareTags].
+///
+/// Faster than `sort(compareTags)` for a whole herd: every tag is taken apart
+/// once and not in every comparison.
+List<T> sortedByTag<T>(Iterable<T> items, String Function(T item) tagOf) {
+  final keyed = [for (final item in items) (_TagKey(tagOf(item)), item)]
+    ..sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final (_, item) in keyed) item];
 }
 
 /// Tags of [count] animals in a row, the first of them [first].
@@ -35,17 +35,40 @@ List<String> tagRange(String first, int count) {
 }
 
 final _number = RegExp(r'^[0-9]+$');
-final _part = RegExp('[0-9]+|[^0-9]+');
+final _part = RegExp('([0-9]+)|[^0-9]+');
 final _leadingZeros = RegExp('^0+');
 
-List<String> _parts(String tag) => [
-  for (final match in _part.allMatches(tag.toLowerCase())) match[0]!,
-];
+/// A tag split into numbers and the text between them.
+class _TagKey implements Comparable<_TagKey> {
+  _TagKey(this.tag)
+    : parts = [
+        for (final match in _part.allMatches(tag.toLowerCase()))
+          (text: match[0]!, number: match[1]?.replaceFirst(_leadingZeros, '')),
+      ];
 
-int _comparePart(String a, String b) {
-  if (!_number.hasMatch(a) || !_number.hasMatch(b)) return a.compareTo(b);
-  final left = a.replaceFirst(_leadingZeros, '');
-  final right = b.replaceFirst(_leadingZeros, '');
-  final byLength = left.length.compareTo(right.length);
-  return byLength != 0 ? byLength : left.compareTo(right);
+  final String tag;
+
+  /// `number` has no leading zeros and is null for a part that is not a number.
+  final List<({String text, String? number})> parts;
+
+  @override
+  int compareTo(_TagKey other) {
+    for (var i = 0; i < min(parts.length, other.parts.length); i++) {
+      final order = _comparePart(parts[i], other.parts[i]);
+      if (order != 0) return order;
+    }
+    final byLength = parts.length.compareTo(other.parts.length);
+    // `0412` and `412` are different tags: keep their order the same always.
+    return byLength != 0 ? byLength : tag.compareTo(other.tag);
+  }
+
+  static int _comparePart(
+    ({String text, String? number}) a,
+    ({String text, String? number}) b,
+  ) {
+    final (left, right) = (a.number, b.number);
+    if (left == null || right == null) return a.text.compareTo(b.text);
+    final byLength = left.length.compareTo(right.length);
+    return byLength != 0 ? byLength : left.compareTo(right);
+  }
 }

@@ -24,6 +24,19 @@ void main() {
     );
   });
 
+  test('an age no animal reaches is refused', () {
+    expect(birthFromApproxAge(years: 50, today: today), day('1976-12-25'));
+    expect(
+      () => birthFromApproxAge(years: 50, months: 1, today: today),
+      throwsRangeError,
+    );
+    // The year of birth typed into the field for years.
+    expect(
+      () => birthFromApproxAge(years: 2021, today: today),
+      throwsRangeError,
+    );
+  });
+
   test('an age entered by hand reads the same on any day of the month', () {
     for (var i = 0; i < 366; i++) {
       final now = day('2024-01-01').addDays(i);

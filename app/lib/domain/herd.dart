@@ -40,10 +40,10 @@ List<HerdEntry> filterHerd(
     HerdFilter.approxAge => entry.birthApprox,
     _ => groupOf(entry, today, settings) == filter.group,
   };
-  return [
-    for (final entry in herd)
-      if (entry.tag.toLowerCase().contains(text) && passes(entry)) entry,
-  ]..sort((a, b) => compareTags(a.tag, b.tag));
+  return sortedByTag(
+    herd.where((e) => e.tag.toLowerCase().contains(text) && passes(e)),
+    (entry) => entry.tag,
+  );
 }
 
 /// Numbers for the filters, the «Сегодня» screen and the hay calculation.

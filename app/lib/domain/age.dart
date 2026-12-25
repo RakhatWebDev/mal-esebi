@@ -7,20 +7,27 @@ int ageMonths(CalendarDate birth, CalendarDate today) {
   return full < 0 ? 0 : full;
 }
 
+/// No cow or sheep lives longer. A larger number is a typing mistake, for
+/// example the year of birth in the field for years.
+const maxAgeYears = 50;
+
 /// The date of birth of an animal whose age was entered by hand.
 ///
 /// Null when nothing was entered: such an age is unknown, not zero.
-/// Throws [RangeError] when [years] or [months] is negative.
+/// Throws [RangeError] when [years] or [months] is negative or the age is over
+/// [maxAgeYears].
 CalendarDate? birthFromApproxAge({
   num years = 0,
   num months = 0,
   required CalendarDate today,
 }) {
-  if (years < 0) throw RangeError.value(years, 'years');
-  if (months < 0) throw RangeError.value(months, 'months');
-  if (years == 0 && months == 0) return null;
+  final age = years * 12 + months;
+  if (years < 0 || months < 0 || age > maxAgeYears * 12) {
+    throw RangeError('Not a possible age: $years years $months months');
+  }
+  if (age == 0) return null;
 
-  final index = _monthIndex(today) - (years * 12 + months).round();
+  final index = _monthIndex(today) - age.round();
   final year = index ~/ 12;
   final month = index % 12 + 1;
   final lastDay = DateTime.utc(year, month + 1, 0).day;
@@ -56,7 +63,7 @@ class AgeWords {
   final String unknown;
 }
 
-/// The age as screens show it, e.g. «около 2 года 6 мес».
+/// The age as screens show it, e.g. «примерно 2 года 6 мес».
 String ageText(
   CalendarDate? birth, {
   required bool approx,

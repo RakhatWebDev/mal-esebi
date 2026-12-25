@@ -30,9 +30,8 @@ function prototype(now, lang = 'ru') {
     }
   }
   const context = vm.createContext({ Date: FixedDate });
-  const stubs = "var S={animals:{},hay:{}};var localStorage={getItem:()=>null,setItem(){}};";
   vm.runInContext(
-    `${stubs}\n${code}\nlang='${lang}';\n` +
+    `var S={animals:{},hay:{}},lang='${lang}';\n${code}\n` +
       'globalThis.p={S,months,monthsAgo,group,ageStr,needW,tagSort,hayCalc};',
     context,
   );
