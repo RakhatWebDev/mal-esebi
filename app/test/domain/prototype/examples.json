@@ -1,0 +1,641 @@
+{
+  "ages": [
+    {
+      "birth": "2026-12-25",
+      "today": "2026-12-25",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-12-26",
+      "today": "2026-12-25",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-11-26",
+      "today": "2026-12-25",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-11-25",
+      "today": "2026-12-25",
+      "months": 1,
+      "ru": "1 мес",
+      "ruApprox": "около 1 мес",
+      "kk": "1 ай",
+      "kkApprox": "шамамен 1 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-01-31",
+      "today": "2026-02-28",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-01-31",
+      "today": "2026-03-01",
+      "months": 1,
+      "ru": "1 мес",
+      "ruApprox": "около 1 мес",
+      "kk": "1 ай",
+      "kkApprox": "шамамен 1 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-01-31",
+      "today": "2026-03-31",
+      "months": 2,
+      "ru": "2 мес",
+      "ruApprox": "около 2 мес",
+      "kk": "2 ай",
+      "kkApprox": "шамамен 2 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-08-31",
+      "today": "2026-09-30",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2025-12-31",
+      "today": "2026-01-01",
+      "months": 0,
+      "ru": "меньше месяца",
+      "ruApprox": "меньше месяца",
+      "kk": "бір айға жетпеген",
+      "kkApprox": "бір айға жетпеген",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-02-29",
+      "today": "2025-02-28",
+      "months": 11,
+      "ru": "11 мес",
+      "ruApprox": "около 11 мес",
+      "kk": "11 ай",
+      "kkApprox": "шамамен 11 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-02-29",
+      "today": "2025-03-01",
+      "months": 12,
+      "ru": "1 год",
+      "ruApprox": "около 1 год",
+      "kk": "1 жас",
+      "kkApprox": "шамамен 1 жас",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-02-29",
+      "today": "2028-02-28",
+      "months": 47,
+      "ru": "3 года 11 мес",
+      "ruApprox": "около 3 года 11 мес",
+      "kk": "3 жас 11 ай",
+      "kkApprox": "шамамен 3 жас 11 ай",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-02-29",
+      "today": "2028-02-29",
+      "months": 48,
+      "ru": "4 года",
+      "ruApprox": "около 4 года",
+      "kk": "4 жас",
+      "kkApprox": "шамамен 4 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2023-02-28",
+      "today": "2024-02-29",
+      "months": 12,
+      "ru": "1 год",
+      "ruApprox": "около 1 год",
+      "kk": "1 жас",
+      "kkApprox": "шамамен 1 жас",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2026-01-25",
+      "today": "2026-12-25",
+      "months": 11,
+      "ru": "11 мес",
+      "ruApprox": "около 11 мес",
+      "kk": "11 ай",
+      "kkApprox": "шамамен 11 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2025-12-25",
+      "today": "2026-12-25",
+      "months": 12,
+      "ru": "1 год",
+      "ruApprox": "около 1 год",
+      "kk": "1 жас",
+      "kkApprox": "шамамен 1 жас",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2025-11-25",
+      "today": "2026-12-25",
+      "months": 13,
+      "ru": "1 год 1 мес",
+      "ruApprox": "около 1 год 1 мес",
+      "kk": "1 жас 1 ай",
+      "kkApprox": "шамамен 1 жас 1 ай",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2025-01-25",
+      "today": "2026-12-25",
+      "months": 23,
+      "ru": "1 год 11 мес",
+      "ruApprox": "около 1 год 11 мес",
+      "kk": "1 жас 11 ай",
+      "kkApprox": "шамамен 1 жас 11 ай",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-12-25",
+      "today": "2026-12-25",
+      "months": 24,
+      "ru": "2 года",
+      "ruApprox": "около 2 года",
+      "kk": "2 жас",
+      "kkApprox": "шамамен 2 жас",
+      "female": "heifer",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-11-25",
+      "today": "2026-12-25",
+      "months": 25,
+      "ru": "2 года 1 мес",
+      "ruApprox": "около 2 года 1 мес",
+      "kk": "2 жас 1 ай",
+      "kkApprox": "шамамен 2 жас 1 ай",
+      "female": "heifer",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-07-25",
+      "today": "2026-12-25",
+      "months": 29,
+      "ru": "2 года 5 мес",
+      "ruApprox": "около 2 года 5 мес",
+      "kk": "2 жас 5 ай",
+      "kkApprox": "шамамен 2 жас 5 ай",
+      "female": "heifer",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-06-25",
+      "today": "2026-12-25",
+      "months": 30,
+      "ru": "2 года 6 мес",
+      "ruApprox": "около 2 года 6 мес",
+      "kk": "2 жас 6 ай",
+      "kkApprox": "шамамен 2 жас 6 ай",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-05-25",
+      "today": "2026-12-25",
+      "months": 31,
+      "ru": "2 года 7 мес",
+      "ruApprox": "около 2 года 7 мес",
+      "kk": "2 жас 7 ай",
+      "kkApprox": "шамамен 2 жас 7 ай",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2023-12-25",
+      "today": "2026-12-25",
+      "months": 36,
+      "ru": "3 года",
+      "ruApprox": "около 3 года",
+      "kk": "3 жас",
+      "kkApprox": "шамамен 3 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2021-12-25",
+      "today": "2026-12-25",
+      "months": 60,
+      "ru": "5 лет",
+      "ruApprox": "около 5 лет",
+      "kk": "5 жас",
+      "kkApprox": "шамамен 5 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2021-07-25",
+      "today": "2026-12-25",
+      "months": 65,
+      "ru": "5 лет 5 мес",
+      "ruApprox": "около 5 лет 5 мес",
+      "kk": "5 жас 5 ай",
+      "kkApprox": "шамамен 5 жас 5 ай",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2015-12-25",
+      "today": "2026-12-25",
+      "months": 132,
+      "ru": "11 лет",
+      "ruApprox": "около 11 лет",
+      "kk": "11 жас",
+      "kkApprox": "шамамен 11 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2014-12-25",
+      "today": "2026-12-25",
+      "months": 144,
+      "ru": "12 лет",
+      "ruApprox": "около 12 лет",
+      "kk": "12 жас",
+      "kkApprox": "шамамен 12 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2005-12-25",
+      "today": "2026-12-25",
+      "months": 252,
+      "ru": "21 год",
+      "ruApprox": "около 21 год",
+      "kk": "21 жас",
+      "kkApprox": "шамамен 21 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2004-12-25",
+      "today": "2026-12-25",
+      "months": 264,
+      "ru": "22 года",
+      "ruApprox": "около 22 года",
+      "kk": "22 жас",
+      "kkApprox": "шамамен 22 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2001-12-25",
+      "today": "2026-12-25",
+      "months": 300,
+      "ru": "25 лет",
+      "ruApprox": "около 25 лет",
+      "kk": "25 жас",
+      "kkApprox": "шамамен 25 жас",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2025-12-26",
+      "today": "2026-12-25",
+      "months": 11,
+      "ru": "11 мес",
+      "ruApprox": "около 11 мес",
+      "kk": "11 ай",
+      "kkApprox": "шамамен 11 ай",
+      "female": "calf",
+      "male": "calf",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-12-26",
+      "today": "2026-12-25",
+      "months": 23,
+      "ru": "1 год 11 мес",
+      "ruApprox": "около 1 год 11 мес",
+      "kk": "1 жас 11 ай",
+      "kkApprox": "шамамен 1 жас 11 ай",
+      "female": "heifer",
+      "male": "steer",
+      "sheep": "sheep"
+    },
+    {
+      "birth": "2024-06-26",
+      "today": "2026-12-25",
+      "months": 29,
+      "ru": "2 года 5 мес",
+      "ruApprox": "около 2 года 5 мес",
+      "kk": "2 жас 5 ай",
+      "kkApprox": "шамамен 2 жас 5 ай",
+      "female": "heifer",
+      "male": "bull",
+      "sheep": "sheep"
+    },
+    {
+      "birth": null,
+      "today": "2026-12-25",
+      "months": null,
+      "ru": "не указан",
+      "ruApprox": "не указан",
+      "kk": "көрсетілмеген",
+      "kkApprox": "көрсетілмеген",
+      "female": "cow",
+      "male": "bull",
+      "sheep": "sheep"
+    }
+  ],
+  "handAges": [
+    {
+      "today": "2026-12-25",
+      "months": 0.4,
+      "birth": "2026-12-25"
+    },
+    {
+      "today": "2026-12-25",
+      "months": 1,
+      "birth": "2026-11-25"
+    },
+    {
+      "today": "2026-12-25",
+      "months": 12,
+      "birth": "2025-12-25"
+    },
+    {
+      "today": "2026-12-25",
+      "months": 65,
+      "birth": "2021-07-25"
+    },
+    {
+      "today": "2026-01-15",
+      "months": 1,
+      "birth": "2025-12-15"
+    },
+    {
+      "today": "2026-03-31",
+      "months": 1,
+      "birth": "2026-02-28"
+    },
+    {
+      "today": "2024-03-31",
+      "months": 1,
+      "birth": "2024-02-29"
+    },
+    {
+      "today": "2024-02-29",
+      "months": 12,
+      "birth": "2023-02-28"
+    },
+    {
+      "today": "2024-02-29",
+      "months": 48,
+      "birth": "2020-02-29"
+    },
+    {
+      "today": "2026-10-31",
+      "months": 4,
+      "birth": "2026-06-30"
+    },
+    {
+      "today": "2026-10-31",
+      "months": 120,
+      "birth": "2016-10-31"
+    }
+  ],
+  "needsWeighing": [
+    {
+      "today": "2026-12-25",
+      "last": null,
+      "needed": true
+    },
+    {
+      "today": "2026-12-25",
+      "last": "2026-12-25",
+      "needed": false
+    },
+    {
+      "today": "2026-12-25",
+      "last": "2026-11-25",
+      "needed": false
+    },
+    {
+      "today": "2026-12-25",
+      "last": "2026-11-24",
+      "needed": true
+    },
+    {
+      "today": "2026-12-25",
+      "last": "2026-12-26",
+      "needed": false
+    }
+  ],
+  "tags": [
+    "9",
+    "10",
+    "77",
+    "0099",
+    "0400",
+    "0412",
+    "1200",
+    "A-9",
+    "A-10"
+  ],
+  "hay": [
+    {
+      "heads": {
+        "cow": 20,
+        "bull": 1,
+        "heifer": 6,
+        "steer": 5,
+        "calf": 12,
+        "sheep": 30
+      },
+      "days": 180,
+      "stock": 60,
+      "norms": {
+        "cow": 10,
+        "bull": 16,
+        "heifer": 7,
+        "steer": 6,
+        "calf": 3,
+        "sheep": 1.5
+      },
+      "daily": 0.369,
+      "need": 66.42,
+      "lasts": 162,
+      "short": 6.420000000000002
+    },
+    {
+      "heads": {
+        "cow": 10,
+        "bull": 0,
+        "heifer": 0,
+        "steer": 0,
+        "calf": 4,
+        "sheep": 0
+      },
+      "days": 200,
+      "stock": 40,
+      "norms": {
+        "cow": 10,
+        "bull": 16,
+        "heifer": 7,
+        "steer": 6,
+        "calf": 3,
+        "sheep": 1.5
+      },
+      "daily": 0.112,
+      "need": 22.400000000000002,
+      "lasts": 357,
+      "short": -17.599999999999998
+    },
+    {
+      "heads": {
+        "cow": 3,
+        "bull": 0,
+        "heifer": 0,
+        "steer": 0,
+        "calf": 0,
+        "sheep": 7
+      },
+      "days": 90,
+      "stock": 5,
+      "norms": {
+        "cow": 12,
+        "bull": 16,
+        "heifer": 7,
+        "steer": 6,
+        "calf": 3,
+        "sheep": 2
+      },
+      "daily": 0.049999999999999996,
+      "need": 4.5,
+      "lasts": 100,
+      "short": -0.5
+    },
+    {
+      "heads": {
+        "cow": 4,
+        "bull": 0,
+        "heifer": 0,
+        "steer": 0,
+        "calf": 0,
+        "sheep": 0
+      },
+      "days": 180,
+      "stock": 0,
+      "norms": {
+        "cow": 10,
+        "bull": 16,
+        "heifer": 7,
+        "steer": 6,
+        "calf": 3,
+        "sheep": 1.5
+      },
+      "daily": 0.04,
+      "need": 7.2,
+      "lasts": 0,
+      "short": 7.2
+    },
+    {
+      "heads": {
+        "cow": 0,
+        "bull": 0,
+        "heifer": 0,
+        "steer": 0,
+        "calf": 0,
+        "sheep": 0
+      },
+      "days": 180,
+      "stock": 10,
+      "norms": {
+        "cow": 10,
+        "bull": 16,
+        "heifer": 7,
+        "steer": 6,
+        "calf": 3,
+        "sheep": 1.5
+      },
+      "daily": 0,
+      "need": 0,
+      "lasts": null,
+      "short": -10
+    }
+  ]
+}
