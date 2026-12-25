@@ -1,0 +1,242 @@
+import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/domain/models/models.dart';
+import 'package:app/ui/animal/animal_screen.dart';
+import 'package:app/ui/common/animal_row.dart';
+import 'package:app/ui/herd/herd_filters.dart';
+import 'package:app/ui/herd/herd_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../pump_app.dart';
+import '../sample_farm.dart';
+
+void main() {
+  final l10n = texts('ru');
+  // The framework has this text in both languages.
+  final clear = find.byTooltip('Удалить текст');
+
+  Future<FakeFarm> pumpHerd(
+    WidgetTester tester, {
+    FakeFarm? farm,
+    String language = 'ru',
+  }) async {
+    final data = await pumpApp(
+      tester,
+      farm: farm ?? await sampleFarm(),
+      language: language,
+    );
+    await openTab(tester, texts(language).tabHerd);
+    return data;
+  }
+
+  List<String> tags(WidgetTester tester) => [
+    for (final row in tester.widgetList<AnimalRow>(find.byType(AnimalRow)))
+      row.tag,
+  ];
+
+  Finder chip(String label) => find.descendant(
+    of: find.byType(HerdFilters),
+    matching: find.textContaining(label),
+  );
+
+  Future<void> choose(WidgetTester tester, String label) async {
+    await tester.ensureVisible(chip(label));
+    await tester.pumpAndSettle();
+    await tester.tap(chip(label));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the herd in the order of tags', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    for (final tag in ['1200', '77', '0412', '9']) {
+      await farm.addAnimal(tag);
+    }
+    await pumpHerd(tester, farm: farm);
+    expect(tags(tester), ['9', '77', '0412', '1200']);
+  });
+
+  for (final (language, rows) in [
+    (
+      'ru',
+      [
+        ('№ 0412 · Корова', '5 лет 2 мес · 512,5 кг'),
+        ('№ 0413 · Корова', 'примерно 5 лет · вес не измерен'),
+        ('№ 0733 · Телёнок', '9 мес · 186 кг'),
+        ('№ 0120 · Овца', 'возраст не указан · вес не измерен'),
+      ],
+    ),
+    (
+      'kk',
+      [
+        ('№ 0412 · Сиыр', '5 жас 2 ай · 512,5 кг'),
+        ('№ 0413 · Сиыр', 'шамамен 5 жас · салмағы өлшенбеген'),
+        ('№ 0733 · Бұзау', '9 ай · 186 кг'),
+        ('№ 0120 · Қой', 'жасы көрсетілмеген · салмағы өлшенбеген'),
+      ],
+    ),
+  ]) {
+    testWidgets('$language: a row has the group, the age and the weight', (
+      tester,
+    ) async {
+      await pumpHerd(tester, language: language);
+      for (final (title, details) in rows) {
+        final row = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(AnimalRow),
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(details)),
+          findsOneWidget,
+          reason: title,
+        );
+      }
+    });
+  }
+
+  group('search', () {
+    testWidgets('finds by a part of the tag', (tester) async {
+      await pumpHerd(tester);
+      await tester.enterText(find.byType(TextField), '07');
+      await tester.pumpAndSettle();
+      expect(tags(tester), ['0702', '0733']);
+    });
+
+    testWidgets('says when nothing is found and can be cleared', (
+      tester,
+    ) async {
+      await pumpHerd(tester);
+      expect(clear, findsNothing);
+      await tester.enterText(find.byType(TextField), '999');
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.herdNothing), findsOneWidget);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(find.byType(AnimalRow), findsWidgets);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '',
+      );
+    });
+  });
+
+  group('filters', () {
+    testWidgets('have counts and leave out empty groups', (tester) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('1');
+      await farm.addAnimal('2', approx: true, weighed: ('2026-12-25', 400));
+      await farm.addAnimal('3', species: Species.sheep);
+      await pumpHerd(tester, farm: farm);
+      expect(chip('${l10n.filterAll} 3'), findsOneWidget);
+      expect(chip('${l10n.groupPlural('cow')} 2'), findsOneWidget);
+      expect(chip('${l10n.groupPlural('sheep')} 1'), findsOneWidget);
+      expect(chip('${l10n.filterWeigh} 2'), findsOneWidget);
+      expect(chip('${l10n.filterApprox} 1'), findsOneWidget);
+      expect(chip(l10n.groupPlural('bull')), findsNothing);
+    });
+
+    testWidgets('leave only the chosen animals', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpHerd(tester);
+      await choose(tester, l10n.groupPlural('bull'));
+      expect(tags(tester), ['0508', '0901']);
+      expect(
+        tester.getSemantics(chip(l10n.groupPlural('bull'))),
+        isSemantics(isButton: true, isSelected: true),
+      );
+      await choose(tester, l10n.filterAll);
+      expect(tags(tester).length, greaterThan(2));
+      semantics.dispose();
+    });
+
+    testWidgets('work together with the search', (tester) async {
+      await pumpHerd(tester);
+      await choose(tester, l10n.filterWeigh);
+      await tester.enterText(find.byType(TextField), '04');
+      await tester.pumpAndSettle();
+      expect(tags(tester), ['0413']);
+    });
+
+    testWidgets('a chosen group stays visible after its last animal is gone', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('1');
+      final sheep = await farm.addAnimal('2', species: Species.sheep);
+      await pumpHerd(tester, farm: farm);
+      await choose(tester, l10n.groupPlural('sheep'));
+      await farm.animals.delete(sheep);
+      await tester.pumpAndSettle();
+      expect(chip('${l10n.groupPlural('sheep')} 0'), findsOneWidget);
+      expect(find.text(l10n.herdNothing), findsOneWidget);
+    });
+
+    testWidgets('the one chosen on «Сегодня» is scrolled into view', (
+      tester,
+    ) async {
+      await pumpApp(tester, farm: await sampleFarm());
+      await tester.ensureVisible(find.text(l10n.todayApprox(1)));
+      await tester.tap(find.text(l10n.todayApprox(1)));
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(chip(l10n.filterApprox));
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(iPhonePro.width));
+    });
+  });
+
+  testWidgets('an empty herd invites to add an animal', (tester) async {
+    await pumpHerd(tester, farm: FakeFarm(now: () => noon));
+    expect(find.text(l10n.emptyTitle), findsOneWidget);
+    expect(find.text(l10n.emptyAddOne), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a row opens the animal, and Back returns to the same place', (
+    tester,
+  ) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.animals.addBatch([
+      for (var i = 100; i < 300; i++) sampleDraft('$i'),
+    ]);
+    await pumpHerd(tester, farm: farm);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final row = tester.widget<AnimalRow>(find.byType(AnimalRow).at(3));
+    final place = tester.getTopLeft(find.byWidget(row));
+
+    await tester.tap(find.byWidget(row));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimalScreen>(find.byType(AnimalScreen)).id, row.id);
+
+    await tester.tap(find.text(l10n.animalBackToHerd));
+    await tester.pumpAndSettle();
+    expect(find.byType(HerdScreen), findsOneWidget);
+    expect(
+      tester.getTopLeft(
+        find.byWidgetPredicate((w) => w is AnimalRow && w.id == row.id),
+      ),
+      place,
+    );
+  });
+
+  testWidgets('draws only the visible part of a large herd', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    for (var from = 0; from < 1000; from += 250) {
+      await farm.animals.addBatch([
+        for (var i = from; i < from + 250; i++)
+          sampleDraft('$i'.padLeft(4, '0')),
+      ]);
+    }
+    await pumpHerd(tester, farm: farm);
+    expect(
+      find.byType(AnimalRow, skipOffstage: false).evaluate().length,
+      lessThan(30),
+    );
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -100000),
+      100000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('№ 0999 · ${l10n.groupSingle('cow')}'), findsOneWidget);
+  });
+}
