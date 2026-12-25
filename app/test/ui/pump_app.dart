@@ -49,8 +49,9 @@ Future<void> pumpWidgetInApp(
   Widget child, {
   String language = 'ru',
   Size size = iPhonePro,
+  double textScale = 1,
 }) async {
-  usePhone(tester, size: size);
+  usePhone(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
     MaterialApp(
       theme: buildTheme(),
