@@ -1,4 +1,5 @@
 import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/ui/shell/start_problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,10 +35,7 @@ void main() {
           l10n.tabHay,
         ]) {
           await openTab(tester, label);
-          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
-          expect(_smallestFont(tester), greaterThanOrEqualTo(16));
+          await _expectReadable(tester);
         }
         semantics.dispose();
       }
@@ -48,6 +46,26 @@ void main() {
         '$phone, a herd',
         (tester) async => check(tester, await sampleFarm()),
       );
+      for (final (name, problem) in [
+        ('no storage', const StartProblem.noStorage()),
+        (
+          'no database',
+          StartProblem.failed(error: 'Bad state: ' * 40, onRetry: () {}),
+        ),
+      ]) {
+        testWidgets('$phone, $name', (tester) async {
+          final semantics = tester.ensureSemantics();
+          await pumpWidgetInApp(
+            tester,
+            problem,
+            language: language,
+            size: size,
+            textScale: textScale,
+          );
+          await _expectReadable(tester);
+          semantics.dispose();
+        });
+      }
     }
 
     testWidgets('$language: labels of the bottom bar are not shrunk', (
@@ -71,6 +89,13 @@ void main() {
       }
     });
   }
+}
+
+Future<void> _expectReadable(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
+  expect(_smallestFont(tester), greaterThanOrEqualTo(16));
 }
 
 double _smallestFont(WidgetTester tester) {

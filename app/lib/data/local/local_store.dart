@@ -64,6 +64,18 @@ class LocalWrite {
     return time;
   }
 
+  /// Whether this animal is an example. Examples stay on this phone, so
+  /// nothing is queued for them or their weighings.
+  Future<bool> isExample(String animalId) async {
+    final a = _db.animals;
+    final row =
+        await (_db.selectOnly(a)
+              ..addColumns([a.isExample])
+              ..where(a.id.equals(animalId)))
+            .getSingleOrNull();
+    return row?.read(a.isExample) ?? false;
+  }
+
   Future<void> queue(
     OpEntity entity,
     String entityId,
