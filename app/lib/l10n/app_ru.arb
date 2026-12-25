@@ -953,6 +953,10 @@
   "@errorCount": {
     "description": "Form error"
   },
+  "errorAge": "Впишите возраст в годах, не больше 50",
+  "@errorAge": {
+    "description": "Form error; often the year of birth was typed instead of the age"
+  },
   "errorJoinCode": "Код не подошёл. Проверьте его у владельца.",
   "@errorJoinCode": {
     "description": "Form error"

@@ -193,6 +193,7 @@
 | `errorTagUnknown` | `tag` | Бирки нет в стаде | `eNoTag` |
 | `errorKg` | | Неверный вес | `eKg` |
 | `errorCount` | | Не от 1 до 300 | `eCount` |
+| `errorAge` | | Возраст, вписанный вручную, больше 50 лет, например год рождения в поле «Лет» | |
 | `errorJoinCode` | | Неверный код | |
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |
