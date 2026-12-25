@@ -1,6 +1,9 @@
 begin;
 select plan(30);
 
+-- The local database starts with the farm from seed.sql.
+delete from public.farms;
+
 -- app/test/contracts/sync_schema_test.dart reads these lists and compares them
 -- with contracts/sync.schema.json. Keep one table per statement.
 select columns_are('public', 'farms', array['id', 'name', 'region', 'join_code', 'settings', 'field_ts', 'created_at']);
@@ -22,12 +25,12 @@ insert into public.animals (id, farm_id, tag, species, sex) values
   ('00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000a1', '0412', 'cattle', 'f'),
   ('00000000-0000-7000-8000-0000000000b2', '00000000-0000-7000-8000-0000000000b1', '0412', 'cattle', 'm');
 
--- Phones without a policy see nothing.
+-- Someone without a farm sees nothing.
 set local role authenticated;
-select is_empty('select id from public.farms', 'a signed-in user sees no farms until T04 adds policies');
+select is_empty('select id from public.farms', 'a user without a farm sees no farms');
 select throws_ok(
   $$ insert into public.animals (id, farm_id, tag, species, sex) values (gen_random_uuid(), '00000000-0000-7000-8000-0000000000a1', '1', 'cattle', 'f') $$,
-  '42501', null, 'a signed-in user cannot write until T04 adds policies'
+  '42501', null, 'a user without a farm cannot write'
 );
 reset role;
 
