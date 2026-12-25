@@ -359,6 +359,23 @@ void main() {
       expect((await ops()).last.patch['kg'], 410.3);
     });
 
+    test('from a photo need the version of the model', () async {
+      final a = await farm.animals.add(cow('1'));
+      await expectLater(
+        farm.weighings.add(
+          a,
+          WeighingDraft(
+            date: CalendarDate(2026, 12, 25),
+            kg: 410,
+            source: WeighingSource.photo,
+            kgLow: 370,
+            kgHigh: 450,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('are refused when impossible, also with a new animal', () async {
       final a = await farm.animals.add(cow('1'));
       for (final bad in [0.0, 0.04, -1.0, 1499.96, 1500.0, double.nan]) {

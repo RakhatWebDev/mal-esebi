@@ -65,6 +65,10 @@ Future<String> insertWeighing(
   String animalId,
   WeighingDraft draft,
 ) async {
+  if (draft.source == WeighingSource.photo && draft.modelVersion == null) {
+    // The server would refuse it.
+    throw ArgumentError.notNull('modelVersion');
+  }
   final weighing = Weighing(
     id: newId(),
     farmId: write.farmId,
