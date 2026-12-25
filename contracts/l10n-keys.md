@@ -60,6 +60,7 @@
 | `todayExamplesDelete` | | Кнопка в баннере | `exDel` |
 | `emptyTitle`, `emptyHint` | | Пустое стадо | `emptyT`, `emptyS` |
 | `emptyAddOne`, `emptyAddMany` | | Кнопки в пустом стаде | `addOne`, `addMany` |
+| `emptyAddExamples` | | Там же: заполнить стадо примерами | |
 
 ## Стадо
 
@@ -198,3 +199,5 @@
 | `errorJoinCode` | | Неверный код | |
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |
+| `openFailedTitle`, `openFailedHint`, `openFailedRetry` | | Вместо приложения: база на телефоне не открылась | |
+| `noStorageTitle`, `noStorageHint` | | Вместо приложения: браузер не умеет хранить данные | |
