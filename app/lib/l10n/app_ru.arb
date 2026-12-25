@@ -311,9 +311,9 @@
   "@filterApprox": {
     "description": "Filter"
   },
-  "herdMore": "Показать ещё {count}",
+  "herdMore": "Показать ещё ({count})",
   "@herdMore": {
-    "description": "Button that loads count more animals",
+    "description": "Button that shows the next page; count is how many animals are not shown yet",
     "placeholders": {
       "count": {
         "type": "int",
@@ -644,7 +644,7 @@
   "@calibrationSkip": {
     "description": "Button"
   },
-  "cameraHint": "{reason, select, noAnimal{Наведите камеру на корову} cropped{Корова должна быть в кадре целиком} covered{Корову что-то закрывает} legsHidden{Ноги должны быть видны} wrongAngle{Встаньте сбоку} tooClose{Отойдите дальше} tooFar{Подойдите ближе} poorDepth{Встаньте так, чтобы солнце не светило на корову} other{Встаньте сбоку, в 2–4 метрах}}",
+  "cameraHint": "{reason, select, noAnimal{Наведите камеру на корову} cropped{Корова должна быть в кадре целиком} covered{Корову что-то закрывает} legsHidden{Ноги должны быть видны} wrongAngle{Встаньте сбоку} tooClose{Отойдите дальше} tooFar{Подойдите ближе} poorDepth{Расстояние не измеряется, попробуйте в тени} other{Встаньте сбоку, в 2–4 метрах}}",
   "@cameraHint": {
     "description": "What to change while the frame is not green; reason is a RefusalReason name",
     "placeholders": {
@@ -807,7 +807,7 @@
       }
     }
   },
-  "doneJoined": "Вы вступили в ферму «{farm}»",
+  "doneJoined": "Вы подключены к ферме «{farm}»",
   "@doneJoined": {
     "description": "farm is the name of the farm",
     "placeholders": {
