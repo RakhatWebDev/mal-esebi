@@ -1,8 +1,15 @@
-.PHONY: setup lint test build-web run-web
+SUPABASE_VERSION = 3.8.0
+
+.PHONY: setup gen lint test test-db build-web run-web
 
 setup:
 	cd app && flutter pub get
+	$(MAKE) gen
 	cd ml && uv sync
+
+# Models, tables and JSON. The output is not committed.
+gen:
+	cd app && dart run build_runner build
 
 lint:
 	cd app && dart format --output=none --set-exit-if-changed lib test && flutter analyze
@@ -11,6 +18,12 @@ lint:
 test:
 	cd app && flutter test
 	cd ml && uv run pytest -q
+
+# Starts a local Supabase database in Docker and leaves it running.
+test-db:
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) db start
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) db reset --local
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) test db
 
 # Engine files are bundled so the app does not depend on Google servers.
 build-web:

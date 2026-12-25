@@ -1,0 +1,117 @@
+{
+  "server_seq": 57,
+  "has_more": false,
+  "farm": {
+    "id": "0193f0a0-0000-7000-8000-000000000001",
+    "name": "Ферма",
+    "region": "ЗКО, Казталовский р-н",
+    "join_code": "K7M2QX",
+    "settings": { "calf_until_months": 12, "steer_until_months": 24, "heifer_until_months": 30 },
+    "field_ts": { "name": "2026-12-20T05:00:00.000Z" },
+    "created_at": "2026-12-20T05:00:00.000Z"
+  },
+  "members": [
+    {
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "user_id": "5b2c1f0e-8a7d-4c3b-9e6f-1a2b3c4d5e6f",
+      "role": "owner",
+      "display_name": null,
+      "created_at": "2026-12-20T05:00:00.000Z"
+    },
+    {
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "user_id": "6c3d2a1f-9b8e-4d4c-8f7a-2b3c4d5e6f70",
+      "role": "worker",
+      "display_name": "Скотник",
+      "created_at": "2026-12-21T06:30:00.000Z"
+    }
+  ],
+  "animals": [
+    {
+      "id": "0193f0a0-0000-7000-8000-00000000a412",
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "tag": "0412",
+      "species": "cattle",
+      "sex": "f",
+      "breed": null,
+      "birth_date": "2021-10-25",
+      "birth_approx": true,
+      "mother_tag": null,
+      "inzh": null,
+      "purchase_date": null,
+      "sale_date": null,
+      "breeding_status": null,
+      "photo_id": "0193f0a0-0000-7000-8000-00000000c001",
+      "avatar": null,
+      "notes": "Хромает, показать ветеринару",
+      "is_example": false,
+      "tag_conflict": false,
+      "deleted_at": null,
+      "field_ts": { "tag": "2026-12-25T03:10:00.000Z", "notes": "2026-12-25T03:14:00.000Z" },
+      "updated_at": "2026-12-25T03:14:02.500Z",
+      "updated_by": "6c3d2a1f-9b8e-4d4c-8f7a-2b3c4d5e6f70"
+    },
+    {
+      "id": "0193f0a0-0000-7000-8000-00000000a961",
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "tag": "Қ-961",
+      "species": "sheep",
+      "sex": "m",
+      "breed": null,
+      "birth_date": null,
+      "birth_approx": false,
+      "mother_tag": "0412",
+      "inzh": null,
+      "purchase_date": "2026-11-02",
+      "sale_date": null,
+      "breeding_status": null,
+      "photo_id": null,
+      "avatar": null,
+      "notes": null,
+      "is_example": false,
+      "tag_conflict": true,
+      "deleted_at": "2026-12-25T04:00:00.000Z",
+      "field_ts": {},
+      "updated_at": "2026-12-25T04:00:01.000Z",
+      "updated_by": null
+    }
+  ],
+  "weighings": [
+    {
+      "id": "0193f0a0-0000-7000-8000-00000000b002",
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "animal_id": "0193f0a0-0000-7000-8000-00000000a412",
+      "date": "2026-11-20",
+      "kg": 398.5,
+      "kg_low": null,
+      "kg_high": null,
+      "source": "scale",
+      "photo_id": null,
+      "measurements": null,
+      "model_version": null,
+      "deleted_at": null,
+      "created_at": "2026-11-20T09:15:00.000Z",
+      "created_by": "6c3d2a1f-9b8e-4d4c-8f7a-2b3c4d5e6f70"
+    }
+  ],
+  "photos": [
+    {
+      "id": "0193f0a0-0000-7000-8000-00000000c001",
+      "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+      "animal_id": "0193f0a0-0000-7000-8000-00000000a412",
+      "storage_path": "0193f0a0-0000-7000-8000-000000000001/0193f0a0-0000-7000-8000-00000000a412/0193f0a0-0000-7000-8000-00000000c001.jpg",
+      "taken_at": "2026-12-25T03:12:05.000Z",
+      "kind": "side",
+      "width": 1600,
+      "height": 1200,
+      "deleted_at": null
+    }
+  ],
+  "hay_config": {
+    "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+    "days_on_hay": 180,
+    "stock_t": 900.5,
+    "norms": { "cow": 10, "bull": 16, "heifer": 7, "steer": 6, "calf": 3, "sheep": 1.8 },
+    "field_ts": { "stock_t": "2026-12-25T03:20:00.000Z", "norms.sheep": "2026-12-25T03:20:00.000Z" }
+  }
+}

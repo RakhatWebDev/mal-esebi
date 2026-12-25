@@ -6,3 +6,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+# Generated: make gen, flutter pub get
+*.g.dart
+*.freezed.dart
+app/lib/l10n/app_localizations*.dart

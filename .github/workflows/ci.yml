@@ -26,6 +26,7 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get
         working-directory: app
+      - run: make gen
       - run: dart format --output=none --set-exit-if-changed lib test
         working-directory: app
       - run: flutter analyze
@@ -39,6 +40,12 @@ jobs:
         with:
           name: android-debug-apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test-db
 
   ml:
     runs-on: ubuntu-latest

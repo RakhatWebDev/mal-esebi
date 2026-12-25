@@ -1,0 +1,11 @@
+{
+  "results": [
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f001", "outcome": "duplicate", "error": null },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f002", "outcome": "applied", "error": null },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f003", "outcome": "applied", "error": null },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f004", "outcome": "applied", "error": null },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f005", "outcome": "rejected", "error": "not_found" },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f006", "outcome": "applied", "error": null },
+    { "op_id": "0193f0a0-0000-7000-8000-00000000f007", "outcome": "rejected", "error": "forbidden" }
+  ]
+}

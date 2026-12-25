@@ -1,0 +1,13 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          # JSON keys match the column names in Postgres and SQLite.
+          field_rename: snake
+          explicit_to_json: true
+      drift_dev:
+        options:
+          store_date_time_values_as_text: true
+          case_from_dart_to_sql: snake_case
+          named_parameters: true

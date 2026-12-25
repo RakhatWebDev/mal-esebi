@@ -1,0 +1,99 @@
+{
+  "farm_id": "0193f0a0-0000-7000-8000-000000000001",
+  "ops": [
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f001",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a412",
+      "patch": {
+        "tag": "0412",
+        "species": "cattle",
+        "sex": "f",
+        "birth_date": "2021-10-25",
+        "birth_approx": true,
+        "mother_tag": null,
+        "is_example": false
+      },
+      "client_ts": "2026-12-25T03:10:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f002",
+      "entity": "weighings",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000b001",
+      "patch": {
+        "animal_id": "0193f0a0-0000-7000-8000-00000000a412",
+        "date": "2026-12-25",
+        "kg": 410,
+        "kg_low": 370,
+        "kg_high": 450,
+        "source": "photo",
+        "photo_id": "0193f0a0-0000-7000-8000-00000000c001",
+        "measurements": {
+          "body_length_cm": 151.5,
+          "withers_height_cm": 124,
+          "hip_height_cm": null,
+          "chest_depth_cm": 66.2,
+          "body_width_cm": null,
+          "heart_girth_cm": 178.4,
+          "side_area_m2": 1.21,
+          "distance_m": 2.8,
+          "angle_deg": 6.5,
+          "depth_valid_ratio": 0.91,
+          "frames_used": 3,
+          "quality": 0.87
+        },
+        "model_version": "v1",
+        "created_at": "2026-12-25T03:12:30.250Z"
+      },
+      "client_ts": "2026-12-25T03:12:30.250Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f003",
+      "entity": "photos",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000c001",
+      "patch": {
+        "animal_id": "0193f0a0-0000-7000-8000-00000000a412",
+        "taken_at": "2026-12-25T03:12:05.000Z",
+        "kind": "side",
+        "width": 1600,
+        "height": 1200
+      },
+      "client_ts": "2026-12-25T03:12:30.250Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f004",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a412",
+      "patch": { "photo_id": "0193f0a0-0000-7000-8000-00000000c001", "notes": "Хромает, показать ветеринару" },
+      "client_ts": "2026-12-25T03:14:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f005",
+      "entity": "weighings",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000b000",
+      "patch": { "deleted_at": "2026-12-25T03:15:00.000Z" },
+      "client_ts": "2026-12-25T03:15:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f006",
+      "entity": "hay_config",
+      "entity_id": "0193f0a0-0000-7000-8000-000000000001",
+      "patch": { "stock_t": 900.5, "norms": { "sheep": 1.8 } },
+      "client_ts": "2026-12-25T03:20:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f007",
+      "entity": "farms",
+      "entity_id": "0193f0a0-0000-7000-8000-000000000001",
+      "patch": { "settings": { "heifer_until_months": 28 } },
+      "client_ts": "2026-12-25T03:21:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    }
+  ]
+}
