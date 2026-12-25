@@ -21,12 +21,15 @@ void main() {
 
   group('a weight', () {
     for (final (shown, value) in [
-      ('1\u00a0012,5 кг', weighing(WeighingSource.scale)),
+      ('1\u00a0012,5\u00a0кг', weighing(WeighingSource.scale)),
       (
-        '1\u00a0012,5 кг (930–1\u00a0100 кг), по фото',
+        '1\u00a0012,5\u00a0кг (930–1\u00a0100\u00a0кг), по фото',
         weighing(WeighingSource.photo, low: 930, high: 1100),
       ),
-      ('1\u00a0012,5 кг, на глаз', weighing(WeighingSource.manualEstimate)),
+      (
+        '1\u00a0012,5\u00a0кг, на глаз',
+        weighing(WeighingSource.manualEstimate),
+      ),
     ]) {
       test(
         'is «$shown»',

@@ -62,26 +62,30 @@ class TaskView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final days = formatNumber(daysOnHay);
     final daily = l10n.todayHayDaily(formatTonnes(plan.dailyT));
-    final (title, hint) = switch (plan) {
-      HayPlan(hasStock: false) => (l10n.todayHayNoStock, daily),
+    final (title, hint, tone) = switch (plan) {
+      HayPlan(hasStock: false) => (
+        l10n.todayHayNoStock,
+        daily,
+        TaskTone.warning,
+      ),
       HayPlan(:final shortT, :final lastsDays?) when shortT > 0 => (
         l10n.todayHayLasts(formatNumber(lastsDays)),
         l10n.todayHayShort(days, formatTonnes(shortT)),
+        TaskTone.warning,
       ),
       HayPlan(:final lastsDays?) => (
         l10n.todayHayLasts(formatNumber(lastsDays)),
         l10n.todayHayEnough(days),
+        TaskTone.normal,
       ),
       // Every norm is 0.
-      _ => (daily, l10n.todayHayEnough(days)),
+      _ => (daily, l10n.todayHayEnough(days), TaskTone.normal),
     };
     return TaskCard(
       title: title,
       hint: hint,
       action: l10n.todayOpenHay,
-      tone: !plan.hasStock || plan.shortT > 0
-          ? TaskTone.warning
-          : TaskTone.normal,
+      tone: tone,
       onTap: () => context.go(Routes.hay),
     );
   }
