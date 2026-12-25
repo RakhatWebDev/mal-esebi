@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/misc.dart';
 
 import '../../domain/models/models.dart';
 import '../providers.dart';
+import '../remote/auth_client.dart';
 import '../repositories/animal_repository.dart';
 import '../repositories/farm_repository.dart';
 import '../repositories/hay_repository.dart';
 import '../repositories/weighing_repository.dart';
+import '../services/farm_membership.dart';
 import '../services/lidar_weigh_service.dart';
 import '../services/sync_service.dart';
 
@@ -38,6 +40,7 @@ class FakeFarm {
   late final WeighingRepository weighings = _FakeWeighings(this);
   late final HayRepository hay = _FakeHay(this);
   late final FarmRepository farm = _FakeFarmRepository(this);
+  late final membership = FakeFarmMembership(this);
   final sync = FakeSyncService();
   final lidar = FakeLidarWeighService();
 
@@ -46,6 +49,7 @@ class FakeFarm {
     weighingRepositoryProvider.overrideWithValue(weighings),
     hayRepositoryProvider.overrideWithValue(hay),
     farmRepositoryProvider.overrideWithValue(farm),
+    farmMembershipProvider.overrideWithValue(membership),
     syncServiceProvider.overrideWithValue(sync),
     lidarWeighServiceProvider.overrideWithValue(lidar),
   ];
@@ -312,6 +316,103 @@ class _FakeFarmRepository implements FarmRepository {
   Future<void> saveSettings(FarmSettings settings) async {
     _f._farm = _f._farm.copyWith(settings: settings);
     _f._changes.add(null);
+  }
+}
+
+/// A server that knows one more farm, with the code `TEST22` and the key [key].
+class FakeFarmMembership implements FarmMembership {
+  FakeFarmMembership(this._f);
+
+  static const me = 'me';
+  static const code = 'TEST22';
+  static const key = 'ABCDEFGHJKLMNPQRSTUVWXYZ23';
+
+  final FakeFarm _f;
+  String? _userId;
+
+  /// Set to make every request fail.
+  AuthFailureKind? failure;
+
+  /// Requests that reached the server.
+  int requests = 0;
+
+  /// Puts the farm on the server without the first screen.
+  void signIn(MemberRole role) => _enter(
+    _f._farm.copyWith(joinCode: _f._farm.joinCode ?? code),
+    role,
+    null,
+  );
+
+  void _enter(Farm farm, MemberRole role, String? name) {
+    _userId = me;
+    _f._farm = farm;
+    _f.members = [
+      FarmMember(
+        farmId: farm.id,
+        userId: me,
+        role: role,
+        displayName: name,
+        createdAt: _f._now().toUtc(),
+      ),
+      ..._f._members.where((member) => member.userId != me),
+    ];
+  }
+
+  Future<void> _request() async {
+    if (failure case final kind?) throw AuthFailure(kind, 'fake');
+    requests++;
+  }
+
+  Farm get _other =>
+      Farm(id: 'other', name: 'Other', joinCode: code, createdAt: _f._now());
+
+  @override
+  Stream<String?> watchUserId() => _f._watch(() => _userId);
+
+  @override
+  Future<Farm> create({required String name, String? displayName}) async {
+    await _request();
+    _enter(
+      _f._farm.copyWith(name: name, joinCode: 'NEW234'),
+      MemberRole.owner,
+      displayName,
+    );
+    return _f._farm;
+  }
+
+  @override
+  Future<Farm?> join(String code, {String? displayName}) async {
+    await _request();
+    if (code.toUpperCase() != FakeFarmMembership.code) return null;
+    _enter(_other, MemberRole.worker, displayName);
+    return _f._farm;
+  }
+
+  @override
+  Future<Farm?> restore(String key) async {
+    await _request();
+    if (key != FakeFarmMembership.key) return null;
+    _enter(_other, MemberRole.owner, null);
+    return _f._farm;
+  }
+
+  @override
+  Future<void> changeCode() async {
+    await _request();
+    _f._farm = _f._farm.copyWith(joinCode: 'CHANGE');
+    _f._changes.add(null);
+  }
+
+  @override
+  Future<void> removeMember(String userId) async {
+    await changeCode();
+    _f.members = _f._members.where((m) => m.userId != userId).toList();
+  }
+
+  @override
+  Future<String> createRecoveryKey() async {
+    await _request();
+    return key;
   }
 }
 

@@ -244,6 +244,17 @@ void main() {
     expect(await (await connect()).changeJoinCode(_farmId), 'NEW234');
   });
 
+  test('removes a member and gives the new code', () async {
+    onCall = (_) => json('NEW234');
+    final auth = await connect();
+    expect(await auth.removeMember(_farmId, _userId), 'NEW234');
+    expect(paths().last, '/rest/v1/rpc/remove_member');
+    expect(jsonDecode(requests.last.body), {
+      'p_farm_id': _farmId,
+      'p_user_id': _userId,
+    });
+  });
+
   test('gives a recovery key and uses it', () async {
     onCall = (function) =>
         function == 'create_recovery_key' ? json('KEY') : json([_farmRow]);

@@ -2,10 +2,18 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/providers.dart';
 import '../add/add_screen.dart';
 import '../animal/animal_screen.dart';
+import '../common/farm_data.dart';
 import '../hay/hay_screen.dart';
 import '../herd/herd_screen.dart';
+import '../onboarding/create_farm_screen.dart';
+import '../onboarding/first_start.dart';
+import '../onboarding/join_farm_screen.dart';
+import '../onboarding/restore_farm_screen.dart';
+import '../onboarding/start_screen.dart';
+import '../settings/settings_screen.dart';
 import '../today/today_screen.dart';
 import '../weigh/weigh_screen.dart';
 import 'app_shell.dart';
@@ -13,16 +21,24 @@ import 'app_shell.dart';
 /// Addresses of the screens.
 abstract final class Routes {
   static const today = '/today';
+  static const settings = '$today/settings';
   static const herd = '/herd';
   static const weigh = '/weigh';
   static const add = '/add';
   static const addMany = '$add?mode=many';
   static const hay = '/hay';
 
+  /// The first screen: create a farm, join one, or later.
+  static const start = '/start';
+  static const createFarm = '$start/create';
+  static const joinFarm = '$start/join';
+  static const restoreFarm = '$start/restore';
+
   static String animal(String id) => '$herd/${Uri.encodeComponent(id)}';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  ref.listen(accountProvider, (_, _) {}); // For `redirect`.
   StatefulShellBranch section(
     String path,
     Widget Function(GoRouterState state) screen, [
@@ -36,12 +52,40 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: Routes.today,
     onException: (_, _, router) => router.go(Routes.today),
+    redirect: (_, state) {
+      final inStart = state.matchedLocation.startsWith(Routes.start);
+      if (ref.read(firstStartOpenProvider)) {
+        return inStart ? null : Routes.start;
+      }
+      // An old address in the browser, when there is nothing left to choose.
+      final settled =
+          ref.read(farmMembershipProvider) == null ||
+          ref.read(accountProvider).value != null;
+      return inStart && settled ? Routes.today : null;
+    },
     routes: [
+      GoRoute(
+        path: Routes.start,
+        builder: (_, _) => const StartScreen(),
+        routes: [
+          GoRoute(path: 'create', builder: (_, _) => const CreateFarmScreen()),
+          GoRoute(path: 'join', builder: (_, _) => const JoinFarmScreen()),
+          GoRoute(
+            path: 'restore',
+            builder: (_, _) => const RestoreFarmScreen(),
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, sections) => AppShell(sections: sections),
         // In the order of the bottom bar.
         branches: [
-          section(Routes.today, (_) => const TodayScreen()),
+          section(Routes.today, (_) => const TodayScreen(), [
+            GoRoute(
+              path: 'settings',
+              builder: (_, _) => const SettingsScreen(),
+            ),
+          ]),
           section(Routes.herd, (_) => const HerdScreen(), [
             GoRoute(
               path: ':id',

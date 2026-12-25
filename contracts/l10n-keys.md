@@ -163,7 +163,7 @@
 |---|---|---|---|
 | `startTitle`, `startHint` | | Первый экран | |
 | `startCreate`, `startJoin`, `startLater` | | Три кнопки | |
-| `fieldFarmName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
+| `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
 | `doneFarmCreated` | `code` | Код для работников | |
 | `doneJoined` | `farm` | Сообщение | |
 
@@ -173,14 +173,18 @@
 |---|---|---|---|
 | `settingsTitle`, `settingsLanguage`, `settingsFarm` | | Разделы | |
 | `settingsJoinCode`, `settingsJoinCodeShare` | | Код приглашения | |
+| `settingsJoinCodeChange`, `settingsJoinCodeChangeConfirm` | | Смена кода, только владелец | |
 | `settingsMembers` | | Участники | |
 | `memberRole` | `role` select | Владелец, работник | |
+| `memberRemove` | | Кнопка у работника, только владелец | |
+| `memberRemoveConfirm` | `name` | Вопрос перед удалением | |
 | `settingsGroups` | | Пороги групп | |
 | `settingsCalfUntil`, `settingsSteerUntil`, `settingsHeiferUntil` | | Поля порогов | |
 | `settingsPhotosMobile` | | Фото по мобильной сети | |
 | `settingsSyncNow` | | Кнопка «Отправить» | |
 | `settingsExport`, `settingsBackup`, `settingsRestore`, `settingsRestoreConfirm` | | Экспорт и копия | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
+| `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
 | `settingsModel` | `version` | Версия модели веса | |
 | `failedTitle`, `failedRetry` | | Список несохранённого | |
 | `failedReason` | `code` select | Почему сервер отказал | |
@@ -195,6 +199,9 @@
 | `errorKg` | | Неверный вес | `eKg` |
 | `errorCount` | | Не от 1 до 300 | `eCount` |
 | `errorAge` | | Возраст, вписанный вручную, больше 50 лет, например год рождения в поле «Лет» | |
-| `errorJoinCode` | | Неверный код | |
+| `errorJoinCode`, `errorRecoveryKey` | | Неверный код или ключ | |
+| `errorFarmName` | | Пустое название фермы | |
+| `errorMonths` | | Возраст групп не от 1 до 120 месяцев | |
+| `errorTooManyAttempts` | | После 10 неверных кодов нужно подождать | |
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |

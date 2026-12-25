@@ -89,6 +89,11 @@ class AuthClient {
   Future<String> changeJoinCode(String farmId) async =>
       await _call('change_join_code', {'p_farm_id': farmId}) as String;
 
+  /// Closes the farm to a worker and returns its new code. Owner only.
+  Future<String> removeMember(String farmId, String userId) async =>
+      await _call('remove_member', {'p_farm_id': farmId, 'p_user_id': userId})
+          as String;
+
   /// A key that opens the farm on another phone. The previous key stops
   /// working. The server cannot show the key again.
   Future<String> createRecoveryKey() async =>

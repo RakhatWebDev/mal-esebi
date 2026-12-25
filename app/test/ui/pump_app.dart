@@ -3,9 +3,11 @@ import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/l10n/app_localizations.dart';
 import 'package:app/ui/common/clock.dart';
 import 'package:app/ui/common/theme.dart';
+import 'package:app/ui/onboarding/first_start.dart';
 import 'package:app/ui/shell/app_bottom_bar.dart';
 import 'package:app/ui/shell/language.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +17,7 @@ const iPhonePro = Size(393, 852);
 
 /// Starts the whole app on a phone of the given [size].
 ///
+/// [firstStart] opens the screen that offers to create a farm or join one.
 /// [language] is the choice saved earlier with the header button. It is [noon]
 /// at the start, and `tester.pump(duration)` moves the time.
 Future<FakeFarm> pumpApp(
@@ -23,6 +26,8 @@ Future<FakeFarm> pumpApp(
   Size size = iPhonePro,
   double textScale = 1,
   FakeFarm? farm,
+  bool firstStart = false,
+  List<Override> overrides = const [],
 }) async {
   final data = farm ?? FakeFarm(now: () => noon);
   final start = tester.binding.clock.now();
@@ -32,9 +37,11 @@ Future<FakeFarm> pumpApp(
       overrides: [
         ...data.overrides,
         savedLanguageProvider.overrideWithValue(language),
+        firstStartProvider.overrideWithValue(firstStart),
         clockProvider.overrideWithValue(
           () => noon.add(tester.binding.clock.now().difference(start)),
         ),
+        ...overrides,
       ],
       child: const MalEsebiApp(),
     ),
