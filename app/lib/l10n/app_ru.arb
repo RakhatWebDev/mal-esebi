@@ -1,0 +1,7 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Мал есебі",
+  "@appTitle": {"description": "Product name, the same in both languages"},
+  "appTagline": "Учёт скота",
+  "@appTagline": {"description": "One-line description under the product name"}
+}

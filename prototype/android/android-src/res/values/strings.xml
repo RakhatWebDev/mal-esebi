@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">Мал есебі</string>
+<style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">#1F6B3A</item><item name="android:navigationBarColor">#FFFFFF</item><item name="android:windowBackground">@android:color/white</item></style>
+</resources>
