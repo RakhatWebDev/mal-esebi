@@ -50,8 +50,10 @@ class LocalWeighingRepository implements WeighingRepository {
     final deleted =
         await (_db.update(_db.weighings)
               ..where((w) => w.id.equals(id) & w.deletedAt.isNull()))
-            .write(WeighingsCompanion(deletedAt: Value(write.now)));
-    if (deleted == 0) return;
+            .writeReturning(WeighingsCompanion(deletedAt: Value(write.now)));
+    if (deleted.isEmpty || await write.isExample(deleted.single.animalId)) {
+      return;
+    }
     await write.queue(OpEntity.weighings, id, {
       'deleted_at': write.now.toIso8601String(),
     });
@@ -85,6 +87,7 @@ Future<String> insertWeighing(
     createdBy: write.userId,
   );
   await db.into(db.weighings).insert(weighing.toRow());
+  if (await write.isExample(animalId)) return weighing.id;
   await write.queue(
     OpEntity.weighings,
     weighing.id,
