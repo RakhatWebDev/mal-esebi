@@ -62,7 +62,7 @@
   "@breedDefault": {
     "description": "Breed of cattle when no other is given"
   },
-  "valueKg": "{kg} кг",
+  "valueKg": "{kg}\u00a0кг",
   "@valueKg": {
     "description": "A weight; kg is already formatted",
     "placeholders": {
@@ -71,7 +71,7 @@
       }
     }
   },
-  "valueTonnes": "{tonnes} т",
+  "valueTonnes": "{tonnes}\u00a0т",
   "@valueTonnes": {
     "description": "An amount of hay; tonnes is already formatted",
     "placeholders": {
@@ -80,7 +80,7 @@
       }
     }
   },
-  "valueDays": "{days} дн.",
+  "valueDays": "{days}\u00a0дн.",
   "@valueDays": {
     "description": "A number of days; days is already formatted",
     "placeholders": {
@@ -426,7 +426,7 @@
       }
     }
   },
-  "weightRange": "{low}–{high} кг",
+  "weightRange": "{low}–{high}\u00a0кг",
   "@weightRange": {
     "description": "Range of a weight found by photo; both values are already formatted",
     "placeholders": {
