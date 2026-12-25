@@ -16,6 +16,7 @@ abstract final class Routes {
   static const herd = '/herd';
   static const weigh = '/weigh';
   static const add = '/add';
+  static const addMany = '$add?mode=many';
   static const hay = '/hay';
 
   static String animal(String id) => '$herd/${Uri.encodeComponent(id)}';
@@ -24,10 +25,12 @@ abstract final class Routes {
 final routerProvider = Provider<GoRouter>((ref) {
   StatefulShellBranch section(
     String path,
-    Widget screen, [
+    Widget Function(GoRouterState state) screen, [
     List<RouteBase> routes = const [],
   ]) => StatefulShellBranch(
-    routes: [GoRoute(path: path, builder: (_, _) => screen, routes: routes)],
+    routes: [
+      GoRoute(path: path, builder: (_, state) => screen(state), routes: routes),
+    ],
   );
 
   final router = GoRouter(
@@ -38,17 +41,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _, sections) => AppShell(sections: sections),
         // In the order of the bottom bar.
         branches: [
-          section(Routes.today, const TodayScreen()),
-          section(Routes.herd, const HerdScreen(), [
+          section(Routes.today, (_) => const TodayScreen()),
+          section(Routes.herd, (_) => const HerdScreen(), [
             GoRoute(
               path: ':id',
               builder: (_, state) =>
                   AnimalScreen(id: state.pathParameters['id']!),
             ),
           ]),
-          section(Routes.weigh, const WeighScreen()),
-          section(Routes.add, const AddScreen()),
-          section(Routes.hay, const HayScreen()),
+          section(Routes.weigh, (_) => const WeighScreen()),
+          section(
+            Routes.add,
+            (state) =>
+                AddScreen(many: state.uri.queryParameters['mode'] == 'many'),
+          ),
+          section(Routes.hay, (_) => const HayScreen()),
         ],
       ),
     ],

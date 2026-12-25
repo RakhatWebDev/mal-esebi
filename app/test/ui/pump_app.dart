@@ -1,6 +1,7 @@
 import 'package:app/app.dart';
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/l10n/app_localizations.dart';
+import 'package:app/ui/common/clock.dart';
 import 'package:app/ui/common/theme.dart';
 import 'package:app/ui/shell/app_bottom_bar.dart';
 import 'package:app/ui/shell/language.dart';
@@ -8,11 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'sample_farm.dart';
+
 const iPhonePro = Size(393, 852);
 
 /// Starts the whole app on a phone of the given [size].
 ///
-/// [language] is the choice saved earlier with the header button.
+/// [language] is the choice saved earlier with the header button. It is [noon]
+/// at the start, and `tester.pump(duration)` moves the time.
 Future<FakeFarm> pumpApp(
   WidgetTester tester, {
   String? language = 'ru',
@@ -20,13 +24,17 @@ Future<FakeFarm> pumpApp(
   double textScale = 1,
   FakeFarm? farm,
 }) async {
-  final data = farm ?? FakeFarm();
+  final data = farm ?? FakeFarm(now: () => noon);
+  final start = tester.binding.clock.now();
   _usePhone(tester, size, textScale);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ...data.overrides,
         savedLanguageProvider.overrideWithValue(language),
+        clockProvider.overrideWithValue(
+          () => noon.add(tester.binding.clock.now().difference(start)),
+        ),
       ],
       child: const MalEsebiApp(),
     ),

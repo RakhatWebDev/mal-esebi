@@ -1,12 +1,57 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../data/services/sync_service.dart';
+import '../../domain/models/models.dart';
+import '../../domain/today.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/clock.dart';
+import '../common/empty_herd.dart';
+import '../common/farm_data.dart';
 import '../shell/app_page.dart';
+import '../shell/sync_badge.dart';
+import 'head_counts.dart';
+import 'task_view.dart';
 
-class TodayScreen extends StatelessWidget {
+class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      AppPage(title: AppLocalizations.of(context).tabToday);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final counts = ref.watch(herdCountsProvider);
+    final hay = ref.watch(hayConfigProvider).value;
+    final pending = switch (ref.watch(syncStatusProvider).value) {
+      // Nothing is sent before the farm is on the server, so promise nothing.
+      null || SyncStatus(phase: SyncPhase.localOnly) => 0,
+      SyncStatus(:final pending) => pending,
+    };
+    return AppPage(
+      title: l10n.tabToday,
+      overline: _dateText(ref.watch(todayProvider), l10n.localeName),
+      slivers: [
+        if (counts != null && hay != null)
+          if (counts.total == 0)
+            const SliverToBoxAdapter(child: EmptyHerd())
+          else
+            CardList(
+              children: [
+                for (final task in todayTasks(counts, hay, pending: pending))
+                  TaskView(task, daysOnHay: hay.daysOnHay),
+                HeadCounts(counts),
+              ],
+            ),
+      ],
+    );
+  }
+}
+
+/// E.g. «Пятница, 25 декабря».
+String _dateText(CalendarDate date, String language) {
+  final text = DateFormat(
+    'EEEE, d MMMM',
+    language,
+  ).format(DateTime(date.year, date.month, date.day));
+  return text[0].toUpperCase() + text.substring(1);
 }
