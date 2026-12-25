@@ -6,10 +6,11 @@ import 'persistent_storage.dart';
 /// Opens the database of this phone or browser.
 ///
 /// The first query throws [NoStorageException] when the browser has nowhere to
-/// keep data, e.g. in a private tab.
+/// keep data. A private window does keep it, but only until it is closed, and
+/// there is no way to tell it from a usual one.
 ///
 /// `web/sqlite3.wasm` and `web/drift_worker.js` come from the releases of the
-/// sqlite3 and drift packages and must have the versions from `pubspec.lock`.
+/// sqlite3 and drift packages, see `test/data/local/web_files_test.dart`.
 AppDatabase openAppDatabase() {
   return AppDatabase(
     driftDatabase(
