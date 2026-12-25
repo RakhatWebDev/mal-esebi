@@ -20,6 +20,21 @@ void main() {
     }
   });
 
+  group('formatTonnes', () {
+    for (final (value, shown) in [
+      (1500.0, '1\u00a0500'),
+      (80.5, '81'),
+      (10.04, '10'),
+      (5.44, '5,4'),
+      (1.0, '1'),
+      (0.4, '0,4'),
+      (0.03, '0,03'),
+      (0.0, '0'),
+    ]) {
+      test('$value is "$shown"', () => expect(formatTonnes(value), shown));
+    }
+  });
+
   group('parseNumber', () {
     for (final (text, value) in [
       ('412', 412.0),

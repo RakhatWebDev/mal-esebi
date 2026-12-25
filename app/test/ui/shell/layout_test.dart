@@ -1,7 +1,9 @@
+import 'package:app/data/fakes/fake_farm.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../pump_app.dart';
+import '../sample_farm.dart';
 
 /// Every section in both languages on phones from the smallest up, also with
 /// the text enlarged in the phone settings. An overflow fails the test.
@@ -14,15 +16,14 @@ void main() {
       (iPhonePro, 1.0),
       (const Size(1280, 800), 1.0),
     ]) {
-      testWidgets('$language ${size.width}x${size.height}, text x$textScale', (
-        tester,
-      ) async {
+      Future<void> check(WidgetTester tester, [FakeFarm? farm]) async {
         final semantics = tester.ensureSemantics();
         await pumpApp(
           tester,
           language: language,
           size: size,
           textScale: textScale,
+          farm: farm,
         );
         final l10n = texts(language);
         for (final label in [
@@ -39,7 +40,14 @@ void main() {
           expect(_smallestFont(tester), greaterThanOrEqualTo(16));
         }
         semantics.dispose();
-      });
+      }
+
+      final phone = '$language ${size.width}x${size.height}, text x$textScale';
+      testWidgets('$phone, no animals', check);
+      testWidgets(
+        '$phone, a herd',
+        (tester) async => check(tester, await sampleFarm()),
+      );
     }
 
     testWidgets('$language: labels of the bottom bar are not shrunk', (

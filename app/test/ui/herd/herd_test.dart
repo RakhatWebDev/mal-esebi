@@ -60,6 +60,7 @@ void main() {
       'ru',
       [
         ('№ 0412 · Корова', '5 лет 2 мес · 512,5 кг'),
+        ('№ 0508 · Бык', '3 года 9 мес · 780 кг (705–850 кг), по фото'),
         ('№ 0413 · Корова', 'примерно 5 лет · вес не измерен'),
         ('№ 0733 · Телёнок', '9 мес · 186 кг'),
         ('№ 0120 · Овца', 'возраст не указан · вес не измерен'),
@@ -69,6 +70,7 @@ void main() {
       'kk',
       [
         ('№ 0412 · Сиыр', '5 жас 2 ай · 512,5 кг'),
+        ('№ 0508 · Бұқа', '3 жас 9 ай · 780 кг (705–850 кг), фото бойынша'),
         ('№ 0413 · Сиыр', 'шамамен 5 жас · салмағы өлшенбеген'),
         ('№ 0733 · Бұзау', '9 ай · 186 кг'),
         ('№ 0120 · Қой', 'жасы көрсетілмеген · салмағы өлшенбеген'),
@@ -123,7 +125,11 @@ void main() {
     testWidgets('have counts and leave out empty groups', (tester) async {
       final farm = FakeFarm(now: () => noon);
       await farm.addAnimal('1');
-      await farm.addAnimal('2', approx: true, weighed: ('2026-12-25', 400));
+      await farm.addAnimal(
+        '2',
+        approx: true,
+        weighed: scale('2026-12-25', 400),
+      );
       await farm.addAnimal('3', species: Species.sheep);
       await pumpHerd(tester, farm: farm);
       expect(chip('${l10n.filterAll} 3'), findsOneWidget);

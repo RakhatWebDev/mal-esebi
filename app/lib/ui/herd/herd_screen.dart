@@ -31,8 +31,19 @@ class HerdScreen extends ConsumerWidget {
           if (counts.total == 0)
             const SliverToBoxAdapter(child: EmptyHerd())
           else ...[
-            const SliverToBoxAdapter(child: _Search()),
-            SliverToBoxAdapter(child: HerdFilters(counts: counts)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    const _Search(),
+                    HerdFilters(counts: counts),
+                  ],
+                ),
+              ),
+            ),
             if (animals.isEmpty)
               SliverToBoxAdapter(
                 child: Text(

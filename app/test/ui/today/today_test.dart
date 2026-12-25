@@ -94,8 +94,8 @@ void main() {
     ) async {
       final farm = FakeFarm(now: () => noon);
       await farm.addAnimal('1');
-      await farm.addAnimal('2', weighed: ('2026-11-24', 400));
-      await farm.addAnimal('3', weighed: ('2026-11-25', 400));
+      await farm.addAnimal('2', weighed: scale('2026-11-24', 400));
+      await farm.addAnimal('3', weighed: scale('2026-11-25', 400));
       await pumpApp(tester, farm: farm);
       await press(tester, l10n.todayWeigh(2));
       expect(find.byType(HerdScreen), findsOneWidget);
@@ -114,7 +114,7 @@ void main() {
     testWidgets('one tag on two animals opens both', (tester) async {
       final farm = FakeFarm(now: () => noon);
       await farm.addAnimal('1');
-      farm.receiveSameTag('0901');
+      await farm.addSameTag('0901');
       await pumpApp(tester, farm: farm);
       final title = l10n.todayTagConflict('0901');
       expect(toneOf(tester, title), TaskTone.warning);
@@ -125,17 +125,32 @@ void main() {
 
     testWidgets('are gone when there is nothing to do', (tester) async {
       final farm = FakeFarm(now: () => noon);
-      await farm.addAnimal('1', weighed: ('2026-12-25', 400));
+      await farm.addAnimal('1', weighed: scale('2026-12-25', 400));
       await pumpApp(tester, farm: farm);
       // The hay card stays: it is also the way to the calculation.
       expect(find.byType(TaskCard), findsOneWidget);
+    });
+
+    testWidgets('an opened list starts from its top', (tester) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.animals.addBatch([
+        for (var i = 100; i < 200; i++) sampleDraft('$i'),
+      ]);
+      await pumpApp(tester, farm: farm);
+      await openTab(tester, l10n.tabHerd);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await openTab(tester, l10n.tabToday);
+      await press(tester, l10n.todayWeigh(100));
+      expect(find.text(l10n.herdSearch).hitTestable(), findsOneWidget);
+      expect(tester.widget<AnimalRow>(find.byType(AnimalRow).first).tag, '100');
     });
 
     testWidgets('an opened list forgets the search left in it', (tester) async {
       final farm = FakeFarm(now: () => noon);
       await farm.addAnimal('1');
       await farm.addAnimal('2');
-      farm.receiveSameTag('0901');
+      await farm.addSameTag('0901');
       await pumpApp(tester, farm: farm);
       await press(tester, l10n.todayTagConflict('0901'));
       await openTab(tester, l10n.tabToday);
