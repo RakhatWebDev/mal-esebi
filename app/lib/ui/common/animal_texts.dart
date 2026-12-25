@@ -1,3 +1,4 @@
+import '../../data/repositories/animal_repository.dart';
 import '../../domain/age.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
@@ -34,4 +35,27 @@ String animalWeight(AppLocalizations l10n, Weighing weighing) {
           '$source',
     _ => '$kg, $source',
   };
+}
+
+/// Age and last weight in one line, for a row of a list: «5 лет 2 мес ·
+/// 512,5 кг».
+String animalDetails(
+  AppLocalizations l10n,
+  HerdEntry animal, {
+  required CalendarDate today,
+}) {
+  final age = animalAge(
+    l10n,
+    animal.birthDate,
+    approx: animal.birthApprox,
+    today: today,
+  );
+  return [
+    // «не указан» alone would not say what is missing.
+    animal.birthDate == null ? '${l10n.ageLabel.toLowerCase()} $age' : age,
+    switch (animal.lastWeighing) {
+      final weighing? => animalWeight(l10n, weighing),
+      null => '${l10n.weightLabel.toLowerCase()} ${l10n.weightNone}',
+    },
+  ].join(' · ');
 }

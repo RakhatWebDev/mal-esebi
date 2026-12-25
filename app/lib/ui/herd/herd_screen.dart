@@ -129,25 +129,12 @@ class _Row extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(todayProvider);
     final settings = ref.watch(farmProvider).requireValue.settings;
-    final age = animalAge(
-      l10n,
-      animal.birthDate,
-      approx: animal.birthApprox,
-      today: today,
-    );
     return AnimalRow(
       id: animal.id,
       species: animal.species,
       tag: animal.tag,
       group: l10n.groupSingle(groupOf(animal, today, settings).code),
-      details: [
-        // «не указан» alone would not say what is missing.
-        animal.birthDate == null ? '${l10n.ageLabel.toLowerCase()} $age' : age,
-        switch (animal.lastWeighing) {
-          final weighing? => animalWeight(l10n, weighing),
-          null => '${l10n.weightLabel.toLowerCase()} ${l10n.weightNone}',
-        },
-      ].join(' · '),
+      details: animalDetails(l10n, animal, today: today),
       isExample: animal.isExample,
       onTap: () => context.go(Routes.animal(animal.id)),
     );

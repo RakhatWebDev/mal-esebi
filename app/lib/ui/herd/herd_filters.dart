@@ -80,7 +80,11 @@ class _FilterButtonState extends State<_FilterButton> {
   /// Scrolls to this button: it may be chosen on another screen while the page
   /// here is in the middle of the list.
   void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+    if (!mounted) return;
+    // No size yet means that the list is behind the page of an animal that was
+    // opened from another section.
+    if (!(context.findRenderObject()! as RenderBox).hasSize) return;
+    Scrollable.ensureVisible(context, alignment: 0.5);
   });
 
   @override
