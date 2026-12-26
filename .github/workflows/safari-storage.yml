@@ -1,0 +1,62 @@
+# Temporary: does the herd stay in Safari when the shared worker is not used.
+name: Safari storage
+on:
+  push:
+    branches: [check/safari-storage]
+    paths: ['check/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Build
+        run: |
+          git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/builds"
+          git worktree add -f "$RUNNER_TEMP/main" 423bf2a -q --detach
+          for folder in "$RUNNER_TEMP/main" "$GITHUB_WORKSPACE"; do
+            (cd "$folder/app" && flutter pub get | tail -1; cd .. && make gen | tail -1 && make build-web | tail -1)
+          done
+          cp -r "$RUNNER_TEMP/main/app/build/web" "$RUNNER_TEMP/builds/main"
+          cp -r app/build/web "$RUNNER_TEMP/builds/new"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: builds
+          path: ${{ runner.temp }}/builds
+          include-hidden-files: true
+      - name: WebKit
+        run: |
+          cd check && npm init -y > /dev/null && npm install --silent playwright
+          npx playwright install --with-deps webkit > install.log 2>&1 || tail -20 install.log
+          node webkit.js "$RUNNER_TEMP/builds/main" "$RUNNER_TEMP/builds/new"
+  safari:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+      - uses: actions/download-artifact@v7
+        with:
+          name: builds
+          path: builds
+      - name: Open both builds in turn
+        run: |
+          python3 check/watched_site.py builds/main 8127 > main.log 2>/dev/null &
+          python3 check/watched_site.py builds/new 8128 > new.log 2>/dev/null &
+          sleep 3
+          python3 check/starts.py "$UDID"
+      - name: What the pages told
+        if: always()
+        run: for name in main new; do echo "######## $name"; cat $name.log; done
