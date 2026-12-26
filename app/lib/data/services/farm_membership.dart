@@ -12,7 +12,10 @@ abstract interface class FarmMembership {
 
   /// Registers the farm of this phone. The answer has the code for workers.
   /// Safe to repeat after a failure.
-  Future<Farm> create({required String name, String? displayName});
+  ///
+  /// Null when the server has this farm under another account, as after a
+  /// backup was opened on a new phone. Only [restore] returns the owner there.
+  Future<Farm?> create({required String name, String? displayName});
 
   /// Joins the farm of the owner as a worker. Null when there is no farm with
   /// this code.

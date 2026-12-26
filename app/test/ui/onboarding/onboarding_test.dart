@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import '../fields.dart';
+import '../form_actions.dart';
 import '../pump_app.dart';
 
 void main() {
@@ -24,8 +24,7 @@ void main() {
 
   Future<FakeFarm> start(WidgetTester tester) =>
       pumpApp(tester, firstStart: true);
-  Future<Farm> farmOf(WidgetTester tester, FakeFarm farm) =>
-      now(tester, farm.farm.watch());
+  Future<Farm> farmOf(FakeFarm farm) => now(farm.farm.watch());
 
   testWidgets('the first screen is not shown again', (tester) async {
     await pumpApp(tester);
@@ -37,7 +36,7 @@ void main() {
     final farm = await start(tester);
     expect(find.text(l10n.startTitle), findsOneWidget);
     expect(await wasStartPostponed(), isFalse);
-    await press(tester, l10n.startLater);
+    await pressText(tester, l10n.startLater);
     expect(find.byType(TodayScreen), findsOneWidget);
     expect(await wasStartPostponed(), isTrue);
     expect(farm.membership.requests, 0);
@@ -45,52 +44,65 @@ void main() {
 
   testWidgets('the owner creates a farm and sees the code', (tester) async {
     final farm = await start(tester);
-    await press(tester, l10n.startCreate);
-    await fill(tester, l10n.fieldFarmName, 'Ақжол');
-    await fill(tester, l10n.fieldMemberName, ' Ерлан ');
-    await press(tester, l10n.startCreate);
+    await pressText(tester, l10n.startCreate);
+    await type(tester, l10n.fieldFarmName, 'Ақжол');
+    await type(tester, l10n.fieldMemberName, ' Ерлан ');
+    await pressText(tester, l10n.startCreate);
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('NEW234'), findsOneWidget);
     expect(find.text(l10n.doneFarmCreated('NEW234')), findsOneWidget);
-    expect((await farmOf(tester, farm)).name, 'Ақжол');
-    expect(
-      (await now(tester, farm.farm.watchMembers())).single.displayName,
-      'Ерлан',
-    );
-    await press(tester, l10n.back);
+    expect((await farmOf(farm)).name, 'Ақжол');
+    expect((await now(farm.farm.watchMembers())).single.displayName, 'Ерлан');
+    await pressText(tester, l10n.back);
     expect(find.byType(TodayScreen), findsOneWidget);
   });
 
   testWidgets('a farm needs a name', (tester) async {
     final farm = await start(tester);
-    await press(tester, l10n.startCreate);
-    await fill(tester, l10n.fieldFarmName, '  ');
-    await press(tester, l10n.startCreate);
+    await pressText(tester, l10n.startCreate);
+    await type(tester, l10n.fieldFarmName, '  ');
+    await pressText(tester, l10n.startCreate);
     expect(find.text(l10n.errorFarmName), findsOneWidget);
     expect(farm.membership.requests, 0);
   });
 
+  testWidgets('a farm that is already on the server needs its key', (
+    tester,
+  ) async {
+    final farm = await start(tester);
+    farm.membership.isTaken = true;
+    await pressText(tester, l10n.startCreate);
+    await type(tester, l10n.fieldFarmName, 'Ақжол');
+    await pressText(tester, l10n.startCreate);
+    expect(find.text(l10n.errorFarmTaken), findsOneWidget);
+    await pressText(tester, l10n.startRestore);
+    await type(tester, l10n.settingsRecoveryKey, FakeFarmMembership.key);
+    await pressText(tester, l10n.startRestore);
+    expect(find.byType(TodayScreen), findsOneWidget);
+    expect((await farmOf(farm)).name, 'Other');
+  });
+
   testWidgets('a worker joins by code', (tester) async {
     final farm = await start(tester);
-    await press(tester, l10n.startJoin);
-    await fill(tester, l10n.fieldJoinCode, ' test-22');
-    await fill(tester, l10n.fieldMemberName, 'Азамат');
-    await press(tester, l10n.joinSubmit);
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldJoinCode, ' test-22');
+    await type(tester, l10n.fieldMemberName, 'Азамат');
+    await pressText(tester, l10n.joinSubmit);
     expect(find.byType(TodayScreen), findsOneWidget);
     expect(find.text(l10n.doneJoined('Other')), findsOneWidget);
-    final me = (await now(tester, farm.farm.watchMembers())).single;
+    final me = (await now(farm.farm.watchMembers())).single;
     expect((me.role, me.displayName), (MemberRole.worker, 'Азамат'));
   });
 
   testWidgets('a wrong code is explained and can be corrected', (tester) async {
     await start(tester);
-    await press(tester, l10n.startJoin);
-    await fill(tester, l10n.fieldJoinCode, 'WRONG2');
-    await press(tester, l10n.joinSubmit);
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldJoinCode, 'WRONG2');
+    await pressText(tester, l10n.joinSubmit);
     expect(find.text(l10n.errorJoinCode), findsOneWidget);
-    await fill(tester, l10n.fieldJoinCode, 'TEST22');
+    await type(tester, l10n.fieldJoinCode, 'TEST22');
     expect(find.text(l10n.errorJoinCode), findsNothing);
-    await press(tester, l10n.joinSubmit);
+    await pressText(tester, l10n.joinSubmit);
     expect(find.byType(TodayScreen), findsOneWidget);
   });
 
@@ -98,10 +110,10 @@ void main() {
     tester,
   ) async {
     final farm = await start(tester);
-    await press(tester, l10n.startJoin);
+    await pressText(tester, l10n.startJoin);
     for (final code in ['', 'TEST', 'TEST222']) {
-      await fill(tester, l10n.fieldJoinCode, code);
-      await press(tester, l10n.joinSubmit);
+      await type(tester, l10n.fieldJoinCode, code);
+      await pressText(tester, l10n.joinSubmit);
       expect(find.text(l10n.errorJoinCode), findsOneWidget, reason: code);
     }
     expect(farm.membership.requests, 0);
@@ -117,27 +129,27 @@ void main() {
     ) async {
       final farm = await start(tester);
       farm.membership.failure = kind;
-      await press(tester, l10n.startJoin);
-      await fill(tester, l10n.fieldJoinCode, 'TEST22');
-      await press(tester, l10n.joinSubmit);
+      await pressText(tester, l10n.startJoin);
+      await type(tester, l10n.fieldJoinCode, 'TEST22');
+      await pressText(tester, l10n.joinSubmit);
       expect(find.text(message), findsOneWidget);
       farm.membership.failure = null;
-      await press(tester, l10n.joinSubmit);
+      await pressText(tester, l10n.joinSubmit);
       expect(find.byType(TodayScreen), findsOneWidget);
     });
   }
 
   testWidgets('a recovery key opens the farm on a new phone', (tester) async {
     final farm = await start(tester);
-    await press(tester, l10n.startRestore);
-    await fill(tester, l10n.settingsRecoveryKey, 'ABCDE');
-    await press(tester, l10n.startRestore);
+    await pressText(tester, l10n.startRestore);
+    await type(tester, l10n.settingsRecoveryKey, 'ABCDE');
+    await pressText(tester, l10n.startRestore);
     expect(find.text(l10n.errorRecoveryKey), findsOneWidget);
     expect(farm.membership.requests, 0);
-    await fill(tester, l10n.settingsRecoveryKey, FakeFarmMembership.key);
-    await press(tester, l10n.startRestore);
+    await type(tester, l10n.settingsRecoveryKey, FakeFarmMembership.key);
+    await pressText(tester, l10n.startRestore);
     expect(find.byType(TodayScreen), findsOneWidget);
-    expect((await farmOf(tester, farm)).name, 'Other');
+    expect((await farmOf(farm)).name, 'Other');
   });
 
   group('an old address in the browser', () {
@@ -187,14 +199,14 @@ void main() {
       },
     );
     await start(tester);
-    await press(tester, l10n.startLater);
+    await pressText(tester, l10n.startLater);
     expect(reported.last['uri'], Routes.today);
     expect(reported.last['replace'], isTrue);
   });
 
   testWidgets('Back returns to the choice', (tester) async {
     await start(tester);
-    await press(tester, l10n.startJoin);
+    await pressText(tester, l10n.startJoin);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(l10n.startLater), findsOneWidget);
@@ -225,7 +237,7 @@ void main() {
             textScale: scale,
             firstStart: true,
           );
-          if (form != null) await press(tester, form);
+          if (form != null) await pressText(tester, form);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

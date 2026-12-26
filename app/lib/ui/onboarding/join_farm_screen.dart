@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/providers.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/toast.dart';
@@ -76,6 +79,8 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
 
 void openJoinedFarm(BuildContext context, WidgetRef ref, Farm farm) {
   ref.read(firstStartOpenProvider.notifier).done();
+  // The server refused the changes of a worker who had been removed.
+  unawaited(ref.read(syncServiceProvider).retryFailed());
   showToast(context, AppLocalizations.of(context).doneJoined(farm.name));
   leaveStart(context, Routes.today);
 }

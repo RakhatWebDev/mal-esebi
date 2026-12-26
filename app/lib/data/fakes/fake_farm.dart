@@ -337,6 +337,9 @@ class FakeFarmMembership implements FarmMembership {
   /// Set to make every request fail.
   AuthFailureKind? failure;
 
+  /// Whether the server has this farm under another account.
+  bool isTaken = false;
+
   /// Requests that reached the server.
   int requests = 0;
 
@@ -378,8 +381,9 @@ class FakeFarmMembership implements FarmMembership {
   Stream<String?> watchUserId() => _f._watch(() => _userId);
 
   @override
-  Future<Farm> create({required String name, String? displayName}) async {
+  Future<Farm?> create({required String name, String? displayName}) async {
     await _request();
+    if (isTaken) return null;
     _enter(
       _f._farm.copyWith(name: name, joinCode: 'NEW234'),
       MemberRole.owner,

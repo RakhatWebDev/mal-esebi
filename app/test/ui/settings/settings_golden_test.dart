@@ -7,7 +7,7 @@ import 'package:app/domain/models/models.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../fields.dart';
+import '../form_actions.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
 
@@ -34,7 +34,7 @@ void main() {
         farm: farm,
         size: const Size(393, 1700),
       );
-      await press(tester, texts(language).settingsTitle);
+      await press(tester, find.byTooltip(texts(language).settingsTitle));
       await expectLater(
         find.byType(MalEsebiApp),
         matchesGoldenFile('goldens/settings_$language.png'),

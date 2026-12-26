@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../common/farm_data.dart';
+import '../common/theme.dart';
 import '../common/toast.dart';
 import '../shell/router.dart';
 import 'first_start.dart';
@@ -25,6 +27,9 @@ class _CreateFarmScreenState extends ConsumerState<CreateFarmScreen>
   final _person = TextEditingController();
   bool _noName = false;
 
+  /// The server has this farm already, and not from this phone.
+  bool _isTaken = false;
+
   @override
   void dispose() {
     _farm.dispose();
@@ -39,6 +44,10 @@ class _CreateFarmScreenState extends ConsumerState<CreateFarmScreen>
     await ask(
       (farm) => farm.create(name: name, displayName: textOrNull(_person)),
       (farm) {
+        if (farm == null) {
+          setState(() => _isTaken = true);
+          return;
+        }
         ref.read(firstStartOpenProvider.notifier).done();
         final code = farm.joinCode!;
         showToast(context, AppLocalizations.of(context).doneFarmCreated(code));
@@ -66,10 +75,21 @@ class _CreateFarmScreenState extends ConsumerState<CreateFarmScreen>
           controller: _person,
           onSubmitted: _create,
         ),
-        FilledButton(
-          onPressed: busy ? null : _create,
-          child: Text(l10n.startCreate, textAlign: TextAlign.center),
-        ),
+        if (_isTaken) ...[
+          Text(
+            l10n.errorFarmTaken,
+            style: Theme.of(context).textTheme.bodyMedium!
+                .copyWith(color: AppColors.danger),
+          ),
+          FilledButton(
+            onPressed: () => context.push(Routes.restoreFarm),
+            child: Text(l10n.startRestore, textAlign: TextAlign.center),
+          ),
+        ] else
+          FilledButton(
+            onPressed: busy ? null : _create,
+            child: Text(l10n.startCreate, textAlign: TextAlign.center),
+          ),
       ],
     );
   }

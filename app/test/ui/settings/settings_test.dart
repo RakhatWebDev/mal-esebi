@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import '../fields.dart';
+import '../form_actions.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
 
@@ -28,6 +28,22 @@ FarmMember _member(
   role: role,
   displayName: name,
   createdAt: noon,
+);
+
+Op _refused(
+  OpEntity entity,
+  String entityId,
+  Map<String, Object?> patch,
+  String error,
+) => Op(
+  opId: newId(),
+  entity: entity,
+  entityId: entityId,
+  patch: patch,
+  clientTs: noon,
+  deviceId: 'phone',
+  status: OpStatus.failed,
+  error: error,
 );
 
 void main() {
@@ -59,22 +75,33 @@ void main() {
       textScale: textScale,
       overrides: overrides,
     );
-    await press(tester, texts(language).settingsTitle);
+    await press(tester, find.byTooltip(texts(language).settingsTitle));
     return data;
   }
 
-  Future<Farm> farmOf(WidgetTester tester, FakeFarm farm) =>
-      now(tester, farm.farm.watch());
+  Future<Farm> farmOf(FakeFarm farm) => now(farm.farm.watch());
 
   testWidgets('the farm can be renamed', (tester) async {
     final farm = await open(tester);
-    await fill(tester, l10n.fieldFarmName, ' Ақжол ');
-    await press(tester, l10n.save, within: FarmCard);
-    expect((await farmOf(tester, farm)).name, 'Ақжол');
-    await fill(tester, l10n.fieldFarmName, ' ');
-    await press(tester, l10n.save, within: FarmCard);
+    await type(tester, l10n.fieldFarmName, ' Ақжол ');
+    await press(
+      tester,
+      find.descendant(
+        of: find.byType(FarmCard),
+        matching: find.text(l10n.save),
+      ),
+    );
+    expect((await farmOf(farm)).name, 'Ақжол');
+    await type(tester, l10n.fieldFarmName, ' ');
+    await press(
+      tester,
+      find.descendant(
+        of: find.byType(FarmCard),
+        matching: find.text(l10n.save),
+      ),
+    );
     expect(find.text(l10n.errorFarmName), findsOneWidget);
-    expect((await farmOf(tester, farm)).name, 'Ақжол');
+    expect((await farmOf(farm)).name, 'Ақжол');
   });
 
   testWidgets('a farm that is only on this phone can be created or joined', (
@@ -83,14 +110,14 @@ void main() {
     final farm = await open(tester);
     expect(find.text(l10n.settingsJoinCode), findsNothing);
     expect(find.text(l10n.settingsSyncNow), findsNothing);
-    await press(tester, l10n.startJoin);
+    await pressText(tester, l10n.startJoin);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await press(tester, l10n.startCreate);
-    await fill(tester, l10n.fieldFarmName, 'Ақжол');
-    await press(tester, l10n.startCreate);
+    await pressText(tester, l10n.startCreate);
+    await type(tester, l10n.fieldFarmName, 'Ақжол');
+    await pressText(tester, l10n.startCreate);
     expect(find.text('NEW234'), findsOneWidget);
-    expect((await farmOf(tester, farm)).joinCode, 'NEW234');
+    expect((await farmOf(farm)).joinCode, 'NEW234');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(TodayScreen), findsOneWidget);
@@ -123,12 +150,12 @@ void main() {
         ),
       ],
     );
-    await press(tester, l10n.settingsJoinCodeShare);
+    await pressText(tester, l10n.settingsJoinCodeShare);
     expect(shared, ['${l10n.settingsJoinCode}: TEST22']);
-    await press(tester, l10n.settingsJoinCodeChange);
-    await press(tester, l10n.cancel);
+    await pressText(tester, l10n.settingsJoinCodeChange);
+    await pressText(tester, l10n.cancel);
     expect(find.text('TEST22'), findsOneWidget);
-    await press(tester, l10n.settingsJoinCodeChange);
+    await pressText(tester, l10n.settingsJoinCodeChange);
     await tester.tap(find.text(l10n.settingsJoinCodeChange).last);
     await tester.pumpAndSettle();
     expect(find.text('CHANGE'), findsOneWidget);
@@ -139,7 +166,7 @@ void main() {
   ) async {
     final farm = await open(tester, role: MemberRole.owner);
     farm.membership.failure = AuthFailureKind.network;
-    await press(tester, l10n.settingsJoinCodeChange);
+    await pressText(tester, l10n.settingsJoinCodeChange);
     await tester.tap(find.text(l10n.settingsJoinCodeChange).last);
     await tester.pumpAndSettle();
     expect(find.text('TEST22'), findsOneWidget);
@@ -164,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Азамат'), findsNothing);
     expect(find.text('CHANGE'), findsOneWidget);
-    expect(await now(tester, farm.farm.watchMembers()), hasLength(2));
+    expect(await now(farm.farm.watchMembers()), hasLength(2));
   });
 
   testWidgets('a worker cannot remove anyone or change the code', (
@@ -180,11 +207,16 @@ void main() {
 
   testWidgets('a worker who was removed can enter a new code', (tester) async {
     final farm = await open(tester, role: MemberRole.worker);
-    await press(tester, l10n.startJoin);
-    await fill(tester, l10n.fieldJoinCode, 'TEST22');
-    await press(tester, l10n.joinSubmit);
+    farm.sync.failed = [
+      _refused(OpEntity.animals, 'a', {'tag': '1'}, 'forbidden'),
+    ];
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldJoinCode, 'TEST22');
+    await pressText(tester, l10n.joinSubmit);
     expect(find.byType(TodayScreen), findsOneWidget);
-    expect((await farmOf(tester, farm)).name, 'Other');
+    expect((await farmOf(farm)).name, 'Other');
+    // What the server refused in the meantime goes again.
+    expect(await now(farm.sync.watchFailed()), isEmpty);
   });
 
   testWidgets('the owner is not offered to join another farm', (tester) async {
@@ -194,19 +226,31 @@ void main() {
 
   testWidgets('ages of the groups are saved', (tester) async {
     final farm = await open(tester);
-    await fill(tester, l10n.settingsCalfUntil, '10');
-    await fill(tester, l10n.settingsHeiferUntil, '28');
-    await press(tester, l10n.save, within: GroupsCard);
+    await type(tester, l10n.settingsCalfUntil, '10');
+    await type(tester, l10n.settingsHeiferUntil, '28');
+    await press(
+      tester,
+      find.descendant(
+        of: find.byType(GroupsCard),
+        matching: find.text(l10n.save),
+      ),
+    );
     expect(
-      (await farmOf(tester, farm)).settings,
+      (await farmOf(farm)).settings,
       const FarmSettings(calfUntilMonths: 10, heiferUntilMonths: 28),
     );
     for (final wrong in ['', '0', '121']) {
-      await fill(tester, l10n.settingsCalfUntil, wrong);
-      await press(tester, l10n.save, within: GroupsCard);
+      await type(tester, l10n.settingsCalfUntil, wrong);
+      await press(
+        tester,
+        find.descendant(
+          of: find.byType(GroupsCard),
+          matching: find.text(l10n.save),
+        ),
+      );
       expect(find.text(l10n.errorMonths), findsOneWidget, reason: wrong);
     }
-    expect((await farmOf(tester, farm)).settings.calfUntilMonths, 10);
+    expect((await farmOf(farm)).settings.calfUntilMonths, 10);
   });
 
   testWidgets('a change of the ages on another phone is shown', (tester) async {
@@ -232,7 +276,7 @@ void main() {
 
   testWidgets('a sync can be started by hand', (tester) async {
     final farm = await open(tester, role: MemberRole.worker);
-    await press(tester, l10n.settingsSyncNow);
+    await pressText(tester, l10n.settingsSyncNow);
     expect(farm.sync.syncs, 1);
   });
 
@@ -241,26 +285,11 @@ void main() {
   ) async {
     final farm = FakeFarm(now: () => noon);
     final id = await farm.addAnimal('0412');
-    Op op(
-      OpEntity entity,
-      String entityId,
-      Map<String, Object?> patch,
-      String error,
-    ) => Op(
-      opId: newId(),
-      entity: entity,
-      entityId: entityId,
-      patch: patch,
-      clientTs: noon,
-      deviceId: 'phone',
-      status: OpStatus.failed,
-      error: error,
-    );
     farm.sync.failed = [
-      op(OpEntity.animals, id, {'deleted_at': 'x'}, 'forbidden'),
-      op(OpEntity.weighings, newId(), {'animal_id': id}, 'not_found'),
-      op(OpEntity.animals, newId(), {'tag': '0999'}, 'invalid'),
-      op(OpEntity.farms, 'farm', {'name': 'x'}, 'forbidden'),
+      _refused(OpEntity.animals, id, {'deleted_at': 'x'}, 'forbidden'),
+      _refused(OpEntity.weighings, newId(), {'animal_id': id}, 'not_found'),
+      _refused(OpEntity.animals, newId(), {'tag': '0999'}, 'invalid'),
+      _refused(OpEntity.farms, 'farm', {'name': 'x'}, 'forbidden'),
     ];
     await open(tester, role: MemberRole.worker, farm: farm);
     expect(find.text(l10n.failedTitle), findsOneWidget);
@@ -275,7 +304,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(forbidden), findsOneWidget);
-    await press(tester, l10n.failedRetry);
+    await pressText(tester, l10n.failedRetry);
     expect(find.text(l10n.failedTitle), findsNothing);
   });
 
@@ -310,11 +339,11 @@ void main() {
     );
     await open(tester, role: MemberRole.owner);
     expect(find.text(l10n.settingsRecoveryKeyReplaces), findsOneWidget);
-    await press(tester, l10n.settingsRecoveryKeyCreate);
+    await pressText(tester, l10n.settingsRecoveryKeyCreate);
     // In groups, to be copied by hand without mistakes.
     expect(find.text('ABCD EFGH JKLM NPQR STUV WXYZ 23'), findsOneWidget);
     expect(find.text(l10n.settingsRecoveryKeyOnce), findsOneWidget);
-    await press(tester, 'Копировать');
+    await pressText(tester, 'Копировать');
     expect(copied, 'ABCD EFGH JKLM NPQR STUV WXYZ 23');
   });
 

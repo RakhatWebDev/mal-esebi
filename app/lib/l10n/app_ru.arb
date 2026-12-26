@@ -1023,6 +1023,10 @@
   "@errorFarmName": {
     "description": "Form error"
   },
+  "errorFarmTaken": "Эта ферма уже есть на сервере. Чтобы вернуться в неё, нужен ключ восстановления.",
+  "@errorFarmTaken": {
+    "description": "Instead of startCreate, above a button with startRestore"
+  },
   "errorMonths": "Впишите число месяцев от 1 до 120",
   "@errorMonths": {
     "description": "Form error"

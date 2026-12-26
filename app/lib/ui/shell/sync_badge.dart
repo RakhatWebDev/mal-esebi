@@ -1,16 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/services/sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/theme.dart';
+import 'router.dart';
 
 final syncStatusProvider = StreamProvider<SyncStatus>(
   (ref) => ref.watch(syncServiceProvider).watchStatus(),
 );
 
-/// Says whether the records are safe on the server.
+/// Says whether the records are safe on the server. Opens the list of changes
+/// that the server refused.
 class SyncBadge extends ConsumerWidget {
   const SyncBadge({super.key});
 
@@ -47,18 +50,34 @@ class SyncBadge extends ConsumerWidget {
         AppColors.quiet,
       ),
     };
-    return DecoratedBox(
+    final hasRefused = status.failed > 0;
+    final badge = DecoratedBox(
       decoration: ShapeDecoration(
         color: background,
         shape: const StadiumBorder(),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.labelLarge!.copyWith(color: color),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.labelLarge!
+                    .copyWith(color: color),
+              ),
+            ),
+            if (hasRefused) Icon(Icons.chevron_right, size: 20, color: color),
+          ],
         ),
       ),
+    );
+    if (!hasRefused) return badge;
+    return TextButton(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () => context.go(Routes.settings),
+      child: badge,
     );
   }
 }

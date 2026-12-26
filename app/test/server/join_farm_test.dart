@@ -5,7 +5,7 @@ import 'package:app/ui/today/today_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../ui/fields.dart';
+import '../ui/form_actions.dart';
 import '../ui/pump_app.dart';
 import 'phone.dart';
 
@@ -30,10 +30,10 @@ void main() {
 
   Future<void> createFarm(WidgetTester tester, Phone owner) async {
     await owner.open(tester);
-    await press(tester, l10n.startCreate);
-    await fill(tester, l10n.fieldFarmName, 'Ақжол');
-    await fill(tester, l10n.fieldMemberName, 'Ерлан');
-    await press(tester, l10n.startCreate);
+    await pressText(tester, l10n.startCreate);
+    await type(tester, l10n.fieldFarmName, 'Ақжол');
+    await type(tester, l10n.fieldMemberName, 'Ерлан');
+    await pressText(tester, l10n.startCreate);
     await waitFor(tester, code);
   }
 
@@ -46,15 +46,15 @@ void main() {
 
     final worker = phone();
     await worker.open(tester);
-    await press(tester, l10n.startJoin);
-    await fill(tester, l10n.fieldMemberName, 'Азамат');
-    await fill(tester, l10n.fieldJoinCode, '000000');
-    await press(tester, l10n.joinSubmit);
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldMemberName, 'Азамат');
+    await type(tester, l10n.fieldJoinCode, '000000');
+    await pressText(tester, l10n.joinSubmit);
     await waitFor(tester, find.text(l10n.errorJoinCode));
-    await fill(tester, l10n.fieldJoinCode, firstCode.toLowerCase());
-    await press(tester, l10n.joinSubmit);
+    await type(tester, l10n.fieldJoinCode, firstCode.toLowerCase());
+    await pressText(tester, l10n.joinSubmit);
     await waitFor(tester, today);
-    await press(tester, l10n.settingsTitle);
+    await press(tester, find.byTooltip(l10n.settingsTitle));
     expect(find.text('Ақжол'), findsOneWidget);
     expect(find.text('Азамат'), findsOneWidget);
     expect(find.text(l10n.settingsJoinCodeChange), findsNothing);
@@ -68,13 +68,13 @@ void main() {
     );
 
     await worker.open(tester);
-    await press(tester, l10n.settingsTitle);
-    await press(tester, l10n.startJoin);
-    await fill(tester, l10n.fieldJoinCode, firstCode);
-    await press(tester, l10n.joinSubmit);
+    await press(tester, find.byTooltip(l10n.settingsTitle));
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldJoinCode, firstCode);
+    await pressText(tester, l10n.joinSubmit);
     await waitFor(tester, find.text(l10n.errorJoinCode));
-    await fill(tester, l10n.fieldJoinCode, secondCode);
-    await press(tester, l10n.joinSubmit);
+    await type(tester, l10n.fieldJoinCode, secondCode);
+    await pressText(tester, l10n.joinSubmit);
     await waitFor(tester, today);
     expect((await worker.farm).id, farm.id);
   });
@@ -85,7 +85,7 @@ void main() {
     final lost = phone();
     await createFarm(tester, lost);
     final firstCode = textOf(tester, code);
-    await press(tester, l10n.settingsJoinCodeChange);
+    await pressText(tester, l10n.settingsJoinCodeChange);
     await tester.tap(find.text(l10n.settingsJoinCodeChange).last);
     await waitUntil(
       tester,
@@ -93,15 +93,15 @@ void main() {
       () => find.text(firstCode).evaluate().isEmpty,
     );
     final secondCode = textOf(tester, code);
-    await press(tester, l10n.settingsRecoveryKeyCreate);
+    await pressText(tester, l10n.settingsRecoveryKeyCreate);
     await waitFor(tester, key);
     final written = textOf(tester, key);
 
     final bought = phone();
     await bought.open(tester);
-    await press(tester, l10n.startRestore);
-    await fill(tester, l10n.settingsRecoveryKey, written);
-    await press(tester, l10n.startRestore);
+    await pressText(tester, l10n.startRestore);
+    await type(tester, l10n.settingsRecoveryKey, written);
+    await pressText(tester, l10n.startRestore);
     await waitFor(tester, today);
     final farm = await bought.farm;
     expect((farm.name, farm.joinCode), ('Ақжол', secondCode));

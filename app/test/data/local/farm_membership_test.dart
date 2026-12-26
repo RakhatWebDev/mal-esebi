@@ -116,10 +116,10 @@ void main() {
       await db
           .update(db.syncStates)
           .write(const SyncStatesCompanion(serverSeq: Value(5)));
-      final created = await membership.create(
+      final created = (await membership.create(
         name: ' Новая ',
         displayName: 'Иван',
-      );
+      ))!;
       expect((created.id, created.name), (before.id, 'Новая'));
       expect(created.joinCode, 'NEW234');
       expect(await farm(), created);
@@ -148,6 +148,15 @@ void main() {
       server.failure = null;
       await membership.create(name: 'Новая');
       expect(await membership.watchUserId().first, _me);
+    });
+
+    test('is refused when another phone owns it on the server', () async {
+      await addAnimal();
+      server.failure = const AuthFailure(AuthFailureKind.forbidden, 'x');
+      expect(await membership.create(name: 'Ферма'), isNull);
+      expect(await membership.watchUserId().first, isNull);
+      expect((await farm()).joinCode, isNull);
+      expect(await local.animals.watchHerd().first, hasLength(1));
     });
 
     test('needs a name', () async {

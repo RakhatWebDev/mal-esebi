@@ -20,14 +20,20 @@ class LocalFarmMembership implements FarmMembership {
       _db.select(_db.syncStates).map((phone) => phone.userId).watchSingle();
 
   @override
-  Future<Farm> create({required String name, String? displayName}) async {
+  Future<Farm?> create({required String name, String? displayName}) async {
     // Queued as any other change: an older name may already wait in the queue,
     // and it must not win over this one.
     await LocalFarmRepository(_store).rename(name);
-    final registered = await _auth.createFarm(
-      await _farm(),
-      displayName: displayName,
-    );
+    final Farm registered;
+    try {
+      registered = await _auth.createFarm(
+        await _farm(),
+        displayName: displayName,
+      );
+    } on AuthFailure catch (failure) {
+      if (failure.kind == AuthFailureKind.forbidden) return null;
+      rethrow;
+    }
     return _db.transaction(() async {
       await _saveCode(registered.joinCode);
       await _signedIn(registered, MemberRole.owner, displayName);

@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import 'ui/fields.dart';
+import 'ui/form_actions.dart';
 import 'ui/pump_app.dart';
 
 void main() {
@@ -100,7 +100,7 @@ void main() {
 
     await startWithServer();
     expect(find.text(l10n.startTitle), findsOneWidget);
-    await press(tester, l10n.startLater);
+    await pressText(tester, l10n.startLater);
     expect(find.byType(TodayScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
