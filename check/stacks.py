@@ -25,6 +25,12 @@ def threads(text):
     return found
 
 
+def short(frames):
+    """Who began and who is at work now, a frame that repeats is there once."""
+    once = [frame for i, frame in enumerate(frames) if i == 0 or frame != frames[i - 1]]
+    return once if len(once) < 46 else once[:30] + ["..."] + once[-14:]
+
+
 def show():
     for pid, name in list(processes()):
         done = subprocess.run(["sudo", "sample", pid, "1", "-mayDie", "-file", "/tmp/sample.txt"], capture_output=True, text=True)
@@ -39,7 +45,7 @@ def show():
             if not ours and "main-thread" not in head:
                 continue
             print("  *", head[:150])
-            for frame in frames[-16:]:
+            for frame in short(frames):
                 print("       ", frame[:170])
         subprocess.run(["sudo", "rm", "-f", "/tmp/sample.txt"])
 

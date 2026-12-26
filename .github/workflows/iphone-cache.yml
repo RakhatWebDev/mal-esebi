@@ -1,0 +1,43 @@
+# Temporary, not for main: does a service worker start in Safari of iOS 27 after
+# iOS stopped the page, when the programs of the simulator start as fast as on a
+# phone? The machine comes without the shared cache of the system libraries, so
+# every program loads hundreds of files, and some need more than a minute for it.
+name: iPhone with the shared cache
+on:
+  push:
+    branches: [check/iphone-cache]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - name: The shared cache of the simulator
+        run: |
+          xcrun simctl runtime list || true
+          xcrun simctl help runtime dyld_shared_cache || true
+          xcrun simctl runtime dyld_shared_cache || true
+          caches() { sudo find /Library/Developer/CoreSimulator/Caches ~/Library/Developer/CoreSimulator/Caches -name 'dyld_sim_shared_cache*' -exec ls -la {} + 2>/dev/null | awk '{print $5, $6, $7, $8, $9}' | head -20; }
+          echo "before:"; caches
+          time xcrun simctl runtime dyld_shared_cache update --all || true
+          echo "after:"; caches
+          sysctl -n hw.ncpu hw.memsize vm.loadavg
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          time xcrun simctl boot "$UDID"
+          time xcrun simctl bootstatus "$UDID" | tail -1
+          for i in $(seq 1 30); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 15 ]; then break; fi
+            sleep 10
+          done
+          ps axo pcpu,etime,command | sort -rn | head -12 | cut -c1-200
+      - name: The page
+        run: python3 -u check/page_stopped.py "$UDID" old-late "" 8172 || echo "== the check itself failed"
+      - name: The app
+        run: python3 -u check/app_stopped.py "$UDID" old https://mal-esebi.vercel.app 8171 || echo "== the check itself failed"
