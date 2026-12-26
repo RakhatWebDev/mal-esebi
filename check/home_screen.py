@@ -42,14 +42,27 @@ def stop(name):
         subprocess.run(["kill", "-9", pid])
 
 
-def put_on_home_screen():
-    # The first time Safari of iOS 26 shows a tip over everything.
-    ask(do="tap", x=200, y=35)
-    time.sleep(3)
-    if not touch("Share", "ShareButton", limit=2):
+def open_share_sheet():
+    # Once, some seconds after its start, Safari of iOS 26 shows a tip over everything.
+    # Until it is closed no button can be touched.
+    for _ in range(4):
+        touch("xmark.circle.fill", limit=3)
+        time.sleep(1)
+        if touch("Share", "ShareButton", limit=2):
+            return True
         touch("More", "MoreMenuButton", "More Menu", "Page Menu", "PageMenuButton", limit=5)
         time.sleep(2)
-        touch("Share", "ShareButton", limit=5) or tree()
+        if touch("Share", "ShareButton", limit=5):
+            return True
+        tree()
+        ask(do="swipe up")  # The page moves, and a tip goes away.
+        time.sleep(2)
+    return False
+
+
+def put_on_home_screen():
+    if not open_share_sheet():
+        return False
     time.sleep(4)
     if not touch("Add to Home Screen", limit=5):
         touch("View More", "More", "Edit Actions…", limit=3)
