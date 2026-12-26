@@ -133,10 +133,30 @@ HayPlan hayCalc(Map<AnimalGroup, int> heads, HayConfig config) => _plan(
   return from < until ? (from: from, until: until) : null;
 }
 
-/// [config] with the stock that there is [today] in place of an earlier one.
+/// Whether what was eaten before [today] must stay as it was counted by
+/// [before]. Then [after] has to be put into [withStockOfToday].
 ///
-/// A new norm or addition for frost must be put into this one: it acts from
-/// today, and the days before are eaten by the old one.
+/// That is so for a norm, for the addition for frost and for the days of the
+/// next winter. New days of the same winter correct it, so the hay that was
+/// eaten is counted anew.
+bool actsFromToday(HayConfig before, HayConfig after, CalendarDate today) {
+  if (before.norms != after.norms ||
+      before.frostPercent != after.frostPercent) {
+    return true;
+  }
+  final first = before.feedingFrom;
+  if (first == null) return false;
+  final end = first.addDays(before.daysOnHay);
+  return switch (after.feedingFrom) {
+    null => today >= end,
+    final next when next != first => next >= end,
+    _ when before.daysOnHay == after.daysOnHay => false,
+    // Cattle can be on hay longer than was expected.
+    _ => today >= end && today >= first.addDays(after.daysOnHay),
+  };
+}
+
+/// [config] with the stock that there is [today] in place of an earlier one.
 HayConfig withStockOfToday(
   HayConfig config, {
   required Iterable<HerdEntry> herd,

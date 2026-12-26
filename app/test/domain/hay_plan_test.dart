@@ -287,6 +287,59 @@ void main() {
       }
     });
 
+    group('is saved before', () {
+      final summer = day('2027-08-01');
+      bool saved(HayConfig after, {CalendarDate? on}) =>
+          actsFromToday(_winter, after, on ?? today);
+
+      test('a norm and an addition for frost', () {
+        expect(saved(_winter.copyWith(norms: const HayNorms(cow: 9))), isTrue);
+        expect(saved(_winter.copyWith(frostPercent: 10)), isTrue);
+      });
+
+      test('the first day of the next winter', () {
+        final next = _winter.copyWith(feedingFrom: day('2027-11-01'));
+        expect(saved(next, on: summer), isTrue);
+        expect(saved(next), isTrue, reason: 'chosen early');
+        final none = _winter.copyWith(feedingFrom: null);
+        expect(saved(none, on: summer), isTrue);
+      });
+
+      test('the days of the next winter', () {
+        for (final days in [170, 210]) {
+          final next = _winter.copyWith(daysOnHay: days);
+          expect(saved(next, on: summer), isTrue, reason: '$days');
+        }
+      });
+
+      test('but not when this winter is corrected', () {
+        for (final after in [
+          _winter.copyWith(feedingFrom: day('2026-11-20')),
+          _winter.copyWith(feedingFrom: day('2027-04-29')),
+          _winter.copyWith(feedingFrom: null),
+          _winter.copyWith(daysOnHay: 20),
+          _winter.copyWith(daysOnHay: 210),
+        ]) {
+          expect(saved(after), isFalse, reason: '$after');
+        }
+        final longer = _winter.copyWith(daysOnHay: 210);
+        expect(
+          saved(longer, on: day('2027-05-05')),
+          isFalse,
+          reason: 'they are still on hay',
+        );
+        final later = _winter.copyWith(feedingFrom: day('2026-11-20'));
+        expect(saved(later, on: summer), isFalse);
+      });
+
+      test('but not when something else changes', () {
+        final other = _winter.copyWith(baleKg: 250);
+        expect(saved(other, on: summer), isFalse);
+        final notSet = _winter.copyWith(feedingFrom: null);
+        expect(actsFromToday(notSet, _winter, summer), isFalse);
+      });
+    });
+
     test('is for the days from the stock to yesterday', () {
       expect(eatenDays(_winter, today), (
         from: day('2026-12-01'),

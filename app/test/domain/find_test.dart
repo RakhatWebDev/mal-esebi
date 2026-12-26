@@ -72,6 +72,13 @@ void main() {
       expect(find(herd, 'A7'), ['2']);
     });
 
+    test('gives an animal once when its old tags are the same', () {
+      final herd = [
+        entry('15', oldTags: ['a7', 'A7', 'A 7']),
+      ];
+      expect(find(herd, 'a7'), ['15']);
+    });
+
     test('that nobody has finds nothing', () {
       final herd = [entry('0412', inzh: 'KZL112345678')];
       expect(find(herd, '9999'), isEmpty);

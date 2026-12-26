@@ -67,7 +67,8 @@ class _Numbers {
     for (final animal in animals) {
       add(_tags, animal.tag, animal);
       if (animal.inzh case final inzh?) add(_inzh, inzh, animal);
-      for (final old in animal.oldTags) {
+      // They can differ only in how they were typed.
+      for (final old in animal.oldTags.map(_key).toSet()) {
         add(_oldTags, old, animal);
       }
     }

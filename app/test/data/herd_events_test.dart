@@ -492,6 +492,48 @@ void _tests(
         await farm.hay.setNorm(AnimalGroup.cow, 11);
         expect((await hay()).stockT, 0.851, reason: 'a heifer eats 7 kg');
       });
+
+      // In 20 days one cow ate 200 kg, the other one 30.
+      group('in a winter that is over', () {
+        final nextDay = CalendarDate(2027, 7, 20);
+        setUp(() async {
+          await farm.hay.setDaysOnHay(60);
+          wait(days: 200);
+          expect((await plan()).stockT, 0.77);
+        });
+
+        test('does not come back with the next one', () async {
+          await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 15));
+          expect(
+            ((await hay()).stockT, (await hay()).stockDate),
+            (0.77, nextDay),
+          );
+          expect((await plan()).stockT, 0.77);
+        });
+
+        test('is not counted anew by the days of the next one', () async {
+          await farm.hay.setDaysOnHay(180);
+          expect(
+            ((await hay()).stockT, (await hay()).stockDate),
+            (0.77, nextDay),
+          );
+          expect((await plan()).stockT, 0.77);
+        });
+
+        test('stays taken off when a new stock is entered', () async {
+          await farm.hay.setBaleKg(250);
+          expect((await hay()).stockDate, today);
+          await farm.hay.setStock(5);
+          await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 15));
+          expect((await plan()).stockT, 5);
+        });
+      });
+
+      test('is counted anew when the days of this winter change', () async {
+        await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 30));
+        expect((await hay()).stockDate, today);
+        expect((await plan()).stockT, 0.98);
+      });
     });
 
     test('refuses impossible numbers', () async {

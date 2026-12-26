@@ -392,16 +392,17 @@ class _FakeHay implements HayRepository {
 
   @override
   Future<void> setDaysOnHay(int days) => _save(
-    _f._hay.copyWith(daysOnHay: RangeError.checkValueInInterval(days, 0, 366)),
+    (hay) =>
+        hay.copyWith(daysOnHay: RangeError.checkValueInInterval(days, 0, 366)),
   );
 
   @override
   Future<void> setFeedingFrom(CalendarDate? day) =>
-      _save(_f._hay.copyWith(feedingFrom: day));
+      _save((hay) => hay.copyWith(feedingFrom: day));
 
   @override
   Future<void> setStock(double tonnes) => _save(
-    _f._hay.copyWith(
+    (hay) => hay.copyWith(
       stockT: (_notNegative(tonnes) * 1000).round() / 1000,
       stockDate: CalendarDate.onFarm(_f._now()),
     ),
@@ -409,20 +410,20 @@ class _FakeHay implements HayRepository {
 
   @override
   Future<void> setBaleKg(int? kg) => _save(
-    _f._hay.copyWith(
+    (hay) => hay.copyWith(
       baleKg: kg == null ? null : RangeError.checkValueInInterval(kg, 1, 2000),
     ),
   );
 
   @override
-  Future<void> setFrostPercent(int percent) => _saveFromToday(
+  Future<void> setFrostPercent(int percent) => _save(
     (hay) => hay.copyWith(
       frostPercent: RangeError.checkValueInInterval(percent, 0, 100),
     ),
   );
 
   @override
-  Future<void> setNorm(AnimalGroup group, double kg) => _saveFromToday(
+  Future<void> setNorm(AnimalGroup group, double kg) => _save(
     (hay) => hay.copyWith(
       norms: HayNorms.fromJson({
         ...hay.norms.toJson(),
@@ -431,24 +432,22 @@ class _FakeHay implements HayRepository {
     ),
   );
 
-  /// The days before today were eaten by the old norms.
-  Future<void> _saveFromToday(HayConfig Function(HayConfig hay) change) async {
-    if (change(_f._hay) == _f._hay) return;
-    final settled = withStockOfToday(
-      _f._hay,
-      herd: _f._fakeAnimals._herd,
-      left: _f._fakeAnimals._left,
-      settings: _f._farm.settings,
-      today: CalendarDate.onFarm(_f._now()),
-    );
-    await _save(change(settled));
-  }
-
   double _notNegative(double value) =>
       value >= 0 ? value : throw ArgumentError.value(value);
 
-  Future<void> _save(HayConfig hay) async {
-    _f._hay = hay;
+  Future<void> _save(HayConfig Function(HayConfig hay) change) async {
+    var hay = _f._hay;
+    final today = CalendarDate.onFarm(_f._now());
+    if (actsFromToday(hay, change(hay), today)) {
+      hay = withStockOfToday(
+        hay,
+        herd: _f._fakeAnimals._herd,
+        left: _f._fakeAnimals._left,
+        settings: _f._farm.settings,
+        today: today,
+      );
+    }
+    _f._hay = change(hay);
     _f._changes.add(null);
   }
 }

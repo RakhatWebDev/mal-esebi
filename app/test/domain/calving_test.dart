@@ -41,6 +41,7 @@ void main() {
       String? born = '2027-04-10',
       Species species = Species.cattle,
       bool example = false,
+      String? bought,
     }) => Animal(
       id: 'calf',
       farmId: 'farm',
@@ -49,6 +50,7 @@ void main() {
       sex: Sex.male,
       motherTag: mother,
       birthDate: born == null ? null : day(born),
+      purchaseDate: bought == null ? null : day(bought),
       isExample: example,
       updatedAt: DateTime.utc(2027),
     );
@@ -118,6 +120,11 @@ void main() {
 
     test('unless it is an example', () {
       expect(calved([calf(example: true)], [mother]), isEmpty);
+    });
+
+    // Its mother has the same tag on another farm.
+    test('unless it was bought', () {
+      expect(calved([calf(bought: '2027-05-01')], [mother]), isEmpty);
     });
 
     test('unless two of them could be the mother', () {

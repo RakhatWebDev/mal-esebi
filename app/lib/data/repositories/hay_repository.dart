@@ -4,10 +4,12 @@ import '../../domain/models/models.dart';
 abstract interface class HayRepository {
   Stream<HayConfig> watch();
 
-  /// From 0 to 366.
+  /// From 0 to 366. After the winter it is for the next one, so the hay that
+  /// was already eaten is taken off the stock first.
   Future<void> setDaysOnHay(int days);
 
-  /// First day on hay. While it is null the stock does not decrease.
+  /// First day on hay. While it is null the stock does not decrease. When it
+  /// is in the next winter, the hay that was already eaten is taken off first.
   Future<void> setFeedingFrom(CalendarDate? day);
 
   /// Tonnes that there are today, 0 or more.

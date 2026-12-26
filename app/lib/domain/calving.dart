@@ -32,7 +32,8 @@ Set<String> mothersThatCalved(
   final mothers = Parents(Sex.female, herd: herd, left: left);
   return {
     for (final calf in calves)
-      if (!calf.isExample)
+      // The tag of a mother on another farm says nothing about this herd.
+      if (!calf.isExample && calf.purchaseDate == null)
         if ((calf.motherTag, calf.birthDate) case (final tag?, final birth?))
           ?mothers
               .find(tag)

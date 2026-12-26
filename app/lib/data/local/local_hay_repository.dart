@@ -46,34 +46,29 @@ class LocalHayRepository implements HayRepository {
       (hay, _) => hay.copyWith(
         norms: HayNorms.fromJson({...hay.norms.toJson(), group.code: kg}),
       ),
-      fromToday: true,
     );
   }
 
   @override
   Future<void> setFrostPercent(int percent) async {
     RangeError.checkValueInInterval(percent, 0, 100, 'percent');
-    await _save(
-      (hay, _) => hay.copyWith(frostPercent: percent),
-      fromToday: true,
-    );
+    await _save((hay, _) => hay.copyWith(frostPercent: percent));
   }
 
   double _notNegative(double value) =>
       value >= 0 && value.isFinite ? value : throw ArgumentError.value(value);
 
   /// Saves what [change] does, if anything.
-  ///
-  /// A change that acts [fromToday] must not count the hay that was eaten
-  /// before anew, so the stock of today is saved first.
   Future<void> _save(
-    HayConfig Function(HayConfig hay, CalendarDate today) change, {
-    bool fromToday = false,
-  }) => _store.write((write) async {
+    HayConfig Function(HayConfig hay, CalendarDate today) change,
+  ) => _store.write((write) async {
     final today = CalendarDate.onFarm(write.now);
     var hay = await _db.select(_db.hayConfigs).getSingle();
-    if (change(hay, today) == hay) return;
-    if (fromToday) hay = await _saveStockOfToday(write, hay, today);
+    final after = change(hay, today);
+    if (after == hay) return;
+    if (actsFromToday(hay, after, today)) {
+      hay = await _saveStockOfToday(write, hay, today);
+    }
     await _saveFields(write, hay, change(hay, today));
   });
 
