@@ -20,6 +20,7 @@ import '../common/toast.dart';
 import 'export_button.dart';
 import 'export_last_copy.dart';
 import 'export_table.dart';
+import 'removed_card.dart';
 import 'section_card.dart';
 
 /// Saves a copy of the farm and restores the farm from it.
@@ -31,11 +32,12 @@ class BackupCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final small = Theme.of(context).textTheme.bodySmall;
     final account = ref.watch(accountProvider);
+    final isRemoved = ref.watch(isRemovedProvider);
     return SectionCard(
       title: l10n.settingsBackupTitle,
       children: [
         Text(l10n.settingsBackupHint, style: small),
-        if (account.value != null)
+        if (account.value != null && !isRemoved)
           Text(l10n.settingsBackupKeyHint, style: small),
         if (ref.watch(lastBackupProvider) case AsyncData(value: final last))
           Text(
@@ -65,10 +67,10 @@ class BackupCard extends ConsumerWidget {
           (AsyncData(value: null), AsyncData(value: final herd)) => [
             _Restore(heads: herd.length),
           ],
-          (AsyncData(value: String()), _) => [
+          (AsyncData(value: String()), _) when !isRemoved => [
             Text(l10n.settingsRestoreConnected, style: small),
           ],
-          // Not known yet.
+          // Not known yet, or taken out of the farm, see [RemovedCard].
           _ => const [],
         },
       ],

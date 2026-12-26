@@ -6,6 +6,7 @@ import 'package:app/data/export/phone_files.dart';
 import 'package:app/data/export/spreadsheet.dart';
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/schema/app_database.dart';
+import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/settings/export_table.dart';
 import 'package:archive/archive.dart';
@@ -378,6 +379,15 @@ void main() {
       expect(find.text(l10n.settingsRestore), findsNothing);
       expect(find.text(l10n.settingsRestoreConnected), findsOneWidget);
       expect(find.text(l10n.settingsBackupKeyHint), findsOneWidget);
+
+      // Taken out of the farm: no key any more, but the copy is still possible.
+      await tester.pumpWidget(const SizedBox());
+      farm.sync.status = const SyncStatus(phase: SyncPhase.removed);
+      await open(tester);
+      expect(find.text(l10n.settingsBackup), findsOneWidget);
+      expect(find.text(l10n.settingsRestore), findsNothing);
+      expect(find.text(l10n.settingsRestoreConnected), findsNothing);
+      expect(find.text(l10n.settingsBackupKeyHint), findsNothing);
     });
   });
 
