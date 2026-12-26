@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:json_schema/json_schema.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// These tests need the server that `make test-sync` starts. The two people come
+// These tests need the server that `make test-server` starts. The two people come
 // from backend/supabase/seed.sql.
 
 Future<SupabaseClient> signInAsOwner() => _signIn('owner@example.com');

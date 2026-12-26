@@ -18,7 +18,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
-import '../status_text.dart';
+import '../sync/status_text.dart';
 import 'local_server.dart';
 
 void main() {
