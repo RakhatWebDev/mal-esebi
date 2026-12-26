@@ -22,7 +22,7 @@ class Handler(watched_site.Handler):
     def do_GET(self):
         if self.path == "/next":
             return self.reply(json.dumps(order).encode())
-        if self.has_network or self.path == "/control.html":  # The page cannot be asked without it.
+        if self.has_network:
             return super().do_GET()
         self.refused.append(self.path)
         self.close_connection = True  # Without an answer.

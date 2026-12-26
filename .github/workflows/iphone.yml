@@ -17,7 +17,7 @@ jobs:
       - run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          git worktree add -q "$RUNNER_TEMP/new" d8e96c6
+          git worktree add -q "$RUNNER_TEMP/new" 273cc5c
           for site in new; do
             cd "$RUNNER_TEMP/$site"
             (cd app && flutter pub get) | tail -1

@@ -22,7 +22,6 @@ site = pathlib.Path(tempfile.mkdtemp())
 for name in ("index.html", "w.js", "a.txt"):
     text = (HERE / "plain" / name).read_text().replace("/* remote.js */", (HERE / "remote.js").read_text())
     (site / name).write_text(text)
-(site / "control.html").write_text((HERE / "control.html").read_text())
 files = {name: "sha256-" + base64.b64encode(hashlib.sha256((site / name).read_bytes()).digest()).decode() for name in ("index.html", "w.js", "a.txt")}
 worker = (HERE.parent / "app/web/service_worker.js").read_text()
 assert "const files = {};" in worker
@@ -74,6 +73,7 @@ def load_again(title, by="reload"):
 def main():
     simctl("openurl", UDID, f"http://localhost:{PORT}/")
     if js("await navigator.serviceWorker.ready; return window.id", 200) == "NO ANSWER":
+        remote.shot("did-not-open")
         return tell("the page did not open")
     load_again("1 with a network")
     look("1 with a network")

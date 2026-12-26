@@ -39,10 +39,16 @@ def telling(worker):
 """)
     worker += """
 const me = 'SW-' + Math.random().toString(36).slice(2, 5);
-function say(...all) { fetch('/log', {method: 'POST', body: `${me} ${all.join(' ')}`, keepalive: true}).catch(() => {}); }
+function say(...all) { fetch('/log', {method: 'POST', body: `${me} ${all.join(' ')}`}).catch(() => {}); }
 say('started');
-self.addEventListener('install', () => say('install'));
+self.addEventListener('install', (event) => {
+  say('install');
+  const network = ['/next', '/answer', '/log', '/state'].map((path) => ({condition: {urlPattern: path}, source: 'network'}));
+  event.waitUntil((async () => { try { await event.addRoutes(network); say('has routes'); } catch (e) { say('no routes:', e); } })());
+});
 self.addEventListener('activate', () => say('activate'));
+let isAsked = false;
+self.addEventListener('fetch', (event) => { if (event.request.url.endsWith('/next') && !isAsked) { isAsked = true; say('IS ASKED FOR /next'); } });
 self.addEventListener('message', (event) => event.waitUntil(self.clients.claim().then(() => say('claimed'), (e) => say('claim ERROR', e))));
 """
     return worker
@@ -71,7 +77,6 @@ def copy_site(source):
         icons = json.loads((site / "manifest.json").read_text())["icons"]
         list(pool.map(copy, [icon["src"] for icon in icons]))
     here = pathlib.Path(__file__).parent
-    shutil.copy(here / "control.html", site / "control.html")
     (site / "spy.js").write_text((here / "remote.js").read_text() + (here / "spy.js").read_text())
     if os.environ.get("SLOW_FRAMES"):
         # While there is a cursor the app draws all the time, which is too much
@@ -103,7 +108,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")  # For control.html.
         self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
         super().end_headers()
 
