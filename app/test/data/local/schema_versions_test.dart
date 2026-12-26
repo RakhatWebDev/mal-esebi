@@ -110,14 +110,58 @@ INSERT INTO sync_state (id, device_id, farm_id, user_id, server_seq)
     expect((sync.deviceId, sync.farmId, sync.userId), ('d1', 'f1', 'u1'));
   });
 
-  test('a phone that learned new fields asks for every row again', () async {
+  test('what was saved in version 2 stays', () async {
     final db = _phone(
-      from: 1,
-      rows:
-          'INSERT INTO sync_state (id, device_id, farm_id, user_id, server_seq) '
-          "VALUES (1, 'd1', 'f1', 'u1', 57)",
+      from: 2,
+      rows: '''
+INSERT INTO animals (id, farm_id, tag, tag_temp, old_tags, species, sex, birth_approx, left_date, left_reason, sale_price, is_example, tag_conflict, field_ts, updated_at)
+  VALUES ('a1', 'f1', '0412/1', 1, '["0411"]', 'cattle', 'm', 0, '2026-12-25', 'sold', 450000, 0, 0, '{}', '2026-12-25T03:14:02.500Z');
+INSERT INTO hay_config (farm_id, days_on_hay, stock_t, stock_date, bale_kg, frost_percent, norms, field_ts)
+  VALUES ('f1', 200, 75.25, '2026-12-25', 250, 0, '{"cow":11,"bull":16,"heifer":7,"steer":6,"calf":3,"sheep":1.8}', '{"norms.cow":"2026-12-25T03:10:00.000Z"}');
+''',
     );
     addTearDown(db.close);
-    expect((await db.select(db.syncStates).getSingle()).serverSeq, 0);
+    expect(
+      await db.select(db.animals).getSingle(),
+      Animal(
+        id: 'a1',
+        farmId: 'f1',
+        tag: '0412/1',
+        tagTemp: true,
+        oldTags: ['0411'],
+        species: Species.cattle,
+        sex: Sex.male,
+        leftDate: CalendarDate(2026, 12, 25),
+        leftReason: LeftReason.sold,
+        salePrice: 450000,
+        updatedAt: DateTime.utc(2026, 12, 25, 3, 14, 2, 500),
+      ),
+    );
+    expect(
+      await db.select(db.hayConfigs).getSingle(),
+      HayConfig(
+        farmId: 'f1',
+        daysOnHay: 200,
+        stockT: 75.25,
+        stockDate: CalendarDate(2026, 12, 25),
+        baleKg: 250,
+        norms: const HayNorms(cow: 11, sheep: 1.8),
+        fieldTs: {'norms.cow': DateTime.utc(2026, 12, 25, 3, 10)},
+      ),
+    );
   });
+
+  for (final version in [1, 2]) {
+    test('a phone with version $version asks for every row again', () async {
+      final db = _phone(
+        from: version,
+        rows:
+            'INSERT INTO sync_state '
+            '(id, device_id, farm_id, user_id, server_seq) '
+            "VALUES (1, 'd1', 'f1', 'u1', 57)",
+      );
+      addTearDown(db.close);
+      expect((await db.select(db.syncStates).getSingle()).serverSeq, 0);
+    });
+  }
 }

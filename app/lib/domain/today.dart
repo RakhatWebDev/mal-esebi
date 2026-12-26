@@ -1,6 +1,5 @@
 import 'hay.dart';
 import 'herd.dart';
-import 'models/models.dart';
 
 /// A card on the «Сегодня» screen.
 sealed class TodayTask {
@@ -47,18 +46,12 @@ class PendingTask extends TodayTask {
 ///
 /// Empty when there are no animals: the screen invites to add the first one.
 /// [pending] comes from the sync status, everything else from the herd.
-/// Without a [hayPlan] the hay that was already eaten is not known.
-List<TodayTask> todayTasks(
-  HerdCounts herd,
-  HayConfig hay, {
-  int pending = 0,
-  HayPlan? hayPlan,
-}) => [
+List<TodayTask> todayTasks(HerdCounts herd, HayPlan hay, {int pending = 0}) => [
   if (herd.total > 0) ...[
     if (herd.examples > 0) ExamplesTask(herd.examples),
     for (final tag in herd.conflictingTags) TagConflictTask(tag),
     if (herd.needsWeighing > 0) WeighTask(herd.needsWeighing),
-    HayTask(hayPlan ?? hayCalc(herd.byGroup, hay)),
+    HayTask(hay),
     if (herd.approxAge > 0) ApproxAgeTask(herd.approxAge),
     if (pending > 0) PendingTask(pending),
   ],

@@ -106,20 +106,32 @@ class LocalWrite {
   );
 }
 
-/// What [after] changes in [before], both JSON of the same model.
+/// What [after] changes in [before], both JSON of the same model. An object in
+/// it, such as norms, has only its changed keys: they are merged one by one.
 Map<String, dynamic> changedFields(
   Map<String, dynamic> before,
   Map<String, dynamic> after,
-) => {
-  for (final MapEntry(key: field, :value) in after.entries)
-    if (!_same(value, before[field])) field: value,
-};
+) {
+  final patch = <String, dynamic>{};
+  for (final MapEntry(key: field, :value) in after.entries) {
+    switch ((before[field], value)) {
+      case (final Map<String, dynamic> old, final Map<String, dynamic> now):
+        final changed = changedFields(old, now);
+        if (changed.isNotEmpty) patch[field] = changed;
+      case (final List<Object?> old, final List<Object?> now):
+        if (!listEquals(old, now)) patch[field] = value;
+      case (final old, _):
+        if (old != value) patch[field] = value;
+    }
+  }
+  return patch;
+}
 
-bool _same(Object? a, Object? b) => switch ((a, b)) {
-  (final List<Object?> a, final List<Object?> b) => listEquals(a, b),
-  (final Map<String, Object?> a, final Map<String, Object?> b) => mapEquals(
-    a,
-    b,
-  ),
-  _ => a == b,
-};
+/// The fields of [patch] as `field_ts` names them, e.g. `norms.cow`.
+List<String> fieldNames(Map<String, dynamic> patch) => [
+  for (final MapEntry(key: field, :value) in patch.entries)
+    if (value is Map<String, dynamic>)
+      for (final key in value.keys) '$field.$key'
+    else
+      field,
+];

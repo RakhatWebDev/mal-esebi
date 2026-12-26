@@ -25,13 +25,7 @@ class LocalFarmRepository implements FarmRepository {
     await _store.write((write) async {
       final farm = await _db.select(_db.farms).getSingle();
       if (farm.name == trimmed) return;
-      await _save(
-        write,
-        farm,
-        farm.copyWith(name: trimmed),
-        {'name': trimmed},
-        ['name'],
-      );
+      await _save(write, farm, farm.copyWith(name: trimmed), {'name': trimmed});
     });
   }
 
@@ -45,13 +39,9 @@ class LocalFarmRepository implements FarmRepository {
       final farm = await _db.select(_db.farms).getSingle();
       final changed = changedFields(farm.settings.toJson(), after);
       if (changed.isEmpty) return;
-      await _save(
-        write,
-        farm,
-        farm.copyWith(settings: settings),
-        {'settings': changed},
-        [for (final name in changed.keys) 'settings.$name'],
-      );
+      await _save(write, farm, farm.copyWith(settings: settings), {
+        'settings': changed,
+      });
     });
   }
 
@@ -60,8 +50,8 @@ class LocalFarmRepository implements FarmRepository {
     Farm before,
     Farm after,
     Map<String, dynamic> patch,
-    List<String> fields,
   ) async {
+    final fields = fieldNames(patch);
     final at = write.timeFor(fields, before.fieldTs);
     await _db
         .update(_db.farms)

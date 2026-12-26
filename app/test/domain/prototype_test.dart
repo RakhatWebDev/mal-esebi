@@ -86,6 +86,7 @@ void main() {
           stockT: (row['stock'] as num).toDouble(),
           norms: HayNorms.fromJson(row['norms'] as _Json),
         ),
+        today: today,
       );
       final short = (row['short'] as num).toDouble();
       expect(plan.dailyT, closeTo(row['daily'] as num, 1e-9));

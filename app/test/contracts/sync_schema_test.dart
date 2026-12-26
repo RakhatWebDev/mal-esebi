@@ -90,6 +90,15 @@ void main() {
       'one hay norm': _op('hay_config', {
         'norms': {'cow': 11},
       }),
+      'a hay norm from a day': _op('hay_config', {
+        'norms': {'cow@2026-12-25': 11},
+      }),
+      'frost from one day to another': _op('hay_config', {
+        'frost': {'2026-12-25': 20, '2027-01-10': 0},
+      }),
+      'a removed winter and a new one': _op('hay_config', {
+        'winters': {'2026-11-01': 0, '2026-11-15': 180},
+      }),
       'an official tag instead of a temporary number': _op('animals', {
         'tag': '0517',
         'tag_temp': false,
@@ -125,7 +134,13 @@ void main() {
         {...photoWeight}..remove('kg_low'),
       ),
       'a negative norm': _op('hay_config', {
-        'norms': {'cow': -1},
+        'norms': {'cow@2026-12-25': -1},
+      }),
+      'a norm of an unknown group': _op('hay_config', {
+        'norms': {'goat@2026-12-25': 1},
+      }),
+      'a norm from a day in another format': _op('hay_config', {
+        'norms': {'cow@25.12.2026': 1},
       }),
       'an empty old tag': _op('animals', {
         'old_tags': ['0412', ''],
@@ -143,7 +158,17 @@ void main() {
       'an unknown reason': _op('animals', {...left, 'left_reason': 'gift'}),
       'a negative price': _op('animals', {...left, 'sale_price': -1}),
       'a bale of 0 kg': _op('hay_config', {'bale_kg': 0}),
-      '101 % for frost': _op('hay_config', {'frost_percent': 101}),
+      '101 % for frost': _op('hay_config', {
+        'frost': {'2026-12-25': 101},
+      }),
+      'frost without a day': _op('hay_config', {'frost': 20}),
+      'a winter of 367 days': _op('hay_config', {
+        'winters': {'2026-11-01': 367},
+      }),
+      'a winter from a day in another format': _op('hay_config', {
+        'winters': {'01.11.2026': 180},
+      }),
+      'no winters at all': _op('hay_config', {'winters': <String, int>{}}),
     };
     refused.forEach((what, op) {
       test('refuses $what', () => expect(_errors('op', op), isNotEmpty));
@@ -203,6 +228,14 @@ void main() {
       expect(const HayNorms().toJson().keys, [
         for (final group in AnimalGroup.values) group.code,
       ]);
+      for (final group in AnimalGroup.values) {
+        for (final key in [group.code, '${group.code}@2026-12-25']) {
+          final op = _op('hay_config', {
+            'norms': {key: 1},
+          });
+          expect(_errors('op', op), isEmpty, reason: key);
+        }
+      }
     });
   });
 }

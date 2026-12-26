@@ -414,30 +414,35 @@ void _tests(
       await farm.hay.setBaleKg(250);
       await farm.hay.setFrostPercent(20);
       final hay = await farm.hay.watch().first;
-      expect(
-        (hay.feedingFrom, hay.baleKg, hay.frostPercent),
-        (CalendarDate(2026, 11, 15), 250, 20),
-      );
+      expect(hay.winters, {CalendarDate(2026, 11, 15): 180});
+      expect(hay.frost, {today: 20});
+      expect(hay.baleKg, 250);
       await farm.hay.setFeedingFrom(null);
       await farm.hay.setBaleKg(null);
       final cleared = await farm.hay.watch().first;
-      expect((cleared.feedingFrom, cleared.baleKg), (null, null));
+      expect(cleared.winters, {CalendarDate(2026, 11, 15): 0});
+      expect(cleared.baleKg, isNull);
     });
 
     group('that was already eaten', () {
-      Future<HayConfig> hay() => farm.hay.watch().first;
-      Future<HayPlan> plan() async => hayPlan(
-        await hay(),
-        herd: await farm.animals.watchHerd().first,
-        left: await farm.animals.watchLeft().first,
-        settings: (await farm.farm.watch().first).settings,
-        today: CalendarDate.onFarm(now),
-      );
+      late (double, CalendarDate) entered;
+      Future<HayPlan> plan() async {
+        final hay = await farm.hay.watch().first;
+        expect((hay.stockT, hay.stockDate), entered, reason: 'by a person');
+        return hayPlan(
+          hay,
+          herd: await farm.animals.watchHerd().first,
+          left: await farm.animals.watchLeft().first,
+          settings: (await farm.farm.watch().first).settings,
+          today: CalendarDate.onFarm(now),
+        );
+      }
 
       setUp(() async {
         await farm.animals.add(cow('1'));
         final sold = await farm.animals.add(cow('2'));
         await farm.hay.setStock(1);
+        entered = (1, today);
         await farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
         await farm.animals.leave(
           sold,
@@ -448,38 +453,23 @@ void _tests(
       });
 
       // One cow ate 10 kg for 7 days, the other one for 3.
-      test('is taken off before a new norm', () async {
+      test('stays so with a new norm', () async {
         expect((await plan()).stockT, 0.9);
         await farm.hay.setNorm(AnimalGroup.cow, 20);
-        final after = await hay();
-        expect(
-          (after.stockT, after.stockDate, after.norms.cow),
-          (0.9, CalendarDate(2027, 1, 1), 20),
-        );
         expect(((await plan()).stockT, (await plan()).dailyT), (0.9, 0.02));
+        wait(days: 1);
+        expect((await plan()).stockT, 0.88);
       });
 
-      test('is taken off before an addition for frost', () async {
+      test('stays so with an addition for frost', () async {
         await farm.hay.setFrostPercent(30);
-        expect((await hay()).stockT, 0.9);
+        expect((await plan()).stockT, 0.9);
         wait(days: 10);
         await farm.hay.setFrostPercent(0);
-        final after = await hay();
-        expect(
-          (after.stockT, after.stockDate, after.frostPercent),
-          (0.77, CalendarDate(2027, 1, 11), 0),
-        );
+        expect(((await plan()).stockT, (await plan()).dailyT), (0.77, 0.01));
       });
 
-      test('stays in the stock when the norm is the same', () async {
-        await farm.hay.setNorm(AnimalGroup.cow, 10);
-        await farm.hay.setFrostPercent(0);
-        await farm.hay.setBaleKg(250);
-        final after = await hay();
-        expect((after.stockT, after.stockDate), (1, today));
-      });
-
-      test('by the groups that the farm has set', () async {
+      test('is counted by the groups that the farm has set', () async {
         await farm.animals.add(
           AnimalDraft(
             tag: '3',
@@ -488,14 +478,13 @@ void _tests(
             birthDate: CalendarDate(2026, 6, 1),
           ),
         );
+        expect((await plan()).stockT, 0.879, reason: 'a calf eats 3 kg');
         await farm.farm.saveSettings(const FarmSettings(calfUntilMonths: 0));
-        await farm.hay.setNorm(AnimalGroup.cow, 11);
-        expect((await hay()).stockT, 0.851, reason: 'a heifer eats 7 kg');
+        expect((await plan()).stockT, 0.851, reason: 'a heifer eats 7 kg');
       });
 
       // In 20 days one cow ate 200 kg, the other one 30.
       group('in a winter that is over', () {
-        final lastDay = CalendarDate(2027, 1, 14);
         setUp(() async {
           await farm.hay.setDaysOnHay(60);
           wait(days: 200);
@@ -504,9 +493,10 @@ void _tests(
 
         test('does not come back with the next one', () async {
           await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 15));
-          final after = await hay();
-          expect((after.stockT, after.stockDate), (0.77, lastDay));
           expect((await plan()).stockT, 0.77);
+          await farm.hay.setDaysOnHay(180);
+          final next = await plan();
+          expect((next.stockT, next.daysOnHay), (0.77, 180));
         });
 
         test('nor when it has already begun', () async {
@@ -514,16 +504,14 @@ void _tests(
           expect((await plan()).stockT, 0.67, reason: '10 days of one cow');
         });
 
-        test('does not come back with a new norm', () async {
-          await farm.hay.setNorm(AnimalGroup.cow, 20);
-          await farm.hay.setFeedingFrom(CalendarDate(2027, 7, 10));
-          expect((await plan()).stockT, 0.57);
+        test('nor with the days of the next one', () async {
+          await farm.hay.setDaysOnHay(180);
+          expect((await plan()).stockT, 0.77);
         });
 
         test('is not taken off a new stock', () async {
-          await farm.hay.setBaleKg(250);
-          expect((await hay()).stockDate, today);
           await farm.hay.setStock(5);
+          entered = (5, CalendarDate(2027, 7, 20));
           await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 15));
           expect((await plan()).stockT, 5);
         });
@@ -531,7 +519,6 @@ void _tests(
 
       test('is counted anew when the first day is corrected', () async {
         await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 30));
-        expect((await hay()).stockDate, today);
         expect((await plan()).stockT, 0.98);
       });
 
@@ -541,8 +528,6 @@ void _tests(
         for (final days in [18, 1, 15, 150]) {
           await farm.hay.setDaysOnHay(days);
         }
-        final after = await hay();
-        expect((after.stockT, after.stockDate), (1, today));
         expect((await plan()).stockT, 0.9);
       });
     });

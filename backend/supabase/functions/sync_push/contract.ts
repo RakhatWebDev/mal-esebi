@@ -1,7 +1,7 @@
 import { isObject, isUuid, type Json, uuid } from "../_shared/request.ts";
 
 // The rules of contracts/sync.schema.json for one operation. What only the
-// database can tell, such as a day that does not exist, it refuses itself.
+// database can tell, such as a stock that does not fit, it refuses itself.
 
 export type Entity =
   | "farms"
@@ -47,8 +47,20 @@ const object =
       Object.hasOwn(fields, field) && fields[field](inner)
     );
 
+/** At least one key, all of them of one kind, and so are their values. */
+const mapOf = (key: Check, inner: Check): Check => (value) =>
+  isObject(value) &&
+  Object.keys(value).length > 0 &&
+  Object.entries(value).every(([name, item]) => key(name) && inner(item));
+
 const id = matches(uuid);
-const day = matches(/^\d{4}-\d{2}-\d{2}$/);
+/** A day that exists. The database would not notice a wrong one in a key. */
+const day: Check = (value) => {
+  if (!matches(/^\d{4}-\d{2}-\d{2}$/)(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !isNaN(date.getTime()) &&
+    date.toISOString().startsWith(value as string);
+};
 const instant = matches(
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/,
 );
@@ -57,7 +69,6 @@ const kg = number((n) => n > 0 && n < 1500);
 const positive = number((n) => n > 0);
 const share = number((n) => n >= 0 && n <= 1);
 const months = integer(0, 600);
-const norm = number((n) => n >= 0);
 
 const farm = object({
   name: text(1),
@@ -147,21 +158,22 @@ const photo = object({
 
 const uploaded = object({ storage_path: text(1) });
 
+const group = oneOf("cow", "bull", "heifer", "steer", "calf", "sheep");
+
+/** `cow`, or `cow@2026-12-26` for a norm that acts from that day. */
+const norm: Check = (value) => {
+  const [name, ...from] = (value as string).split("@");
+  return group(name) && from.length <= 1 && from.every(day);
+};
+
 const hayConfig = object({
   days_on_hay: integer(0, 366),
-  feeding_from: nullable(day),
+  winters: mapOf(day, integer(0, 366)),
   stock_t: number((n) => n >= 0),
   stock_date: nullable(day),
   bale_kg: nullable(integer(1, 2000)),
-  frost_percent: integer(0, 100),
-  norms: object({
-    cow: norm,
-    bull: norm,
-    heifer: norm,
-    steer: norm,
-    calf: norm,
-    sheep: norm,
-  }),
+  frost: mapOf(day, integer(0, 100)),
+  norms: mapOf(norm, number((n) => n >= 0)),
 });
 
 const patches: Record<Entity, (patch: Json) => boolean> = {

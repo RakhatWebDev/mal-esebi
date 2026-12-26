@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   // Each step makes the latest tables, so when a table changes again, the
   // columns that its older steps do not know must be added to them.
@@ -52,16 +52,22 @@ class AppDatabase extends _$AppDatabase {
             },
           ),
         );
+      }
+      if (from < 3) {
         await m.alterTable(
           TableMigration(
             hayConfigs,
             newColumns: [
-              hayConfigs.feedingFrom,
-              hayConfigs.stockDate,
-              hayConfigs.baleKg,
-              hayConfigs.frostPercent,
+              if (from < 2) ...[hayConfigs.stockDate, hayConfigs.baleKg],
+              hayConfigs.winters,
+              hayConfigs.frost,
             ],
-            columnTransformer: {hayConfigs.frostPercent: const Constant(0)},
+            // Before them the first day on hay and the addition for frost had
+            // no days. No screen could enter those, so there is nothing to keep.
+            columnTransformer: {
+              hayConfigs.winters: const Constant('{}'),
+              hayConfigs.frost: const Constant('{}'),
+            },
           ),
         );
         // The old app dropped the new fields from the rows it had pulled, and

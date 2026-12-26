@@ -435,18 +435,34 @@ void main() {
     });
 
     test('a norm changed here does not hide a norm changed there', () async {
+      final today = CalendarDate.onFarm(now);
+      final yesterday = today.addDays(-1);
       await farm.hay.setNorm(AnimalGroup.cow, 12);
+      await farm.hay.setFrostPercent(20);
+      await farm.hay.setFeedingFrom(today);
       await save(
         await page(
           hayConfig: HayConfig(
             farmId: farmId,
             stockT: 90,
-            norms: const HayNorms(cow: 11, sheep: 2),
+            winters: {CalendarDate(2025, 11, 1): 170},
+            frost: {yesterday: 10, today: 30},
+            norms: HayNorms(
+              changes: {
+                AnimalGroup.cow: {yesterday: 11, today: 13},
+                AnimalGroup.sheep: {yesterday: 2},
+              },
+            ),
           ),
         ),
       );
       final hay = await farm.hay.watch().first;
-      expect(hay.norms, const HayNorms(cow: 12, sheep: 2));
+      expect(hay.norms.changes, {
+        AnimalGroup.cow: {yesterday: 11, today: 12},
+        AnimalGroup.sheep: {yesterday: 2},
+      });
+      expect(hay.frost, {yesterday: 10, today: 20});
+      expect(hay.winters, {CalendarDate(2025, 11, 1): 170, today: 180});
       expect(hay.stockT, 90);
     });
 
@@ -497,11 +513,12 @@ void main() {
     test('the same for a norm', () async {
       await farm.hay.setNorm(AnimalGroup.cow, 12);
       final ownTime = (await ops()).single.clientTs;
+      final before = ownTime.subtract(const Duration(hours: 1));
       await save(
         await page(
           hayConfig: HayConfig(
             farmId: farmId,
-            fieldTs: {'norms.cow': ownTime.subtract(const Duration(hours: 1))},
+            fieldTs: {'norms.cow@${CalendarDate.onFarm(now)}': before},
           ),
         ),
       );
@@ -513,13 +530,18 @@ void main() {
     test(
       'a norm changed again is later than the one from the server',
       () async {
+        final today = CalendarDate.onFarm(now);
         final after = now.add(const Duration(hours: 1));
         await save(
           await page(
             hayConfig: HayConfig(
               farmId: farmId,
-              norms: const HayNorms(cow: 11),
-              fieldTs: {'norms.cow': after},
+              norms: HayNorms(
+                changes: {
+                  AnimalGroup.cow: {today: 11},
+                },
+              ),
+              fieldTs: {'norms.cow@$today': after},
             ),
           ),
         );
