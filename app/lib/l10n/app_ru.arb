@@ -430,6 +430,15 @@
       }
     }
   },
+  "leftReason": "{reason, select, sold{Продажа} slaughtered{Забой} died{Падёж} lost{Потеря} other{Другое}}",
+  "@leftReason": {
+    "description": "Почему животного больше нет в стаде",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "weightRange": "{low}–{high}\u00a0кг",
   "@weightRange": {
     "description": "Range of a weight found by photo; both values are already formatted",
@@ -881,9 +890,42 @@
   "@settingsExport": {
     "description": "Button"
   },
+  "settingsExportCsv": "Выгрузить в CSV",
+  "@settingsExportCsv": {
+    "description": "Кнопка: то же стадо в формате CSV, для других программ"
+  },
+  "settingsExportTitle": "Таблица стада",
+  "@settingsExportTitle": {
+    "description": "Заголовок раздела с выгрузкой в Excel и CSV"
+  },
   "settingsBackup": "Сохранить резервную копию",
   "@settingsBackup": {
     "description": "Button"
+  },
+  "settingsBackupTitle": "Резервная копия",
+  "@settingsBackupTitle": {
+    "description": "Заголовок раздела настроек"
+  },
+  "settingsBackupHint": "Стадо, взвешивания, сено и настройки в одном файле. Фото в него не входят. Отправьте файл себе в мессенджер или на почту: если с телефоном что-то случится, записи вернутся из него.",
+  "@settingsBackupHint": {
+    "description": "Рядом с кнопкой «Сохранить резервную копию»"
+  },
+  "settingsBackupKeyHint": "Сохраните и ключ восстановления. Копия его не заменяет: без ключа новый телефон не подключится к вашей ферме.",
+  "@settingsBackupKeyHint": {
+    "description": "Под пояснением к копии, если ферма уже на сервере"
+  },
+  "settingsBackupLast": "Последняя копия: {date}",
+  "@settingsBackupLast": {
+    "description": "Когда копию сохранили в последний раз",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsBackupNever": "Копию ещё не сохраняли",
+  "@settingsBackupNever": {
+    "description": "Вместо даты последней копии"
   },
   "settingsRestore": "Восстановить из копии",
   "@settingsRestore": {
@@ -892,6 +934,63 @@
   "settingsRestoreConfirm": "Точно восстановить данные из копии?",
   "@settingsRestoreConfirm": {
     "description": "Question before restoring"
+  },
+  "settingsRestoreDetails": "Копия от {date}, голов: {count}.\nСейчас в телефоне голов: {current}. Эти записи заменятся.",
+  "@settingsRestoreDetails": {
+    "description": "Пояснение под вопросом о восстановлении. count — сколько животных в копии, current — сколько в телефоне",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsRestoreAction": "Восстановить",
+  "@settingsRestoreAction": {
+    "description": "Кнопка в вопросе о восстановлении"
+  },
+  "settingsRestoreConnected": "Этот телефон подключён к ферме. Записи приходят с сервера сами, восстанавливать их из копии не нужно.",
+  "@settingsRestoreConnected": {
+    "description": "Вместо кнопки «Восстановить из копии», если ферма уже на сервере"
+  },
+  "doneBackup": "Копия сохранена",
+  "@doneBackup": {
+    "description": "Сообщение после сохранения копии"
+  },
+  "doneRestored": "Записи восстановлены, голов: {count}",
+  "@doneRestored": {
+    "description": "Сообщение после восстановления",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "exportReady": "Файл готов",
+  "@exportReady": {
+    "description": "Вопрос, если файл собирался долго и браузер просит нажать ещё раз"
+  },
+  "exportSend": "Отправить",
+  "@exportSend": {
+    "description": "Кнопка под «Файл готов»"
+  },
+  "exportColumn": "{column, select, tag{Бирка} species{Вид} sex{Пол} group{Группа} born{Дата рождения} approx{Дата примерная} mother{Мать} sire{Отец} inzh{ИНЖ} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
+  "@exportColumn": {
+    "description": "Названия колонок таблицы стада для Excel. По ним же загрузка списком узнаёт колонки",
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "exportYes": "да",
+  "@exportYes": {
+    "description": "В колонке «Дата примерная»"
   },
   "settingsRecoveryKey": "Ключ восстановления",
   "@settingsRecoveryKey": {
@@ -964,6 +1063,14 @@
   "errorJoinCode": "Код не подошёл. Проверьте его у владельца.",
   "@errorJoinCode": {
     "description": "Form error"
+  },
+  "errorBackupDamaged": "Это не копия «Мал есебі» или файл испорчен. Записи в телефоне не изменились.",
+  "@errorBackupDamaged": {
+    "description": "Выбран не тот файл для восстановления"
+  },
+  "errorBackupNewer": "Копию сделала более новая версия приложения. Обновите приложение и попробуйте ещё раз.",
+  "@errorBackupNewer": {
+    "description": "Копия с телефона, где приложение новее"
   },
   "errorNetwork": "Нужен интернет. Попробуйте, когда появится сеть.",
   "@errorNetwork": {

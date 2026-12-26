@@ -91,6 +91,7 @@
 | `weightLabel` | | Вес | `weight` |
 | `weightNone` | | Не измерен | `noW` |
 | `weightSource` | `source` select | «с весов», «по фото», «на глаз» | `fromScale`, `fromPhoto` |
+| `leftReason` | `reason` select | Почему выбыло | |
 | `weightRange` | `low`, `high` | Диапазон веса по фото | |
 | `weightGain` | `kg`, `days`, `perDay` | Привес | `gain` |
 | `weightHistory` | | История веса | `history` |
@@ -180,7 +181,15 @@
 | `settingsCalfUntil`, `settingsSteerUntil`, `settingsHeiferUntil` | | Поля порогов | |
 | `settingsPhotosMobile` | | Фото по мобильной сети | |
 | `settingsSyncNow` | | Кнопка «Отправить» | |
-| `settingsExport`, `settingsBackup`, `settingsRestore`, `settingsRestoreConfirm` | | Экспорт и копия | |
+| `settingsBackupTitle`, `settingsBackup`, `settingsBackupHint`, `settingsBackupKeyHint` | | Резервная копия | |
+| `settingsBackupLast`, `settingsBackupNever` | `date` | Когда сохранили копию | |
+| `settingsRestore`, `settingsRestoreConfirm`, `settingsRestoreAction`, `settingsRestoreConnected` | | Восстановление | |
+| `settingsRestoreDetails` | `date`, `count`, `current` | Что заменится | |
+| `doneBackup`, `doneRestored` | `count` | Сообщения | |
+| `settingsExportTitle`, `settingsExport`, `settingsExportCsv` | | Таблица для Excel | |
+| `exportColumn` | `column` select | Названия колонок таблицы | |
+| `exportYes` | | В колонке «Дата примерная» | |
+| `exportReady`, `exportSend` | | Второе нажатие, если файл собирался долго | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
 | `settingsModel` | `version` | Версия модели веса | |
 | `failedTitle`, `failedRetry` | | Список несохранённого | |
@@ -197,6 +206,7 @@
 | `errorCount` | | Не от 1 до 300 | `eCount` |
 | `errorAge` | | Возраст, вписанный вручную, больше 50 лет, например год рождения в поле «Лет» | |
 | `errorJoinCode` | | Неверный код | |
+| `errorBackupDamaged`, `errorBackupNewer` | | Файл не подошёл для восстановления | |
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |
 | `openFailedTitle`, `openFailedHint`, `openFailedRetry` | | Вместо приложения: база на телефоне не открылась | |
