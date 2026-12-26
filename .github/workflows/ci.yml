@@ -54,6 +54,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The local server listens on these. The system could give one of them to
+      # any outgoing connection, and then the server does not start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: make lint-functions
       - run: make test-db
 
@@ -68,6 +71,9 @@ jobs:
       - run: flutter pub get
         working-directory: app
       - run: make gen
+      # The local server listens on these. The system could give one of them to
+      # any outgoing connection, and then the server does not start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: make test-server
 
   ml:
