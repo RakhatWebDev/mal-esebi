@@ -118,8 +118,7 @@ class _Herd extends QueryExecutor {
   Future<void> _check() async {
     if (await _files?.areLost ?? false) {
       final (connection, files) = await _open();
-      // Its worker may never answer.
-      _executor.close().ignore();
+      // The lost one is not closed: that is a message to its worker.
       _executor = connection.executor;
       _files = files;
       _isOpen = false;
@@ -171,10 +170,11 @@ class _Herd extends QueryExecutor {
 
 /// Tells whether the browser still has the files that it opened for this page.
 ///
-/// When an iPhone is short of memory, it stops the process that opens files,
-/// mostly while nobody looks at the app. The page goes on, but its files are of
-/// no use then: iOS 26 takes the page down when the herd is read, and iOS 27
-/// never answers. A new process opens the files for whoever asks again:
+/// When an iPhone is short of memory, it stops the process of the browser that
+/// opens files, mostly while nobody looks at the app. Messages to the worker of
+/// the herd go through that process as well. The page stays, but after that iOS
+/// 27 loses the messages without an error, and iOS 26 takes the page down. A new
+/// worker gets everything from a new process:
 /// https://bugs.webkit.org/show_bug.cgi?id=230805
 class _Files {
   _Files._(this._root);

@@ -241,34 +241,47 @@ test('saving goes on in a hidden tab', async (t) => {
 });
 
 /**
- * When an iPhone is short of memory, it stops the process that opens the files of
- * a page. The files that the page has are of no use after that, but it can ask for
- * them again. `loseFiles` does the same.
+ * When an iPhone is short of memory, it stops the process that opens files for the
+ * page and passes messages through its channels. What the page has got from it is
+ * of no use then, and a message to a worker through an old channel takes the page
+ * down. Everything that is asked for anew works. `loseFiles` does the same.
  */
 const canLoseFiles = () => {
   const workers = [];
-  const Real = Worker;
-  window.Worker = class extends Real {
+  window.Worker = class extends Worker {
     constructor(...args) {
       super(...args);
       workers.push(this);
     }
   };
+  const got = new Set();
+  const lost = new Set();
+  window.MessageChannel = class extends MessageChannel {
+    constructor() {
+      super();
+      got.add(this.port1);
+    }
+  };
+  const {postMessage} = MessagePort.prototype;
+  MessagePort.prototype.postMessage = function (...args) {
+    if (lost.has(this)) location.reload();
+    else postMessage.apply(this, args);
+  };
   const {getDirectory} = StorageManager.prototype;
-  const {getDirectoryHandle} = FileSystemDirectoryHandle.prototype;
-  const roots = new Map();
   StorageManager.prototype.getDirectory = async function () {
     const root = await getDirectory.call(this);
-    roots.set(root, 'there');
+    got.add(root);
     return root;
   };
+  const {getDirectoryHandle} = FileSystemDirectoryHandle.prototype;
   FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (...args) {
-    if (roots.get(this) === 'lost') throw new DOMException('Connection is lost', 'UnknownError');
+    if (lost.has(this)) throw new DOMException('Connection is lost', 'UnknownError');
     return getDirectoryHandle.apply(this, args);
   };
   window.loseFiles = () => {
     for (const worker of workers.splice(0)) worker.terminate();
-    for (const root of roots.keys()) roots.set(root, 'lost');
+    for (const one of got) lost.add(one);
+    got.clear();
   };
 };
 
