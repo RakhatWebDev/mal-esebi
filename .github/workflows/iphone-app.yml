@@ -1,0 +1,34 @@
+# Temporary, not for main: does the app of the site open without a network in
+# Safari of an iPhone simulator after iOS stopped its page in the background?
+name: iPhone stopped app
+on:
+  push:
+    branches: [check/iphone-app]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+          xcrun simctl list devices booted | grep Booted
+          for i in $(seq 1 15); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 40 ]; then break; fi
+            sleep 10
+          done
+      - name: The app
+        run: |
+          port=8150
+          for kind in apart old; do
+            port=$((port + 1))
+            python3 -u check/app_stopped.py "$UDID" $kind https://mal-esebi.vercel.app $port || echo "== the check itself failed"
+          done
