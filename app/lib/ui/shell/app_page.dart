@@ -12,6 +12,7 @@ class AppPage extends StatelessWidget {
     required this.title,
     this.overline,
     this.backLabel,
+    this.actions = const [],
     this.slivers = const [],
   });
 
@@ -22,6 +23,9 @@ class AppPage extends StatelessWidget {
 
   /// Set on a screen that was opened from another one: shows a link back.
   final String? backLabel;
+
+  /// Buttons to the left of the language button.
+  final List<Widget> actions;
 
   /// Wrap several cards in [CardList].
   final List<Widget> slivers;
@@ -79,6 +83,7 @@ class AppPage extends StatelessWidget {
                         child: _BackLink(backLabel!),
                       ),
               ),
+              ...actions,
               const LanguageButton(),
             ],
           ),

@@ -36,17 +36,18 @@ Future<AuthClient?> connectAuth({
 /// own, and the session is kept on the phone. Every method throws
 /// [AuthFailure] when it cannot do its job.
 class AuthClient {
-  AuthClient(this._client, {this.timeout = defaultTimeout});
+  AuthClient(this.client, {this.timeout = defaultTimeout});
 
   /// Long enough for a weak signal in the steppe.
   static const defaultTimeout = Duration(seconds: 30);
 
-  final SupabaseClient _client;
+  /// The connection that carries the sign-in, for the exchange of records.
+  final SupabaseClient client;
   final Duration timeout;
   Future<void>? _signingIn;
 
   /// Null until the first [signIn].
-  String? get userId => _client.auth.currentUser?.id;
+  String? get userId => client.auth.currentUser?.id;
 
   /// Creates an account for this phone, if there is none yet. Other methods
   /// call it themselves.
@@ -54,13 +55,13 @@ class AuthClient {
   /// If the server has deleted the old account, the new one has no farm, and
   /// only [useRecoveryKey] brings it back.
   Future<void> signIn() async {
-    if (_client.auth.currentSession != null) return;
+    if (client.auth.currentSession != null) return;
     // A request that ran out of time can still succeed, so the next call waits
     // for the same one. Of two accounts the phone would keep the later, and the
     // farm could belong to the other.
-    final request = _signingIn ??= _client.auth
-        .signInAnonymously()
-        .whenComplete(() => _signingIn = null);
+    final request = _signingIn ??= client.auth.signInAnonymously().whenComplete(
+      () => _signingIn = null,
+    );
     await _guard(() => request);
   }
 
@@ -89,6 +90,11 @@ class AuthClient {
   Future<String> changeJoinCode(String farmId) async =>
       await _call('change_join_code', {'p_farm_id': farmId}) as String;
 
+  /// Closes the farm to a worker and returns its new code. Owner only.
+  Future<String> removeMember(String farmId, String userId) async =>
+      await _call('remove_member', {'p_farm_id': farmId, 'p_user_id': userId})
+          as String;
+
   /// A key that opens the farm on another phone. The previous key stops
   /// working. The server cannot show the key again.
   Future<String> createRecoveryKey() async =>
@@ -106,7 +112,7 @@ class AuthClient {
 
   Future<Object?> _call(String function, [Map<String, Object?>? params]) async {
     await signIn();
-    return _guard(() => _client.rpc<Object?>(function, params: params));
+    return _guard(() => client.rpc<Object?>(function, params: params));
   }
 
   Future<T> _guard<T>(Future<T> Function() request) async {

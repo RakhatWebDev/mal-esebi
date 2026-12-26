@@ -786,6 +786,10 @@
   "@startJoin": {
     "description": "Button"
   },
+  "startRestore": "Восстановить по ключу",
+  "@startRestore": {
+    "description": "Button and title: opens the farm of a lost phone"
+  },
   "startLater": "Позже",
   "@startLater": {
     "description": "Button"
@@ -793,6 +797,10 @@
   "fieldFarmName": "Название фермы",
   "@fieldFarmName": {
     "description": "Field"
+  },
+  "fieldMemberName": "Ваше имя",
+  "@fieldMemberName": {
+    "description": "Field; other members see the name"
   },
   "fieldJoinCode": "Код приглашения",
   "@fieldJoinCode": {
@@ -840,6 +848,14 @@
   "@settingsJoinCodeShare": {
     "description": "Button that opens the share sheet"
   },
+  "settingsJoinCodeChange": "Сменить код",
+  "@settingsJoinCodeChange": {
+    "description": "Button"
+  },
+  "settingsJoinCodeChangeConfirm": "Точно сменить код? Старый перестанет работать.",
+  "@settingsJoinCodeChangeConfirm": {
+    "description": "Question before changing the code"
+  },
   "settingsMembers": "Участники",
   "@settingsMembers": {
     "description": "Section title"
@@ -849,6 +865,28 @@
     "description": "role is a MemberRole code",
     "placeholders": {
       "role": {
+        "type": "String"
+      }
+    }
+  },
+  "memberSince": "с {date}",
+  "@memberSince": {
+    "description": "When a person joined the farm; date is already formatted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "memberRemove": "Убрать из фермы",
+  "@memberRemove": {
+    "description": "Button next to a worker, only the owner sees it"
+  },
+  "memberRemoveConfirm": "Точно убрать из фермы: {name}? Код приглашения тоже сменится.",
+  "@memberRemoveConfirm": {
+    "description": "Question before removing a worker",
+    "placeholders": {
+      "name": {
         "type": "String"
       }
     }
@@ -900,6 +938,18 @@
   "settingsRecoveryKeyHint": "Он вернёт доступ к ферме на новом телефоне. Сохраните его и никому не показывайте.",
   "@settingsRecoveryKeyHint": {
     "description": "Text under settingsRecoveryKey"
+  },
+  "settingsRecoveryKeyReplaces": "Новый ключ отменяет прежний.",
+  "@settingsRecoveryKeyReplaces": {
+    "description": "Warning above the button that creates a key"
+  },
+  "settingsRecoveryKeyCreate": "Создать ключ",
+  "@settingsRecoveryKeyCreate": {
+    "description": "Button"
+  },
+  "settingsRecoveryKeyOnce": "Запишите ключ сейчас: второй раз его не показать.",
+  "@settingsRecoveryKeyOnce": {
+    "description": "Text under a new key"
   },
   "settingsModel": "Версия расчёта веса по фото: {version}",
   "@settingsModel": {
@@ -965,9 +1015,29 @@
   "@errorJoinCode": {
     "description": "Form error"
   },
+  "errorRecoveryKey": "Ключ не подошёл. Проверьте, все ли знаки вписаны.",
+  "@errorRecoveryKey": {
+    "description": "Form error"
+  },
+  "errorFarmName": "Впишите название фермы",
+  "@errorFarmName": {
+    "description": "Form error"
+  },
+  "errorFarmTaken": "Эта ферма уже есть на сервере. Чтобы вернуться в неё, нужен ключ восстановления.",
+  "@errorFarmTaken": {
+    "description": "Instead of startCreate, above a button with startRestore"
+  },
+  "errorMonths": "Впишите число месяцев от 1 до 120",
+  "@errorMonths": {
+    "description": "Form error"
+  },
   "errorNetwork": "Нужен интернет. Попробуйте, когда появится сеть.",
   "@errorNetwork": {
     "description": "Shown when an action cannot work offline"
+  },
+  "errorTooManyAttempts": "Слишком много попыток. Попробуйте через час.",
+  "@errorTooManyAttempts": {
+    "description": "The server refuses for a while after many wrong codes"
   },
   "errorUnknown": "Что-то пошло не так. Попробуйте ещё раз.",
   "@errorUnknown": {
