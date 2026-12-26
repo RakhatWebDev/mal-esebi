@@ -100,6 +100,7 @@ class HerdEntry {
     required this.sex,
     this.birthDate,
     this.birthApprox = false,
+    this.motherTag,
     this.sireTag,
     this.sireNo,
     this.inzh,
@@ -122,6 +123,7 @@ class HerdEntry {
   final Sex sex;
   final CalendarDate? birthDate;
   final bool birthApprox;
+  final String? motherTag;
   final String? sireTag;
   final String? sireNo;
   final String? inzh;

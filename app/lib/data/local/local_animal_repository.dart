@@ -60,9 +60,9 @@ class LocalAnimalRepository implements AnimalRepository {
         .customSelect(
           '''
 SELECT a.id, a.tag, a.tag_temp, a.old_tags, a.species, a.sex, a.birth_date,
-  a.birth_approx, a.sire_tag, a.sire_no, a.inzh, a.due_date, a.purchase_date,
-  a.left_date, a.left_reason, a.sale_price, a.avatar IS NOT NULL AS has_avatar,
-  a.is_example, a.tag_conflict, $last
+  a.birth_approx, a.mother_tag, a.sire_tag, a.sire_no, a.inzh, a.due_date,
+  a.purchase_date, a.left_date, a.left_reason, a.sale_price,
+  a.avatar IS NOT NULL AS has_avatar, a.is_example, a.tag_conflict, $last
 FROM animals a
 LEFT JOIN weighings last ON last.id = (
   SELECT id FROM weighings
@@ -93,6 +93,7 @@ WHERE a.deleted_at IS NULL AND $where''',
       sex: const CodeConverter(Sex.values).fromSql(read('sex')),
       birthDate: day('birth_date'),
       birthApprox: isTrue('birth_approx'),
+      motherTag: read('mother_tag'),
       sireTag: read('sire_tag'),
       sireNo: read('sire_no'),
       inzh: read('inzh'),

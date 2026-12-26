@@ -110,6 +110,7 @@ class _FakeAnimals implements AnimalRepository {
     sex: a.sex,
     birthDate: a.birthDate,
     birthApprox: a.birthApprox,
+    motherTag: a.motherTag,
     sireTag: a.sireTag,
     sireNo: a.sireNo,
     inzh: a.inzh,
