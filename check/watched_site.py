@@ -21,6 +21,33 @@ lines = []
 states = []
 
 
+def telling(worker):
+    """The service worker tells which files it had."""
+    # Its own requests go straight to the server.
+    answer = "  const cache = await caches.open('app');\n  return (await cache.match(key(path))) ?? fetch(request);\n"
+    assert answer in worker
+    worker = worker.replace(answer, """  const began = performance.now();
+  try {
+    const cache = await caches.open('app');
+    const found = await cache.match(key(path));
+    say(path, found ? 'found' : 'NOT FOUND', Math.round(performance.now() - began), 'ms');
+    return found ?? fetch(request);
+  } catch (e) {
+    say(path, 'ERROR', e, Math.round(performance.now() - began), 'ms');
+    throw e;
+  }
+""")
+    worker += """
+const me = 'SW-' + Math.random().toString(36).slice(2, 5);
+function say(...all) { fetch('/log', {method: 'POST', body: `${me} ${all.join(' ')}`, keepalive: true}).catch(() => {}); }
+say('started');
+self.addEventListener('install', () => say('install'));
+self.addEventListener('activate', () => say('activate'));
+self.addEventListener('message', (event) => event.waitUntil(self.clients.claim().then(() => say('claimed'), (e) => say('claim ERROR', e))));
+"""
+    return worker
+
+
 def copy_site(source):
     """Its service worker knows all the files."""
     site = pathlib.Path(tempfile.mkdtemp())
@@ -36,16 +63,16 @@ def copy_site(source):
         (site / path).write_bytes(get(path))
 
     worker = get("service_worker.js").decode()
+    worker = telling(worker)
     files = json.loads(re.search(r"const files = (\{.*?\});", worker, re.S)[1])
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         list(pool.map(copy, files))
         # The home screen shows an icon, it is not needed without a network.
         icons = json.loads((site / "manifest.json").read_text())["icons"]
         list(pool.map(copy, [icon["src"] for icon in icons]))
-    for name in ("spy.js", "plain.html", "raw.html"):
-        shutil.copy(pathlib.Path(__file__).with_name(name), site / name)
-    with open(site / "spy.js", "a") as spy:
-        spy.write(pathlib.Path(__file__).with_name("remote.js").read_text())
+    here = pathlib.Path(__file__).parent
+    shutil.copy(here / "control.html", site / "control.html")
+    (site / "spy.js").write_text((here / "remote.js").read_text() + (here / "spy.js").read_text())
     if os.environ.get("SLOW_FRAMES"):
         # While there is a cursor the app draws all the time, which is too much
         # for a simulator without a graphics card.
@@ -62,7 +89,7 @@ def copy_site(source):
         hashed = "sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
         worker = worker.replace(files[path], hashed)
 
-    change("index.html", "<head>", '<head><script src="/spy.js"></script>')
+    change("index.html", "<head>", "<head><script>" + (site / "spy.js").read_text() + "</script>")
     # From the home screen it opens at the weighing, too.
     change("manifest.json", '"start_url": "."', '"start_url": "./?n=h#/weigh"')
     (site / "service_worker.js").write_text(worker)
@@ -76,6 +103,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")  # For control.html.
         self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
         super().end_headers()
 

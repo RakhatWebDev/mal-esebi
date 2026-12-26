@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<script>
+// Asks the server what the page has to do. It is a page of another site, so the
+// service worker of the checked page is neither asked nor kept busy by it.
+(async () => {
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const post = async (path, body) => {
+    for (let i = 0; i < 40; i++) {
+      try { await fetch(path, { method: 'POST', body, signal: AbortSignal.timeout(6000) }); return; } catch (e) { await pause(250); }
+    }
+  };
+  addEventListener('message', (m) => {
+    if (m.data.log) post('/log', m.data.log);
+    if (m.data.state) post('/state', m.data.state);
+    if (m.data.answer) post('/answer', JSON.stringify(m.data.answer));
+  });
+  parent.postMessage({ ready: true }, '*');
+  let last;
+  for (;;) {
+    if (!document.hidden) {
+      try {
+        const order = await (await fetch('/next', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).json();
+        if (order.code && order.id !== last) { last = order.id; parent.postMessage(order, '*'); }
+      } catch (e) { /* It is asked again. */ }
+    }
+    await pause(120);
+  }
+})();
+</script>

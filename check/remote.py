@@ -22,7 +22,7 @@ class Handler(watched_site.Handler):
     def do_GET(self):
         if self.path == "/next":
             return self.reply(json.dumps(order).encode())
-        if self.has_network or self.path == "/spy.js":  # The page cannot be asked without it.
+        if self.has_network or self.path == "/control.html":  # The page cannot be asked without it.
             return super().do_GET()
         self.refused.append(self.path)
         self.close_connection = True  # Without an answer.
@@ -179,7 +179,7 @@ def page():
 
 
 def leave():
-    simctl("launch", UDID, "com.apple.Preferences")
+    simctl("launch", UDID, "com.apple.MobileAddressBook")
     time.sleep(5)
 
 
@@ -217,7 +217,8 @@ def reports():
     tell("all reports:", names[-20:])
 
 
-watched_site.serve(FOLDER, PORT, Handler)
+if FOLDER:
+    watched_site.serve(FOLDER, PORT, Handler)
 
 
 def mark():

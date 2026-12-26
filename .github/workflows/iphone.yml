@@ -37,6 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         system: [macos-latest, xcode-27]
+        part: [plain, app]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 40
     steps:
@@ -52,5 +53,9 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
           xcrun simctl list devices booted
-      - name: Check in Safari
-        run: python3 -u check/remote.py "$UDID" new sites/new 8124 || echo "== the check itself failed"
+      - name: A small page
+        if: matrix.part == 'plain'
+        run: python3 -u check/plain_offline.py "$UDID" 8125 || echo "== the check itself failed"
+      - name: The app
+        if: matrix.part == 'app'
+        run: python3 -u check/offline.py "$UDID" sites/new 8125 || echo "== the check itself failed"

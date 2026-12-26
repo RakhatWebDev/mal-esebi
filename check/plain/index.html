@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>plain</title>
+<script>
+/* remote.js */
+window.id = 'page-' + Math.random().toString(36).slice(2, 5);
+navigator.serviceWorker.register('service_worker.js');
+
+const message = (url) => new Promise((ok, no) => {
+  const worker = new Worker(url);
+  worker.onmessage = (m) => { ok(m.data); worker.terminate(); };
+  worker.onerror = (e) => no(Error('of the worker ' + e.message));
+});
+const first = async (key) => (await caches.open('app')).match((await (await caches.open('app')).keys()).find((r) => r.url.includes(key)));
+const kept = fetch('w.js').then((r) => r.text());
+const every = {
+  file: async () => (await (await fetch('a.txt')).text()).trim(),
+  worker: () => message('w.js'),
+  cache: async () => (await (await first('a.txt')).text()).trim(),
+  blob: async () => message(URL.createObjectURL(new Blob([await kept], { type: 'text/javascript' }))),
+  // The service worker takes the page again.
+  claim: async () => {
+    const changed = new Promise((ok) => { navigator.serviceWorker.addEventListener('controllerchange', () => ok('taken'), { once: true }); setTimeout(() => ok('not taken'), 6000); });
+    (await navigator.serviceWorker.getRegistration()).active.postMessage('claim');
+    return `${await changed}, then ${await every.file()}`;
+  },
+  registration: async () => { const r = await navigator.serviceWorker.getRegistration(); return `active ${r?.active?.state}, controller ${navigator.serviceWorker.controller?.state}`; },
+};
+/** Does it all at once and tells how long each took. */
+window.all = async (names, limit) => Object.fromEntries(await Promise.all(names.map(async (name) => {
+  const began = performance.now();
+  const answer = await Promise.race([
+    (async () => { try { return await every[name](); } catch (e) { return `ERROR ${e?.message ?? e}`; } })(),
+    new Promise((ok) => setTimeout(() => ok('NOTHING'), limit)),
+  ]);
+  return [name, `${answer} (${((performance.now() - began) / 1000).toFixed(1)} s)`];
+})));
+</script></head>
+<body><p>A small page</p></body></html>

@@ -7,7 +7,7 @@
     const body = queue.join('\n');
     queue = [];
     timer = null;
-    fetch('/log', { method: 'POST', body, keepalive: true }).catch(() => {});
+    window.toServer({ log: body });
   };
   const say = (...all) => {
     queue.push(`${id} ${Math.round(performance.now())} ms ${all.join(' ')}`.slice(0, 900).replaceAll('\n', ' / '));
@@ -60,7 +60,7 @@
     const now = JSON.stringify({ focus: e?.tagName, text: e?.value ?? null, mode: e?.inputMode ?? null,
       at: r && [r.x, r.y, r.width, r.height].map(Math.round), visible: Math.round(v.height), top: Math.round(v.offsetTop),
       inner: innerHeight, client: document.documentElement.clientHeight, scroll: Math.round(scrollY) });
-    if (now !== told) { told = now; fetch('/state', { method: 'POST', body: `${id} ${Math.round(performance.now())} ${now}` }).catch(() => {}); }
+    if (now !== told) { told = now; window.toServer({ state: `${id} ${Math.round(performance.now())} ${now}` }); }
   }, 100);
   for (const kind of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
     addEventListener(kind, (e) => say(kind, e.pointerType, e.pointerId, 'buttons', e.buttons, Math.round(e.clientX), Math.round(e.clientY), e.target?.tagName), true);

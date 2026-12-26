@@ -1,17 +1,19 @@
-// Asks the server what to do, does it and answers. It goes on when a request
-// fails, also after the process that makes the requests was stopped.
-(async () => {
-  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  for (;;) {
-    if (document.hidden) { await pause(150); continue; }  // Another tab is being checked.
-    try {
-      const order = await (await fetch('/next', { cache: 'no-store' })).json();
-      if (order.code) {
-        let answer;
-        try { answer = await new Function(`return (async () => {${order.code}})()`)(); } catch (e) { answer = `ERROR ${e}`; }
-        await fetch('/answer', { method: 'POST', body: JSON.stringify({ id: order.id, answer }) });
-      }
-    } catch (e) { /* It is asked again. */ }
-    await pause(150);
-  }
+// Does what the server tells it through control.html and answers.
+(() => {
+  let control, waiting = [];
+  window.toServer = (message) => { if (waiting) waiting.push(message); else control.contentWindow.postMessage(message, '*'); };
+  addEventListener('message', async (m) => {
+    if (!control || m.source !== control.contentWindow) return;
+    if (m.data.ready) { const all = waiting ?? []; waiting = null; all.forEach(window.toServer); return; }
+    const { id, code } = m.data;
+    let answer;
+    try { answer = await new Function(`return (async () => {${code}})()`)(); } catch (e) { answer = `ERROR ${e}`; }
+    window.toServer({ answer: { id, answer } });
+  });
+  addEventListener('DOMContentLoaded', () => {
+    control = document.createElement('iframe');
+    control.src = `http://127.0.0.1:${location.port}/control.html`;
+    control.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+    document.documentElement.append(control);
+  });
 })();
