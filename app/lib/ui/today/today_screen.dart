@@ -13,9 +13,11 @@ import '../common/empty_herd.dart';
 import '../common/farm_data.dart';
 import '../common/theme.dart';
 import '../shell/app_page.dart';
+import '../shell/iphone_browser.dart';
 import '../shell/router.dart';
 import '../shell/sync_badge.dart';
 import 'head_counts.dart';
+import 'home_screen_hint.dart';
 import 'task_view.dart';
 
 class TodayScreen extends ConsumerWidget {
@@ -27,10 +29,11 @@ class TodayScreen extends ConsumerWidget {
     final counts = ref.watch(herdCountsProvider);
     final hay = ref.watch(hayConfigProvider).value;
     final today = ref.watch(todayProvider);
-    final pending = switch (ref.watch(syncStatusProvider).value) {
+    final (onlyHere, pending) = switch (ref.watch(syncStatusProvider).value) {
+      null => (false, 0),
       // Nothing is sent before the farm is on the server, so promise nothing.
-      null || SyncStatus(phase: SyncPhase.localOnly || SyncPhase.removed) => 0,
-      SyncStatus(:final pending) => pending,
+      SyncStatus(phase: SyncPhase.localOnly || SyncPhase.removed) => (true, 0),
+      SyncStatus(:final pending) => (false, pending),
     };
     return AppPage(
       title: l10n.tabToday,
@@ -46,11 +49,13 @@ class TodayScreen extends ConsumerWidget {
       ],
       slivers: [
         if (counts != null && hay != null)
-          if (counts.total == 0)
-            const SliverToBoxAdapter(child: EmptyHerd())
-          else
-            CardList(
-              children: [
+          CardList(
+            children: [
+              if (onlyHere && ref.watch(inIphoneBrowserProvider))
+                HomeScreenHint(hasRecords: counts.total > counts.examples),
+              if (counts.total == 0)
+                const EmptyHerd()
+              else ...[
                 for (final task in todayTasks(
                   counts,
                   hayCalc(counts.byGroup, hay, today: today),
@@ -59,7 +64,8 @@ class TodayScreen extends ConsumerWidget {
                   TaskView(task, daysOnHay: hay.daysOnHay),
                 HeadCounts(counts),
               ],
-            ),
+            ],
+          ),
       ],
     );
   }

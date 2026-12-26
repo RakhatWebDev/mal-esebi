@@ -195,6 +195,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('asks for a newer app when that one has saved the records', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      () => AppDatabase(
+        NativeDatabase.memory(setup: (raw) => raw.userVersion = 1000),
+      ),
+    );
+    expect(find.text(l10n.oldAppTitle), findsOneWidget);
+    expect(find.text(l10n.oldAppHint), findsOneWidget);
+    expect(find.text(l10n.openFailedRetry), findsNothing);
+  });
+
   testWidgets('says when the records open slowly and then shows them', (
     tester,
   ) async {

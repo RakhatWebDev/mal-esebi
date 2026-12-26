@@ -11,6 +11,12 @@ class StartProblem extends StatelessWidget {
       error = null,
       onRetry = null;
 
+  /// A newer version of the app has saved the data.
+  const StartProblem.oldApp({super.key})
+    : _texts = _oldApp,
+      error = null,
+      onRetry = null;
+
   /// The data has not opened yet and still may.
   const StartProblem.slow({super.key, this.onRetry})
     : _texts = _slow,
@@ -31,6 +37,8 @@ class StartProblem extends StatelessWidget {
 
   static (String, String) _noStorage(AppLocalizations l10n) =>
       (l10n.noStorageTitle, l10n.noStorageHint);
+  static (String, String) _oldApp(AppLocalizations l10n) =>
+      (l10n.oldAppTitle, l10n.oldAppHint);
   static (String, String) _slow(AppLocalizations l10n) =>
       (l10n.openSlowTitle, l10n.openSlowHint);
   static (String, String) _failed(AppLocalizations l10n) =>
