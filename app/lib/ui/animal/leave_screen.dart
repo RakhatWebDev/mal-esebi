@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/above_keyboard.dart';
 import '../common/clock.dart';
 import '../common/toast.dart';
 import '../shell/app_page.dart';
@@ -81,11 +82,14 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> with Saving {
                         form: _form,
                         onSubmitted: () => save(_leave),
                       ),
-                    FilledButton(
-                      onPressed: () => save(_leave),
-                      child: Text(
-                        animal.isInHerd ? l10n.leaveSubmit : l10n.save,
-                        textAlign: TextAlign.center,
+                    AboveKeyboard(
+                      fields: [_form.kgFocus, _form.priceFocus],
+                      child: FilledButton(
+                        onPressed: () => save(_leave),
+                        child: Text(
+                          animal.isInHerd ? l10n.leaveSubmit : l10n.save,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ],

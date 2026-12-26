@@ -189,6 +189,25 @@ void main() {
       }
     });
 
+    testWidgets('all with the same number are seen above the keyboard', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('91234');
+      await farm.addAnimal('81234');
+      await openMarking(tester, farm: farm);
+      await chooseMonth(tester, 'март 2027');
+      openKeyboard(tester);
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('1234');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(field(l10n.fieldTag)).top, greaterThanOrEqualTo(0));
+      expect(
+        tester.getRect(find.byType(AnimalRow).last).bottom,
+        lessThanOrEqualTo(iPhonePro.height - keyboard),
+      );
+    });
+
     testWidgets('the button is seen after the page was loaded again', (
       tester,
     ) async {

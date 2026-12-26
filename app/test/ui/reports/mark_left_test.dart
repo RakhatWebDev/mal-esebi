@@ -348,6 +348,22 @@ void main() {
     expect(await left(farm), hasLength(3));
   });
 
+  testWidgets('all with the same number are seen above the keyboard', (
+    tester,
+  ) async {
+    await openMarking(tester, tags: ['91234', '81234']);
+    await chooseReason(tester, 'sold');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 420 * 2);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('1234');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field(l10n.fieldTag)).top, greaterThanOrEqualTo(0));
+    expect(
+      tester.getRect(find.byType(AnimalRow).last).bottom,
+      lessThanOrEqualTo(iPhonePro.height - 420),
+    );
+  });
+
   testWidgets('the weight is seen after the page was loaded again', (
     tester,
   ) async {
