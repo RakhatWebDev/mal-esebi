@@ -1,12 +1,10 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/domain/models/models.dart';
-import 'package:app/ui/animal/animal_access.dart';
 import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/animal/weight_chart.dart';
 import 'package:app/ui/herd/herd_screen.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -264,32 +262,23 @@ void main() {
       expect(find.text(l10n.doneDeleted), findsOneWidget);
     });
 
-    FarmMember member(String id, MemberRole role) =>
-        FarmMember(farmId: 'f', userId: id, role: role, createdAt: noon);
-
-    for (final (me, allowed) in [('o', true), ('w', false), (null, false)]) {
-      testWidgets('on a shared farm for user $me: $allowed', (tester) async {
+    for (final (role, shown) in [
+      (MemberRole.owner, findsOneWidget),
+      (MemberRole.worker, findsNothing),
+    ]) {
+      testWidgets('on a shared farm for the ${role.name}', (tester) async {
         final farm = await cow();
-        farm.members = [
-          member('o', MemberRole.owner),
-          member('w', MemberRole.worker),
-        ];
-        final container = ProviderContainer(
-          overrides: [
-            ...farm.overrides,
-            currentUserIdProvider.overrideWithValue(me),
-          ],
-        );
-        addTearDown(container.dispose);
-        container.listen(canDeleteAnimalsProvider, (_, _) {});
-        await tester.pump();
-        expect(container.read(canDeleteAnimalsProvider), allowed);
+        farm.membership.signIn(role);
+        await openCard(tester, farm, '0412');
+        expect(find.text(l10n.animalDelete), shown);
+        expect(find.text(l10n.animalEdit), findsOneWidget);
       });
     }
 
-    testWidgets('has no button for a worker', (tester) async {
+    testWidgets('is not offered until the role is known', (tester) async {
       final farm = await cow();
-      farm.members = [member('o', MemberRole.owner)];
+      farm.membership.signIn(MemberRole.owner);
+      farm.members = const [];
       await openCard(tester, farm, '0412');
       expect(find.text(l10n.animalDelete), findsNothing);
       expect(find.text(l10n.animalEdit), findsOneWidget);

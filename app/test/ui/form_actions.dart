@@ -36,17 +36,17 @@ Future<void> type(WidgetTester tester, String label, String text) async {
 }
 
 extension ReadFarm on FakeFarm {
-  Future<List<HerdEntry>> get herd => _now(animals.watchHerd());
+  Future<List<HerdEntry>> get herd => now(animals.watchHerd());
 
   Future<Animal> animal(String tag) async => (await animals.findByTag(tag))!;
 
   Future<List<Weighing>> history(String tag) async =>
-      _now(weighings.watchHistory((await animal(tag)).id));
+      now(weighings.watchHistory((await animal(tag)).id));
 }
 
 /// The first value of [stream]. `Stream.first` also waits for the end of the
 /// subscription, which never comes in the fake time of a widget test.
-Future<T> _now<T>(Stream<T> stream) {
+Future<T> now<T>(Stream<T> stream) {
   final value = Completer<T>();
   late final StreamSubscription<T> values;
   values = stream.listen((v) {
