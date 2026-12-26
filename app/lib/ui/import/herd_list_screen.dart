@@ -10,7 +10,6 @@ import '../../data/import/herd_list_file.dart';
 import '../../data/import/herd_list_loader.dart';
 import '../../data/import/herd_list_plan.dart';
 import '../../data/providers.dart';
-import '../../data/repositories/animal_repository.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../animal/choice.dart';
@@ -29,10 +28,6 @@ import 'herd_list_table.dart';
 void openHerdList(BuildContext context) => Navigator.push(
   context,
   MaterialPageRoute<void>(builder: (_) => const HerdListScreen()),
-);
-
-final _leftProvider = StreamProvider<List<HerdEntry>>(
-  (ref) => ref.watch(animalRepositoryProvider).watchLeft(),
 );
 
 /// The columns that a person has corrected, by how the table looks in the file.
@@ -233,7 +228,7 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
   /// The plan for the table as it is now: the herd can change meanwhile.
   HerdListPlan? _planFor(ListColumns table) {
     final herd = ref.watch(herdProvider).value;
-    final left = ref.watch(_leftProvider).value;
+    final left = ref.watch(leftHerdProvider).value;
     final today = ref.watch(todayProvider);
     if (herd == null || left == null) return null;
     final planOf = (table, herd, left, _species, today);

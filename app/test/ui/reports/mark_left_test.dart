@@ -348,6 +348,29 @@ void main() {
     expect(await left(farm), hasLength(3));
   });
 
+  testWidgets('the weight is seen after the page was loaded again', (
+    tester,
+  ) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('0412');
+    await pumpApp(
+      tester,
+      farm: farm,
+      address: Routes.markLeft,
+      overrides: [lateFarm],
+    );
+    await chooseReason(tester, 'sold');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 420 * 2);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('0412');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('№ 0412 · Корова · '), findsOneWidget);
+    expect(
+      tester.getRect(field(l10n.fieldFirstWeight)).bottom,
+      lessThanOrEqualTo(iPhonePro.height - 420),
+    );
+  });
+
   testWidgets('a mistake is corrected on the card and Back returns here', (
     tester,
   ) async {

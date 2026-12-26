@@ -142,6 +142,10 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    // Read before a number is typed: the text about the animal has its group.
+    // When it is added later, the text grows and moves the button down under
+    // the keyboard.
+    ref.watch(farmProvider);
     final herd = {
       for (final animal in ref.watch(herdProvider).value ?? <HerdEntry>[])
         animal.id: animal,
@@ -187,6 +191,8 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
                                   : l10n.errorTagUnknown(_number.text.trim())),
                     onChanged: () {
                       setState(() => _checked = false);
+                      // The message about the last one lies over the button.
+                      hideToast(context);
                       // The text under the field moves it down.
                       _showSaveButton();
                     },

@@ -249,6 +249,10 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final today = ref.watch(todayProvider);
+    // Reads the herd and the farm before a number is typed. When they come
+    // later, the text about the animal grows and moves the next field down
+    // under the keyboard.
+    final withoutTag = ref.watch(herdCountsProvider)?.withoutTag ?? 0;
     final found = _find(ref.watch);
     final left = ref.watch(leftHerdProvider).value ?? const [];
     final byId = {for (final animal in left) animal.id: animal};
@@ -273,7 +277,13 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
                     first: firstDayAfter(null, today),
                   ),
                   if (_form.reason != null)
-                    ..._numbers(l10n, today, found.herd, gone: found.left),
+                    ..._numbers(
+                      l10n,
+                      today,
+                      found.herd,
+                      gone: found.left,
+                      withoutTag: withoutTag,
+                    ),
                 ],
               ),
             ),
@@ -312,6 +322,7 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
     CalendarDate today,
     List<HerdEntry> found, {
     required List<HerdEntry> gone,
+    required int withoutTag,
   }) {
     final animal = found.singleOrNull;
     final tooEarly = animal == null ? null : _tooEarly(l10n, animal, today);
@@ -337,9 +348,7 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
         focusNode: _numberFocus,
         // A calf without a tag has a slash in its number, which is not among
         // the digits. It can die or get lost, but is not sold without a tag.
-        keyboardType:
-            !_form.asksForKg &&
-                (ref.watch(herdCountsProvider)?.withoutTag ?? 0) > 0
+        keyboardType: !_form.asksForKg && withoutTag > 0
             ? TextInputType.datetime
             : TextInputType.number,
         helper: hint,
