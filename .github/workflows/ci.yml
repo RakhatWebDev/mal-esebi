@@ -34,6 +34,7 @@ jobs:
       - run: flutter test
         working-directory: app
       - run: make build-web
+      - run: make test-web
       - run: flutter build apk --debug
         working-directory: app
       - uses: actions/upload-artifact@v7
