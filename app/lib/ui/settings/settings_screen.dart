@@ -5,10 +5,7 @@ import '../../data/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/farm_data.dart';
 import '../shell/app_page.dart';
-<<<<<<< HEAD
 import 'export_cards.dart';
-=======
->>>>>>> origin/main
 import 'failed_card.dart';
 import 'farm_card.dart';
 import 'groups_card.dart';
@@ -47,11 +44,8 @@ class SettingsScreen extends ConsumerWidget {
                 const LanguageCard(),
                 if (takesPhotos) const PhotosCard(),
                 if (account != null) const RecoveryCard(),
-<<<<<<< HEAD
                 const BackupCard(),
                 const HerdTableCard(),
-=======
->>>>>>> origin/main
                 if (account != null)
                   OutlinedButton(
                     onPressed: ref.read(syncServiceProvider).syncNow,
