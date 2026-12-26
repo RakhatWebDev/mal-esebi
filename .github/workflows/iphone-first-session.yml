@@ -1,0 +1,32 @@
+# Temporary, not for main: the scanner without a network while the live site is open
+# for the very first time.
+name: iPhone first session
+on:
+  push:
+    branches: [check/iphone-first-session]
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  first:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, xcode-27]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+      # Right after the start a program of the simulator needs minutes to start.
+      - run: python3 -u check/quiet.py ${{ matrix.system == 'xcode-27' && 25 || 6 }}
+      - name: The very first start
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ matrix.system }}
+        run: python3 -u check/first_session.py "$UDID" first https://mal-esebi.vercel.app 8140 || echo "== the check itself failed"
