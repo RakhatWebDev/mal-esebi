@@ -167,13 +167,17 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
         HayConfig(
           farmId: farmId,
           daysOnHay: 200,
-          feedingFrom: CalendarDate(2026, 11, 1),
+          winters: {CalendarDate(2026, 11, 1): 180},
           stockT: 310.5,
           stockDate: CalendarDate(2026, 12, 20),
           baleKg: 250,
-          frostPercent: 20,
-          norms: const HayNorms(cow: 11.5),
-          fieldTs: {'stock_t': at, 'norms.cow': at},
+          frost: {CalendarDate(2026, 12, 20): 20},
+          norms: HayNorms(
+            changes: {
+              AnimalGroup.cow: {CalendarDate(2026, 12, 20): 11.5},
+            },
+          ),
+          fieldTs: {'stock_t': at, 'norms.cow@2026-12-20': at},
         ).toRow(),
       )
       // Accepted changes are gone from the queue, so it does not start at 1.
@@ -196,7 +200,7 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
           entityId: farmId,
           patch: {
             'stock_t': 310.5,
-            'norms': {'cow': 11.5},
+            'norms': {'cow@2026-12-20': 11.5},
           },
           clientTs: at,
           deviceId: deviceId,

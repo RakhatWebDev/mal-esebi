@@ -13,7 +13,10 @@ typedef _Tables = Map<String, List<_Row>>;
 
 /// Brings the rows of version N of the database to version N + 1, the same way
 /// as the migration in [AppDatabase] does on a phone.
-const _upgrades = <int, void Function(_Tables tables)>{1: _toVersion2};
+const _upgrades = <int, void Function(_Tables tables)>{
+  1: _toVersion2,
+  2: _toVersion3,
+};
 
 void _toVersion2(_Tables tables) {
   for (final animal in tables['animals']!) {
@@ -23,6 +26,15 @@ void _toVersion2(_Tables tables) {
   }
   for (final hay in tables['hay_config']!) {
     hay['frost_percent'] = 0;
+  }
+}
+
+void _toVersion3(_Tables tables) {
+  for (final hay in tables['hay_config']!) {
+    hay
+      ..remove('feeding_from')
+      ..remove('frost_percent')
+      ..addAll({'winters': '{}', 'frost': '{}'});
   }
 }
 
