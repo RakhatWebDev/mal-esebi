@@ -1,7 +1,9 @@
 import 'package:app/app.dart';
 import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/data/providers.dart';
 import 'package:app/l10n/app_localizations.dart';
 import 'package:app/ui/common/clock.dart';
+import 'package:app/ui/common/farm_data.dart';
 import 'package:app/ui/common/theme.dart';
 import 'package:app/ui/onboarding/first_start.dart';
 import 'package:app/ui/shell/app_bottom_bar.dart';
@@ -19,8 +21,9 @@ const iPhonePro = Size(393, 852);
 /// Starts the whole app on a phone of the given [size].
 ///
 /// [firstStart] opens the screen that offers to create a farm or join one.
-/// [language] is the choice saved earlier with the header button. It is [noon]
-/// at the start, and `tester.pump(duration)` moves the time.
+/// [language] is the choice saved earlier with the header button. [address]
+/// opens a screen at once, as a browser does with a page that it loads again.
+/// It is [noon] at the start, and `tester.pump(duration)` moves the time.
 Future<FakeFarm> pumpApp(
   WidgetTester tester, {
   String? language = 'ru',
@@ -28,11 +31,13 @@ Future<FakeFarm> pumpApp(
   double textScale = 1,
   FakeFarm? farm,
   bool firstStart = false,
+  String address = '/',
   List<Override> overrides = const [],
 }) async {
   final data = farm ?? FakeFarm(now: () => noon);
   final start = tester.binding.clock.now();
   usePhone(tester, size: size, textScale: textScale);
+  tester.platformDispatcher.defaultRouteNameTestValue = address;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -50,6 +55,13 @@ Future<FakeFarm> pumpApp(
   await tester.pumpAndSettle();
   return data;
 }
+
+/// The farm is read a little later than it is asked for, as on a phone.
+final lateFarm = farmProvider.overrideWith((ref) async* {
+  final farm = ref.watch(farmRepositoryProvider);
+  await Future<void>.delayed(const Duration(milliseconds: 100));
+  yield* farm.watch();
+});
 
 /// Shows one widget with the theme and the texts of the app.
 Future<void> pumpWidgetInApp(
