@@ -280,7 +280,7 @@
 
 | Ключ | Параметры | Где | В прототипе |
 |---|---|---|---|
-| `startTitle`, `startHint` | | Первый экран | |
+| `startTitle`, `startHint`, `startBackupHint` | | Первый экран | |
 | `startCreate`, `startJoin`, `startRestore`, `startLater` | | Кнопки | |
 | `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
 | `joinOtherConfirm` | `count` | Вопрос перед переходом в другую ферму, если прежняя приняла не все записи | |
@@ -303,7 +303,16 @@
 | `settingsCalfUntil`, `settingsSteerUntil`, `settingsHeiferUntil` | | Поля порогов | |
 | `settingsPhotosMobile` | | Фото по мобильной сети | |
 | `settingsSyncNow` | | Кнопка «Отправить» | |
-| `settingsExport`, `settingsBackup`, `settingsRestore`, `settingsRestoreConfirm` | | Экспорт и копия | |
+| `settingsBackupTitle`, `settingsBackup`, `settingsBackupHint`, `settingsBackupKeyHint` | | Резервная копия | |
+| `settingsBackupLast`, `settingsBackupNever` | `date` | Когда сохранили копию | |
+| `settingsRestore`, `settingsRestoreConfirm`, `settingsRestoreAction`, `settingsRestoreConnected` | | Восстановление | |
+| `settingsRestoreDetails` | `date`, `count`, `current` | Что заменится | |
+| `doneBackup`, `doneBackupDownloaded`, `doneDownloaded`, `doneRestored` | `count` | Сообщения | |
+| `settingsExportTitle`, `settingsExport`, `settingsExportCsv`, `settingsExportCsvHint` | | Таблица для Excel | |
+| `exportColumn` | `column` select | Колонки таблицы, которых нет в `importColumn` | |
+| `exportYes` | | В колонке «Дата примерная» | |
+| `exportWait` | | На кнопке, пока файл собирается или копия восстанавливается | |
+| `exportReady`, `exportSend` | | Второе нажатие, если файл собирался долго | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
 | `settingsRecoveryKeyReplaces`, `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
 | `settingsModel` | `version` | Версия модели веса | |
@@ -329,6 +338,7 @@
 | `errorImportNumber` | | Там же | |
 | `errorImportSex` | | Там же | |
 | `errorJoinCode`, `errorRecoveryKey` | | Неверный код или ключ | |
+| `errorBackupDamaged`, `errorBackupNewer` | | Файл не подошёл для восстановления | |
 | `errorJoinOther` | | Под кодом или ключом другой фермы, если животные этого телефона уже есть на сервере | |
 | `errorFarmName` | | Пустое название фермы | |
 | `errorFarmTaken` | | Ферма с этого телефона уже есть на сервере, но под другим входом: так бывает после восстановления из копии | |
