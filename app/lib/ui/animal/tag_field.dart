@@ -42,6 +42,7 @@ class TagField extends StatelessWidget {
     child: TextField(
       controller: controller,
       focusNode: focusNode,
+      cursorOpacityAnimates: false,
       // Tags are numbers; letters can still be pasted.
       keyboardType: keyboardType,
       textInputAction: onSubmitted == null ? null : TextInputAction.next,
