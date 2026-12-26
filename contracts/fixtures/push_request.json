@@ -83,7 +83,14 @@
       "op_id": "0193f0a0-0000-7000-8000-00000000f006",
       "entity": "hay_config",
       "entity_id": "0193f0a0-0000-7000-8000-000000000001",
-      "patch": { "stock_t": 900.5, "norms": { "sheep": 1.8 } },
+      "patch": {
+        "stock_t": 900.25,
+        "stock_date": "2026-12-25",
+        "feeding_from": "2026-11-15",
+        "bale_kg": 250,
+        "frost_percent": 10,
+        "norms": { "sheep": 1.8 }
+      },
       "client_ts": "2026-12-25T03:20:00.000Z",
       "device_id": "0193f0a0-0000-7000-8000-00000000d001"
     },
@@ -93,6 +100,52 @@
       "entity_id": "0193f0a0-0000-7000-8000-000000000001",
       "patch": { "settings": { "heifer_until_months": 28 } },
       "client_ts": "2026-12-25T03:21:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f008",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a413",
+      "patch": {
+        "tag": "0412/1",
+        "tag_temp": true,
+        "species": "cattle",
+        "sex": "m",
+        "birth_date": "2026-12-15",
+        "mother_tag": "0412",
+        "sire_tag": "Батыр",
+        "sire_no": "398000123"
+      },
+      "client_ts": "2026-12-25T03:22:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f009",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a413",
+      "patch": {
+        "tag": "0517",
+        "tag_temp": false,
+        "inzh": "KZL112345678",
+        "registered_date": "2026-12-25"
+      },
+      "client_ts": "2026-12-25T03:23:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f010",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a412",
+      "patch": { "due_date": null, "tag": "0999", "old_tags": ["0412"] },
+      "client_ts": "2026-12-25T03:24:00.000Z",
+      "device_id": "0193f0a0-0000-7000-8000-00000000d001"
+    },
+    {
+      "op_id": "0193f0a0-0000-7000-8000-00000000f011",
+      "entity": "animals",
+      "entity_id": "0193f0a0-0000-7000-8000-00000000a961",
+      "patch": { "left_date": "2026-12-25", "left_reason": "sold", "sale_price": 95000 },
+      "client_ts": "2026-12-25T03:25:00.000Z",
       "device_id": "0193f0a0-0000-7000-8000-00000000d001"
     }
   ]

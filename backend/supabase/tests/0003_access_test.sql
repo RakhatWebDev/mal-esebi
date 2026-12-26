@@ -1,7 +1,7 @@
 -- Farm A must not see or change farm B, and a worker must not delete animals.
 -- User a0 owns farm A, e0 works in it, b0 owns farm B. e0 also owns farm C.
 begin;
-select plan(53);
+select plan(55);
 
 delete from public.farms;
 insert into auth.users (id) values
@@ -86,6 +86,8 @@ select throws_ok($$ delete from public.animals $$, '42501', null, 'nobody erases
 select pg_temp.sign_in('00000000-0000-4000-8000-0000000000e0');
 select lives_ok($$ execute add_animal('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e0') $$, 'a worker adds an animal');
 select isnt_empty($$ update public.animals set notes = 'x', updated_by = '00000000-0000-4000-8000-0000000000e0' where id = '00000000-0000-7000-8000-0000000000a2' returning 1 $$, 'a worker edits an animal');
+select isnt_empty($$ update public.animals set left_date = '2026-12-25', left_reason = 'died', sale_price = null, updated_by = '00000000-0000-4000-8000-0000000000e0' where id = '00000000-0000-7000-8000-0000000000a2' returning 1 $$, 'a worker marks an animal that died');
+select isnt_empty($$ update public.animals set tag_temp = false, old_tags = '{1}', sire_tag = '7', sire_no = '1', registered_date = '2026-12-25', ibspr_no = '2', due_date = '2027-04-01', left_date = null, left_reason = null, updated_by = '00000000-0000-4000-8000-0000000000e0' where id = '00000000-0000-7000-8000-0000000000a2' returning 1 $$, 'and changes its other fields');
 select lives_ok($$ execute add_weighing('00000000-0000-7000-8000-0000000000a1', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000e0') $$, 'a worker adds a weighing');
 select isnt_empty($$ update public.weighings set deleted_at = now() where farm_id = '00000000-0000-7000-8000-0000000000a1' returning 1 $$, 'a worker deletes a weighing');
 select isnt_empty($$ update public.hay_config set stock_t = 5 where farm_id = '00000000-0000-7000-8000-0000000000a1' returning 1 $$, 'a worker changes hay');
