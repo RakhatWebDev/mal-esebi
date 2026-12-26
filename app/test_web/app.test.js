@@ -27,9 +27,9 @@ async function start(t, chromeOptions = []) {
   });
 
   /** `before` runs in the page first, every time it is loaded. */
-  const open = async (before) => {
+  const open = async (before, arg) => {
     const page = await context.newPage();
-    if (before) await page.addInitScript(before);
+    if (before) await page.addInitScript(before, arg);
     await page.goto(site.url);
     await showButtons(page);
     return page;
@@ -40,6 +40,9 @@ async function start(t, chromeOptions = []) {
 /** Flutter draws on a canvas, its buttons are in the page for screen readers. */
 const showButtons = (page) => page.locator('flt-semantics-placeholder').dispatchEvent('click');
 const button = (page, name) => page.getByRole('button', {name});
+
+/** They are saved one after another, this is shown after the last one. */
+const allExamples = (page) => page.getByLabel(texts.todayExamples.replace('{count}', '10'));
 
 async function addExamples(page) {
   await button(page, texts.emptyAddExamples).click();
@@ -172,6 +175,69 @@ test('a save that failed does not stop the next ones', async (t) => {
   await page.getByText(texts.errorUnknown).first().waitFor();
   await thief.evaluate((worker) => worker.terminate());
   await addExamples(page);
+});
+
+/**
+ * iOS puts a tab that nobody sees to sleep. Here it falls asleep at the worst
+ * moment, when it has just got the lock of the database.
+ */
+const sleepWhenHidden = (isSeen) => {
+  window.isSeen = isSeen;
+  Object.defineProperty(document, 'hidden', {get: () => !window.isSeen});
+  Object.defineProperty(document, 'visibilityState', {
+    get: () => (window.isSeen ? 'visible' : 'hidden'),
+  });
+  const request = LockManager.prototype.request;
+  LockManager.prototype.request = function (name, ...rest) {
+    const run = rest.pop();
+    return request.call(this, name, ...rest, async (lock) => {
+      while (!window.isSeen && name.startsWith('drift-db')) {
+        await new Promise((wakeUp) => {
+          document.addEventListener('visibilitychange', wakeUp, {once: true});
+        });
+      }
+      return run(lock);
+    });
+  };
+};
+
+const setSeen = (page, isSeen) =>
+  page.evaluate((isSeen) => {
+    window.isSeen = isSeen;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, isSeen);
+
+test('hidden tabs do not keep the herd from the others', async (t) => {
+  const {open} = await start(t);
+  const left = await open(sleepWhenHidden, true);
+  await button(left, texts.emptyAddExamples).waitFor();
+  await setSeen(left, false);
+  const openedBehind = await open(sleepWhenHidden, false);
+
+  const page = await open();
+  await button(page, texts.emptyAddExamples).click();
+  await allExamples(page).waitFor();
+
+  // A hidden tab that has the lock would keep it.
+  await page.waitForFunction(async () => {
+    const {held, pending} = await navigator.locks.query();
+    return ![...held, ...pending].some((lock) => lock.name.startsWith('drift-db'));
+  });
+
+  for (const hidden of [left, openedBehind]) {
+    await setSeen(hidden, true);
+    await allExamples(hidden).waitFor();
+  }
+});
+
+// Whoever has pressed «Сохранить» may lock the phone at once.
+test('saving goes on in a hidden tab', async (t) => {
+  const {open} = await start(t);
+  const saving = await open();
+  await button(saving, texts.emptyAddExamples).click();
+  await saving.evaluate(() => Object.defineProperty(document, 'hidden', {value: true}));
+
+  await allExamples(await open()).waitFor();
 });
 
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
