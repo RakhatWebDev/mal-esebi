@@ -44,6 +44,7 @@ class HerdFilters extends ConsumerWidget {
         HerdFilter.approxAge => l10n.filterApprox,
         HerdFilter.noTag => l10n.filterNoTag,
         HerdFilter.due => l10n.filterDue,
+        HerdFilter.left => l10n.filterLeft,
         _ => l10n.groupPlural(filter.group!.code),
       };
 }

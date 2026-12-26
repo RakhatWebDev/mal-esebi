@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/sync_service.dart';
-import '../../domain/hay.dart';
 import '../../domain/models/models.dart';
 import '../../domain/today.dart';
 import '../../l10n/app_localizations.dart';
@@ -12,6 +11,7 @@ import '../common/clock.dart';
 import '../common/empty_herd.dart';
 import '../common/farm_data.dart';
 import '../common/theme.dart';
+import '../hay/hay_data.dart';
 import '../shell/app_page.dart';
 import '../shell/iphone_browser.dart';
 import '../shell/router.dart';
@@ -27,7 +27,7 @@ class TodayScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final counts = ref.watch(herdCountsProvider);
-    final hay = ref.watch(hayConfigProvider).value;
+    final hay = ref.watch(hayPlanProvider);
     final today = ref.watch(todayProvider);
     final (onlyHere, pending) = switch (ref.watch(syncStatusProvider).value) {
       null => (false, 0),
@@ -52,16 +52,16 @@ class TodayScreen extends ConsumerWidget {
           CardList(
             children: [
               if (onlyHere && ref.watch(inIphoneBrowserProvider))
-                HomeScreenHint(hasRecords: counts.total > counts.examples),
+                HomeScreenHint(
+                  hasRecords:
+                      counts.total > counts.examples ||
+                      counts.left > counts.leftExamples,
+                ),
               if (counts.total == 0)
                 const EmptyHerd()
               else ...[
-                for (final task in todayTasks(
-                  counts,
-                  hayCalc(counts.byGroup, hay, today: today),
-                  pending: pending,
-                ))
-                  TaskView(task, daysOnHay: hay.daysOnHay),
+                for (final task in todayTasks(counts, hay, pending: pending))
+                  TaskView(task),
                 HeadCounts(counts),
               ],
             ],

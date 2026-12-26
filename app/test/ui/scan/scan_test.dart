@@ -306,6 +306,26 @@ void main() {
     expect((await farm.animal('87654321')).inzh, 'KZL187654321');
   });
 
+  testWidgets('«Отметить подряд» gets the animal, and a person marks it', (
+    tester,
+  ) async {
+    final farm = await _farm();
+    // Another one with the same tag.
+    await farm.addAnimal(_cow.tag, sex: Sex.male);
+    await open(tester, l10n.tabHerd, farm: farm);
+    GoRouter.of(tester.element(find.byType(HerdScreen))).go(Routes.markLeft);
+    await tester.pumpAndSettle();
+    await pressText(tester, l10n.leftReason(LeftReason.died.code));
+    await _openScanner(tester);
+    await scan(tester, _cow.bar);
+    expect(fieldText(tester, l10n.fieldTag), _cow.tag);
+    expect(find.text(l10n.scanSeveral), findsNothing);
+    expect(await now(farm.animals.watchLeft()), isEmpty);
+    await pressText(tester, l10n.leaveSubmit);
+    final left = await now(farm.animals.watchLeft());
+    expect(left.single.id, '0412-f');
+  });
+
   group('«Заменить бирку»', () {
     Future<void> replace(WidgetTester tester, String bar) async {
       final farm = await _farm();
@@ -363,19 +383,19 @@ void main() {
       expect(find.text(l10n.cameraNoAccess), findsOneWidget);
     });
 
-    testWidgets('is off when the back button of a browser changes the page', (
-      tester,
-    ) async {
-      await open(tester, l10n.tabHerd);
-      await _openScanner(tester);
-      GoRouter.of(tester.element(find.byType(HerdScreen, skipOffstage: false)))
-          .go(Routes.today);
-      await tester.pumpAndSettle();
-      expect(find.byType(ScanScreen), findsNothing);
-      expect(camera.isDisposed, isTrue);
-      // As in the installed app, only the scanner is closed.
-      expect(find.byType(HerdScreen), findsOneWidget);
-    });
+    // Safari can have the same page twice in a row.
+    for (final page in [Routes.today, Routes.herd]) {
+      testWidgets('is off when a browser goes back to $page', (tester) async {
+        await open(tester, l10n.tabHerd);
+        await _openScanner(tester);
+        await tester.binding.handlePushRoute(page);
+        await tester.pumpAndSettle();
+        expect(find.byType(ScanScreen), findsNothing);
+        expect(camera.isDisposed, isTrue);
+        // As in the installed app, only the scanner is closed.
+        expect(find.byType(HerdScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('is off after the back button of the phone', (tester) async {
       await open(tester, l10n.tabHerd);

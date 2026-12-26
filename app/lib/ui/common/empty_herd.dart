@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../domain/examples.dart';
 import '../../l10n/app_localizations.dart';
+import '../import/herd_list_screen.dart';
 import '../shell/router.dart';
 import 'app_card.dart';
 import 'clock.dart';
@@ -70,6 +71,10 @@ class _EmptyHerdState extends ConsumerState<EmptyHerd> {
           OutlinedButton(
             onPressed: () => context.go(Routes.addMany),
             child: Text(l10n.emptyAddMany, textAlign: TextAlign.center),
+          ),
+          OutlinedButton(
+            onPressed: () => openHerdList(context),
+            child: Text(l10n.importTitle, textAlign: TextAlign.center),
           ),
           TextButton(
             onPressed: _addExamples,

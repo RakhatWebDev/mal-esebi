@@ -6,6 +6,7 @@ import 'package:app/ui/common/theme.dart';
 import 'package:app/ui/onboarding/first_start.dart';
 import 'package:app/ui/shell/app_bottom_bar.dart';
 import 'package:app/ui/shell/language.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,14 @@ void usePhone(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
+
+/// Texts on the screen that did not fit and end with «…».
+List<String> cutTexts(WidgetTester tester) => [
+  for (final text in tester.renderObjectList<RenderParagraph>(
+    find.byType(RichText),
+  ))
+    if (text.didExceedMaxLines) text.text.toPlainText(),
+];
 
 AppLocalizations texts(String language) =>
     lookupAppLocalizations(Locale(language));

@@ -79,10 +79,20 @@ void main() {
     tester,
   ) async {
     final phone = _Phone();
-    final before = await open(tester);
-    await tester.pumpWidget(const SizedBox());
+    // One is still sliding away while the other one opens.
+    final before = PhoneCamera();
     final camera = PhoneCamera();
-    await tester.pumpWidget(MaterialApp(home: camera.buildView()));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            Expanded(child: before.buildView()),
+            Expanded(child: camera.buildView()),
+          ],
+        ),
+      ),
+    );
+    await before.start();
     final started = camera.start();
     await tester.pump(const Duration(milliseconds: 50));
     expect(camera.state.value, CameraState.starting);

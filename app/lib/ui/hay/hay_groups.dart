@@ -41,7 +41,7 @@ class HayGroups extends StatelessWidget {
                 Expanded(
                   child: SavedNumberField(
                     label: l10n.groupPlural(group.code),
-                    value: plan.normsKg[group],
+                    value: plan.normsKg[group]!,
                     max: _maxNormKg,
                     onSave: (kg) => onNorm(group, kg),
                   ),

@@ -12,7 +12,11 @@ abstract interface class HayRepository {
 
   /// First day on hay. While it is null the stock does not decrease. A day
   /// after the end of a winter begins the next one, any other day corrects it.
-  Future<void> setFeedingFrom(CalendarDate? day);
+  ///
+  /// [days] is the length of that winter. When both are changed, give them
+  /// together: after [setDaysOnHay] alone the winter from before could be over,
+  /// and then it would stay beside the new one.
+  Future<void> setFeedingFrom(CalendarDate? day, {int? days});
 
   /// Tonnes that there are today, 0 or more.
   Future<void> setStock(double tonnes);

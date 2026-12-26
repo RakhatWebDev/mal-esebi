@@ -51,7 +51,6 @@ class TagField extends StatelessWidget {
         hintText: hint,
         errorText: error,
         helperText: helper,
-        helperMaxLines: 4,
       ),
       onChanged: (_) => onChanged?.call(),
       onSubmitted: (_) => onSubmitted?.call(),

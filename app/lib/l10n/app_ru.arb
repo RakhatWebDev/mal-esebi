@@ -80,15 +80,6 @@
       }
     }
   },
-  "valueDays": "{days}\u00a0дн.",
-  "@valueDays": {
-    "description": "A number of days; days is already formatted",
-    "placeholders": {
-      "days": {
-        "type": "String"
-      }
-    }
-  },
   "valueHeads": "{count, plural, one{{count} голова} few{{count} головы} many{{count} голов} other{{count} головы}}",
   "@valueHeads": {
     "description": "How many animals",
@@ -213,7 +204,7 @@
       }
     }
   },
-  "todayHayShort": "На {days} дн. не хватает {tonnes} т",
+  "todayHayShort": "На {days} дн. не хватает {tonnes}\u00a0т",
   "@todayHayShort": {
     "description": "Task card text; both values are already formatted",
     "placeholders": {
@@ -238,7 +229,7 @@
   "@todayHayNoStock": {
     "description": "Task card title when the stock is 0"
   },
-  "todayHayDaily": "Расход сейчас {tonnes} т в день",
+  "todayHayDaily": "Расход сейчас {tonnes}\u00a0т в день",
   "@todayHayDaily": {
     "description": "Task card text; tonnes is already formatted",
     "placeholders": {
@@ -975,6 +966,10 @@
   "@importColumnsHint": {
     "description": "Under the title of the second step"
   },
+  "importSheet": "Лист",
+  "@importSheet": {
+    "description": "Label of the choice when the workbook has several sheets"
+  },
   "importColumn": "{field, select, tag{Бирка} inzh{ИНЖ} species{Вид} sex{Пол} birth_date{Дата рождения} mother_tag{Мать} sire_tag{Отец} registered_date{Дата регистрации} purchase_date{Дата покупки} other{Не загружать}}",
   "@importColumn": {
     "description": "field is a column of the table animals; other leaves the column out",
@@ -1001,6 +996,26 @@
   "importUpdate": "Дополнить: {count}",
   "@importUpdate": {
     "description": "Animals that will get their missing data",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importSame": "Уже есть: {count}",
+  "@importSame": {
+    "description": "Animals of the file that are in the herd with the same data",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importLeft": "Выбыли раньше: {count}",
+  "@importLeft": {
+    "description": "Animals of the file that left the herd, they are not loaded",
     "placeholders": {
       "count": {
         "type": "int",
@@ -1067,7 +1082,7 @@
       }
     }
   },
-  "importStopped": "Загрузка прервалась. Выберите этот же файл ещё раз: повторов не будет.",
+  "importStopped": "Загрузка прервалась. Загрузите этот же файл ещё раз: повторов не будет.",
   "@importStopped": {
     "description": "What to do when the loading did not finish"
   },
@@ -1261,11 +1276,7 @@
       }
     }
   },
-  "hayLasts": "Запаса хватит на",
-  "@hayLasts": {
-    "description": "Result label, followed by valueDays"
-  },
-  "hayShort": "Не хватает {tonnes} т сена",
+  "hayShort": "Не хватает {tonnes}\u00a0т сена",
   "@hayShort": {
     "description": "Result; tonnes is already formatted",
     "placeholders": {
@@ -1274,7 +1285,7 @@
       }
     }
   },
-  "hayEnough": "Запаса хватает, остаток {tonnes} т",
+  "hayEnough": "Запаса хватает, остаток {tonnes}\u00a0т",
   "@hayEnough": {
     "description": "Result; tonnes is already formatted",
     "placeholders": {
@@ -1334,7 +1345,7 @@
       }
     }
   },
-  "hayLeft": "Осталось {tonnes} т",
+  "hayLeft": "Осталось {tonnes}\u00a0т",
   "@hayLeft": {
     "description": "What is left today",
     "placeholders": {
@@ -1343,7 +1354,7 @@
       }
     }
   },
-  "hayLeftBales": "{bales, plural, one{Осталось {tonnes} т, это {bales} рулон} few{Осталось {tonnes} т, это {bales} рулона} many{Осталось {tonnes} т, это {bales} рулонов} other{Осталось {tonnes} т, это {bales} рулона}}",
+  "hayLeftBales": "{bales, plural, one{Осталось {tonnes}\u00a0т, это {bales} рулон} few{Осталось {tonnes}\u00a0т, это {bales} рулона} many{Осталось {tonnes}\u00a0т, это {bales} рулонов} other{Осталось {tonnes}\u00a0т, это {bales} рулона}}",
   "@hayLeftBales": {
     "description": "What is left today",
     "placeholders": {
@@ -1356,7 +1367,7 @@
       }
     }
   },
-  "haySeasonShort": "До конца зимовки не хватит {tonnes} т",
+  "haySeasonShort": "До конца зимовки не хватит {tonnes}\u00a0т",
   "@haySeasonShort": {
     "description": "The hay runs out before the season ends",
     "placeholders": {
@@ -1365,7 +1376,7 @@
       }
     }
   },
-  "haySeasonSpare": "До конца зимовки хватит, останется {tonnes} т",
+  "haySeasonSpare": "До конца зимовки хватит, останется {tonnes}\u00a0т",
   "@haySeasonSpare": {
     "description": "There is more hay than needed",
     "placeholders": {
@@ -1383,7 +1394,7 @@
       }
     }
   },
-  "haySeasonOver": "Зимовка закончилась, осталось {tonnes} т. Когда привезёте новое сено, впишите запас и дату.",
+  "haySeasonOver": "Зимовка закончилась, осталось {tonnes}\u00a0т. Когда привезёте новое сено, впишите запас и дату.",
   "@haySeasonOver": {
     "description": "After the last day on hay",
     "placeholders": {
@@ -1672,7 +1683,7 @@
   "@exportWait": {
     "description": "Вместо названия кнопки, пока файл собирается или копия восстанавливается"
   },
-  "exportColumn": "{column, select, group{Группа} approx{Дата примерная} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
+  "exportColumn": "{column, select, group{Группа} approx{Дата примерная} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} price{Цена, ₸} other{Колонка}}",
   "@exportColumn": {
     "description": "Колонки таблицы для Excel, которых нет в importColumn",
     "placeholders": {

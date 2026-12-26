@@ -14,20 +14,16 @@ class SavedNumberField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.max,
-    this.decimals = 1,
-    this.hint,
     required this.onSave,
   });
 
   final String label;
 
-  /// The saved number. Null shows an empty field with [hint].
-  final double? value;
+  /// The saved number.
+  final double value;
 
   /// A larger number is saved as this one.
   final double max;
-  final int decimals;
-  final String? hint;
   final Future<void> Function(double number) onSave;
 
   @override
@@ -39,12 +35,9 @@ class _SavedNumberFieldState extends State<SavedNumberField> {
   late final _focus = FocusNode()..addListener(_onFocus);
 
   /// The saved number when the typing began.
-  double? _before;
+  late double _before = widget.value;
 
-  String get _savedText => switch (widget.value) {
-    final value? => formatNumber(value, decimals: widget.decimals),
-    null => '',
-  };
+  String get _savedText => formatNumber(widget.value, decimals: 1);
 
   // While a person types, the text is theirs: `40,` must not become `40`, and
   // a change from another phone must not replace it.
@@ -89,10 +82,8 @@ class _SavedNumberFieldState extends State<SavedNumberField> {
     label: widget.label,
     controller: _text,
     focusNode: _focus,
-    decimals: widget.decimals,
-    hint: widget.hint,
     textInputAction: TextInputAction.done,
-    // Deleting «180» digit by digit saves «18» and «1» on the way.
-    onChanged: (number) => _save(number ?? _before ?? 0),
+    // Deleting «12» digit by digit saves «1» on the way.
+    onChanged: (number) => _save(number ?? _before),
   );
 }

@@ -26,6 +26,7 @@ import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/toast.dart';
 import '../herd/herd_view.dart';
+import '../import/herd_list_screen.dart';
 import '../scan/new_number.dart';
 import '../scan/scan_button.dart';
 import '../scan/scan_screen.dart';
@@ -231,6 +232,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
                   () => context.go(many ? Routes.addMany : Routes.add),
                 ),
               ),
+              OutlinedButton(
+                onPressed: () => openHerdList(context),
+                child: Text(l10n.importTitle),
+              ),
               if (widget.many) ..._groupTags(l10n) else ..._tag(l10n),
               // A calf without a tag is called by the number of its mother.
               if (!widget.many && _noTag) ..._parentFields(),
@@ -276,12 +281,17 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       onChanged: () => _typed(_Field.tag),
       trailing: ScanButton(onPressed: _scan),
     ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(l10n.fieldTagTemp),
-      subtitle: _noTag ? Text(l10n.fieldTagTempHint) : null,
-      value: _noTag,
-      onChanged: _setNoTag,
+    // Its splashes are painted on this. When a screen opens over this one, the
+    // animation has a background of its own that would hide them.
+    Material(
+      type: MaterialType.transparency,
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fieldTagTemp),
+        subtitle: _noTag ? Text(l10n.fieldTagTempHint) : null,
+        value: _noTag,
+        onChanged: _setNoTag,
+      ),
     ),
   ];
 

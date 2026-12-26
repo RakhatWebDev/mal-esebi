@@ -213,6 +213,118 @@ void main() {
     });
   });
 
+  test(
+    'what a list adds to the cards is older than what people write',
+    () async {
+      final about = CalendarDate(2020, 7, 1);
+      final ids = [
+        await farm.animals.add(cow('0412')),
+        await farm.animals.add(
+          AnimalDraft(
+            tag: '0413',
+            species: Species.cattle,
+            sex: Sex.female,
+            birthDate: about,
+            birthApprox: true,
+          ),
+        ),
+        await farm.animals.add(cow('0414')),
+      ];
+      final created = [
+        for (final id in ids) (await animal(id)).fieldTs['tag']!,
+      ];
+      // Someone corrected this date later.
+      final corrected = created[1].add(const Duration(days: 3));
+      final second = await animal(ids[1]);
+      await (db.update(db.animals)..where((a) => a.id.equals(second.id))).write(
+        AnimalsCompanion(
+          fieldTs: Value({...second.fieldTs, 'birth_date': corrected}),
+        ),
+      );
+      now = now.add(const Duration(days: 30));
+
+      AnimalDraft found({String? mother, CalendarDate? born}) => AnimalDraft(
+        tag: 'x',
+        species: Species.cattle,
+        sex: Sex.female,
+        motherTag: mother,
+        birthDate: born,
+      );
+      final exact = CalendarDate(2020, 4, 1);
+      final queued = await newOps(
+        () => farm.animals.completeBatch({
+          ids[0]: found(mother: '7', born: exact),
+          ids[1]: found(mother: '7', born: exact),
+          ids[2]: found(),
+        }),
+      );
+
+      const millisecond = Duration(milliseconds: 1);
+      // Together: an older «approximate» must not win over this date.
+      const birth = {'birth_date': '2020-04-01', 'birth_approx': false};
+      expect(
+        [
+          for (final op in queued) [op.entityId, op.clientTs, op.patch],
+        ],
+        [
+          [ids[0], created[0].add(millisecond), birth],
+          [
+            ids[0],
+            created[0].add(millisecond),
+            {'mother_tag': '7'},
+          ],
+          [ids[1], corrected.add(millisecond), birth],
+          [
+            ids[1],
+            created[1].add(millisecond),
+            {'mother_tag': '7'},
+          ],
+        ],
+      );
+      final a = await animal(ids[1]);
+      expect((a.birthDate, a.birthApprox, a.motherTag), (exact, false, '7'));
+      expect(a.fieldTs['birth_approx'], corrected.add(millisecond));
+      expect(a.fieldTs['mother_tag'], created[1].add(millisecond));
+      expect(a.updatedAt, now);
+    },
+  );
+
+  // So a month that a person has set meanwhile on another phone wins.
+  test('a calf from a list clears the month at the time it was set', () async {
+    final mothers = [
+      for (final tag in ['0412', '0413']) await farm.animals.add(cow(tag)),
+    ];
+    for (final id in mothers) {
+      await farm.animals.setDueDate(id, CalendarDate(2027, 4, 1));
+    }
+    final set = (await animal(mothers[0])).fieldTs['due_date']!;
+    now = now.add(const Duration(days: 30));
+    AnimalDraft calf(String mother) => AnimalDraft(
+      tag: '$mother/1',
+      species: Species.cattle,
+      sex: Sex.male,
+      motherTag: mother,
+      birthDate: CalendarDate(2027, 3, 28),
+    );
+    final queued = await newOps(() async {
+      await farm.animals.addBatch([calf('0412')]);
+      // This one a person enters now.
+      await farm.animals.add(calf('0413'));
+    });
+    final cleared = {
+      for (final op in queued)
+        if (op.patch.containsKey('due_date')) op.entityId: op,
+    };
+    expect(cleared.keys, unorderedEquals(mothers));
+    for (final op in cleared.values) {
+      expect(op.patch, {'due_date': null});
+    }
+    final after = set.add(const Duration(milliseconds: 1));
+    expect(cleared[mothers[0]]!.clientTs, after);
+    expect((await animal(mothers[0])).fieldTs['due_date'], after);
+    expect(cleared[mothers[1]]!.clientTs, now);
+  });
+
   group('an edit', () {
     test('keeps and does not resend a change from another phone', () async {
       final id = await farm.animals.add(cow('0412'));
@@ -232,6 +344,20 @@ void main() {
       expect(saved.fieldTs['tag'], queued.single.clientTs);
       expect(saved.fieldTs['mother_tag'], queued.single.clientTs);
       expect(saved.fieldTs['species'], opened.fieldTs['species']);
+    });
+
+    test('sends a date of birth with whether it is approximate', () async {
+      final opened = await animal(await farm.animals.add(cow('0412')));
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(birthDate: CalendarDate(2020, 4, 1)),
+        ),
+      );
+      expect(queued.single.patch, {
+        'birth_date': '2020-04-01',
+        'birth_approx': false,
+      });
     });
 
     test('can clear a field', () async {

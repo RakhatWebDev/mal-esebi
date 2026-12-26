@@ -40,6 +40,7 @@ void main() {
       String? mother = '0412',
       String? born = '2027-04-10',
       Species species = Species.cattle,
+      bool approx = false,
       bool example = false,
       String? bought,
     }) => Animal(
@@ -50,6 +51,7 @@ void main() {
       sex: Sex.male,
       motherTag: mother,
       birthDate: born == null ? null : day(born),
+      birthApprox: approx,
       purchaseDate: bought == null ? null : day(bought),
       isExample: example,
       updatedAt: DateTime.utc(2027),
@@ -116,6 +118,11 @@ void main() {
       expect(calved([calf(born: null)], [mother]), isEmpty);
       expect(calved([calf(mother: null)], [mother]), isEmpty);
       expect(calved([calf(mother: '7')], [mother]), isEmpty);
+    });
+
+    // From a list that has only the year.
+    test('unless the date of birth is approximate', () {
+      expect(calved([calf(approx: true)], [mother]), isEmpty);
     });
 
     test('unless it is an example', () {

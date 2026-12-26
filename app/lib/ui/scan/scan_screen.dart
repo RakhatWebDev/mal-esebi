@@ -84,11 +84,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     _router = GoRouter.of(context);
     _address = _router.state.uri;
     _router.routerDelegate.addListener(_closeWithPage);
+    _router.routeInformationProvider.addListener(_closeWithSamePage);
   }
 
   @override
   void dispose() {
     _router.routerDelegate.removeListener(_closeWithPage);
+    _router.routeInformationProvider.removeListener(_closeWithSamePage);
     _lifecycle.dispose();
     _camera.dispose();
     _text.dispose();
@@ -103,6 +105,12 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     if (!_isOpen || _router.state.uri == _address) return;
     Navigator.pop(context);
     scheduleMicrotask(() => _router.go('$_address'));
+  }
+
+  /// The history of a browser can have one page twice in a row.
+  void _closeWithSamePage() {
+    final uri = _router.routeInformationProvider.value.uri;
+    if (_isOpen && uri == _address) Navigator.pop(context);
   }
 
   void _read(List<BarCode> codes) {

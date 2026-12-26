@@ -37,8 +37,7 @@ class TextLine extends StatelessWidget {
           : TextInputAction.done,
       inputFormatters: [LengthLimitingTextInputFormatter(60)],
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-      // A long explanation takes many lines when the text is large.
-      decoration: InputDecoration(errorText: error, errorMaxLines: 12),
+      decoration: InputDecoration(errorText: error),
       onChanged: onChanged,
       onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
     ),
