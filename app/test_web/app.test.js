@@ -106,3 +106,18 @@ for (const [name, title, breakWorker] of [
     await button(page, texts.todayExamplesDelete).waitFor();
   });
 }
+
+// Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
+// true in an app from the Home Screen.
+test('only the browser of an iPhone sends to the Home Screen', async (t) => {
+  const {open} = await start(t);
+  const standalone = (value) => `Object.defineProperty(navigator, 'standalone', {value: ${value}})`;
+
+  let page = await open(standalone(false));
+  await page.getByText(texts.homeScreenTitle).waitFor();
+  for (const before of [standalone(true), undefined]) {
+    page = await open(before);
+    await button(page, texts.emptyAddExamples).waitFor();
+    assert.equal(await page.getByText(texts.homeScreenTitle).count(), 0);
+  }
+});

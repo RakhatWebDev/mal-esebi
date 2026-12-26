@@ -345,6 +345,22 @@
   "@todayExamplesDelete": {
     "description": "Button in the banner"
   },
+  "homeScreenTitle": "Сначала добавьте приложение на экран «Домой»",
+  "@homeScreenTitle": {
+    "description": "iPhone, the app is open in the browser and has no records yet"
+  },
+  "homeScreenHint": "В меню рядом с адресом сайта нажмите «Поделиться», потом «На экран „Домой“». Открывайте приложение с этого экрана: записи из браузера туда не переносятся.",
+  "@homeScreenHint": {
+    "description": "How to put the app on the Home Screen, «На экран „Домой“» is the name of the button on the phone"
+  },
+  "homeScreenMoveTitle": "Браузер может стереть записи",
+  "@homeScreenMoveTitle": {
+    "description": "iPhone, the app is open in the browser and has records"
+  },
+  "homeScreenMoveHint": "Так бывает, если не открывать приложение неделю. Сохраните резервную копию. Потом в меню рядом с адресом сайта нажмите «Поделиться» и «На экран „Домой“», откройте приложение с этого экрана и в настройках восстановите записи из копии.",
+  "@homeScreenMoveHint": {
+    "description": "How to take the records to the app on the Home Screen"
+  },
   "emptyTitle": "Стадо пока пустое",
   "@emptyTitle": {
     "description": "Shown when there are no animals"
@@ -1853,6 +1869,14 @@
   "openSlowHint": "Подождите ещё немного. Если не откроются, попробуйте ещё раз.",
   "@openSlowHint": {
     "description": "What to do while the database opens slowly"
+  },
+  "oldAppTitle": "Обновите приложение",
+  "@oldAppTitle": {
+    "description": "A newer version of the app has saved the records"
+  },
+  "oldAppHint": "Записи сохранила более новая версия приложения, они не пропали. Закройте приложение и откройте снова, когда есть интернет. Если не поможет, установите новую версию.",
+  "@oldAppHint": {
+    "description": "What to do when a newer version of the app has saved the records"
   },
   "noStorageTitle": "Здесь записи не сохранятся",
   "@noStorageTitle": {
