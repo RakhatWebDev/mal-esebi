@@ -124,9 +124,12 @@ void main() {
       '21 голова',
       '1\u00a0000 голов',
     ]);
-    expect(l10n.hayLeftBales('310', 1), 'Осталось 310 т, это 1 рулон');
-    expect(l10n.hayLeftBales('310', 2), 'Осталось 310 т, это 2 рулона');
-    expect(l10n.hayLeftBales('310', 775), 'Осталось 310 т, это 775 рулонов');
+    expect(l10n.hayLeftBales('310', 1), 'Осталось 310\u00a0т, это 1 рулон');
+    expect(l10n.hayLeftBales('310', 2), 'Осталось 310\u00a0т, это 2 рулона');
+    expect(
+      l10n.hayLeftBales('310', 775),
+      'Осталось 310\u00a0т, это 775 рулонов',
+    );
     expect(l10n.syncOffline(1), 'Нет сети · 1 ждёт');
     expect(l10n.syncOffline(12), 'Нет сети · 12 ждут');
   });

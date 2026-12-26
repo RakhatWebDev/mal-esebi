@@ -20,8 +20,8 @@ class LocalHayRepository implements HayRepository {
       _save((hay, today) => hay.withDaysOnHay(days, today));
 
   @override
-  Future<void> setFeedingFrom(CalendarDate? day) =>
-      _save((hay, today) => hay.withFeedingFrom(day, today));
+  Future<void> setFeedingFrom(CalendarDate? day, {int? days}) =>
+      _save((hay, today) => hay.withFeedingFrom(day, today, days: days));
 
   @override
   Future<void> setStock(double tonnes) =>

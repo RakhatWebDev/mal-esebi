@@ -78,14 +78,16 @@ void main() {
   for (final (i, row) in table('hay').indexed) {
     test('hay, example ${i + 1}', () {
       final heads = (row['heads'] as _Json).cast<String, int>();
-      final plan = hayCalc(
-        {for (final g in AnimalGroup.values) g: heads[g.code]!},
+      final plan = hayPlan(
         HayConfig(
           farmId: 'farm',
           daysOnHay: row['days'] as int,
           stockT: (row['stock'] as num).toDouble(),
           norms: HayNorms.fromJson(row['norms'] as _Json),
         ),
+        herd: herdOf({for (final g in AnimalGroup.values) g: heads[g.code]!}),
+        left: const [],
+        settings: settings,
         today: today,
       );
       final short = (row['short'] as num).toDouble();

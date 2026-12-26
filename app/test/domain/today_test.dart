@@ -22,7 +22,13 @@ void main() {
     const config = HayConfig(farmId: 'farm', stockT: 1);
     return todayTasks(
       counts,
-      hayCalc(counts.byGroup, config, today: today),
+      hayPlan(
+        config,
+        herd: herd,
+        left: const [],
+        settings: settings,
+        today: today,
+      ),
       pending: pending,
     );
   }

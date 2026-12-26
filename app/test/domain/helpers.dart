@@ -63,6 +63,24 @@ HerdEntry entry(
   lastWeighing: weighed == null ? null : weighing(weighed, 400),
 );
 
+/// So many animals of every group.
+List<HerdEntry> herdOf(Map<AnimalGroup, int> heads) => [
+  for (final MapEntry(key: group, value: count) in heads.entries)
+    for (var i = 0; i < count; i++)
+      switch (group) {
+        AnimalGroup.cow => entry('cow $i'),
+        AnimalGroup.bull => entry('bull $i', sex: Sex.male),
+        AnimalGroup.heifer => entry('heifer $i', born: '2025-06-01'),
+        AnimalGroup.steer => entry(
+          'steer $i',
+          sex: Sex.male,
+          born: '2025-06-01',
+        ),
+        AnimalGroup.calf => entry('calf $i', born: '2026-06-01'),
+        AnimalGroup.sheep => entry('sheep $i', species: Species.sheep),
+      },
+];
+
 Weighing weighing(
   String date,
   double kg, {
