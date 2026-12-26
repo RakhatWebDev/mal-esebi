@@ -16,10 +16,16 @@ order, answers = {}, {}
 
 
 class Handler(watched_site.Handler):
+    has_network = True
+    refused = []
+
     def do_GET(self):
-        if self.path != "/next":
+        if self.path == "/next":
+            return self.reply(json.dumps(order).encode())
+        if self.has_network:
             return super().do_GET()
-        self.reply(json.dumps(order).encode())
+        self.refused.append(self.path)
+        self.close_connection = True  # Without an answer.
 
     def do_POST(self):
         if self.path != "/answer":
@@ -183,14 +189,14 @@ def come_back():
 
 
 def why(began):
-    """What the system says about pages that were taken down."""
+    """What the system says about pages that were taken down or loaded again."""
     done = subprocess.run(["xcrun", "simctl", "spawn", UDID, "log", "show", "--start", began, "--style", "compact", "--info", "--predicate",
-                           'process CONTAINS "Safari" OR process CONTAINS "WebKit"'], capture_output=True, text=True, timeout=120)
-    words = ("invalid message", "terminat", "crash", "didclose", "exited", "requesttermination", "message_check", "connection is lost", "unresponsive")
-    noise = ("backgroundtask", "suddentermination", "canterminate", "webbookmarks")
-    told = [line for line in done.stdout.splitlines() if any(word in line.lower() for word in words) and not any(word in line.lower() for word in noise)]
-    for line in told[-40:]:
-        print("   ", line[:420], flush=True)
+                           'process CONTAINS "Safari" OR process CONTAINS "WebKit"'], capture_output=True, text=True, timeout=240)
+    words = ("invalid message", "terminat", "crash", "didclose", "exited", "message_check", "unresponsive", "reload", "memory limit", "memory use", "jetsam")
+    noise = ("backgroundtask", "suddentermination", "canterminate", "webbookmarks", "terminating session", "connection is lost")
+    told = [line[:19] + line[23:360] for line in done.stdout.splitlines() if any(word in line.lower() for word in words) and not any(word in line.lower() for word in noise)]
+    for line in list(dict.fromkeys(told))[:70]:
+        print("   ", line, flush=True)
 
 
 def reports():
@@ -259,36 +265,70 @@ def before_the_fix():
     reports()
 
 
+def lose_in_background(title):
+    leave()
+    stop_files()
+    time.sleep(3)
+    come_back()
+    tell("back in the app:", is_same())
+    add_or_delete(f"{title} lost in the background")
+    add_or_delete(f"{title} once more")
+
+
 def after_the_fix():
+    # From the second time the page has its files without a network.
+    js("await navigator.serviceWorker.ready; return 1")
+    js("setTimeout(() => location.reload(), 300); return 1")
+    time.sleep(5)
+    ready()
+    tell("the page has a service worker:", js("return !!navigator.serviceWorker.controller"))
     mark()
     add_or_delete("0 at first")
-    tell("ms for a look at the files:", js("""const root = await navigator.storage.getDirectory();
-        const began = performance.now(); for (let i = 0; i < 50; i++) await root.getDirectoryHandle('drift_db');
-        return (performance.now() - began) / 50;"""))
     for n in range(1, 4):
-        leave()
-        stop_files()
-        time.sleep(3)
-        come_back()
-        tell("back in the app:", is_same())
-        add_or_delete(f"{n} files lost in the background")
-        add_or_delete(f"{n} once more")
+        lose_in_background(n)
     for n in range(4, 7):
         stop_files()
         time.sleep(2)
-        add_or_delete(f"{n} files lost while open")
+        add_or_delete(f"{n} lost while open")
         add_or_delete(f"{n} once more")
     locks()
-    time.sleep(40)
-    tell("RESULT after 40 s with nothing to do:", is_same())
-    add_or_delete("7 at the end")
-    shot("7-at-the-end")
-    # What was saved is there in a new page, too.
+    time.sleep(45)
+    tell("RESULT after 45 s with nothing to do:", is_same())
+    add_or_delete("7 after that")
+
+    Handler.has_network = False
+    lose_in_background("8 without a network")
+    tell("asked from the network:", Handler.refused)
     before = is_there(EXAMPLES, 3)
-    js("setTimeout(() => location.reload(), 300)")
+    js("setTimeout(() => location.reload(), 300); return 1")
     time.sleep(5)
-    ready()
-    tell("RESULT the same herd after the page is loaded again:", is_there(EXAMPLES if before else DELETE, 10))
+    ready(60)
+    tell("RESULT the same herd after the page is loaded again without a network:", is_there(EXAMPLES if before else DELETE, 10))
+    shot("8-without-a-network")
+    Handler.has_network = True
+    mark()
+
+    # The process is stopped when the first animal is being saved.
+    if not is_there(EXAMPLES, 3):
+        add_or_delete("9 the herd is empty")
+    js("""const {postMessage} = MessagePort.prototype;
+        MessagePort.prototype.postMessage = function (...args) {
+          if (!JSON.stringify(args[0]).includes('INSERT')) return postMessage.apply(this, args);
+          MessagePort.prototype.postMessage = postMessage;
+          window.isSaving = true;
+          setTimeout(() => postMessage.apply(this, args), 6000);
+        }; return 1;""")
+    press(EXAMPLES)
+    tell("it is saving:", js("return !!window.isSaving"))
+    stop_files()
+    time.sleep(8)
+    leave()
+    come_back()
+    tell("RESULT 9 lost while saving | says that it is not saved:",
+         js("return document.body.innerText.includes('Что-то пошло не так') || [...document.querySelectorAll('flt-announcement-polite, flt-announcement-assertive, flt-semantics')].some((e) => (e.getAttribute('aria-label') || e.textContent || '').includes('Что-то пошло не так'))"), "|", is_same())
+    shot("9-lost-while-saving")
+    add_or_delete("9 after that")
+    locks()
 
 
 def app():
