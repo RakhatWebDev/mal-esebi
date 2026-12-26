@@ -1,5 +1,6 @@
 import 'package:app/data/services/sync_service.dart';
 import 'package:app/ui/common/theme.dart';
+import 'package:app/ui/settings/settings_screen.dart';
 import 'package:app/ui/shell/sync_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,9 +50,25 @@ void main() {
           find.descendant(of: badge, matching: find.byType(DecoratedBox)),
         );
         expect((box.decoration as ShapeDecoration).color, color);
+        expect(
+          find.descendant(of: badge, matching: find.byType(TextButton)),
+          status.failed > 0 ? findsOneWidget : findsNothing,
+        );
       });
     }
   }
+
+  testWidgets('refused changes lead to their list', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final farm = await pumpApp(tester);
+    farm.sync.status = const SyncStatus(phase: SyncPhase.saved, failed: 2);
+    await openTab(tester, texts('ru').tabHerd);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await tester.tap(find.byType(SyncBadge));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    semantics.dispose();
+  });
 
   testWidgets('no network is not a warning when nothing waits', (tester) async {
     final farm = await pumpApp(tester);

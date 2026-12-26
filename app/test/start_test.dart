@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:app/data/local/open_database.dart';
 import 'package:app/data/providers.dart';
+import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/start.dart';
 import 'package:app/ui/common/animal_row.dart';
@@ -16,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'ui/form_actions.dart';
 import 'ui/pump_app.dart';
 
 void main() {
@@ -86,6 +88,42 @@ void main() {
     await leaveApp(tester);
   });
 
+  testWidgets('offers to create a farm until «Позже» is pressed', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    Future<void> startWithServer() async {
+      usePhone(tester);
+      await start(() => db, connect: () async => _Server());
+      await tester.pumpAndSettle();
+    }
+
+    await startWithServer();
+    expect(find.text(l10n.startTitle), findsOneWidget);
+    await pressText(tester, l10n.startLater);
+    expect(find.byType(TodayScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+
+    await startWithServer();
+    expect(find.byType(TodayScreen), findsOneWidget);
+    await leaveApp(tester);
+  });
+
+  testWidgets('works on its own when the server cannot be set up', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await start(
+      () => AppDatabase(NativeDatabase.memory()),
+      connect: () => throw StateError('broken sign-in'),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isStateError);
+    expect(find.byType(TodayScreen), findsOneWidget);
+    await leaveApp(tester);
+  });
+
   testWidgets('says when the browser cannot store data', (tester) async {
     // Such a browser also refuses to read the saved language.
     SharedPreferencesAsyncPlatform.instance = _BlockedPreferences();
@@ -117,6 +155,12 @@ void main() {
     expect(find.text(l10n.emptyTitle), findsOneWidget);
     await leaveApp(tester);
   });
+}
+
+/// Nothing in these tests asks it.
+class _Server implements AuthClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 base class _BlockedPreferences extends InMemorySharedPreferencesAsync {
