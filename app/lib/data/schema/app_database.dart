@@ -29,7 +29,8 @@ class AppDatabase extends _$AppDatabase {
   // columns that its older steps do not know must be added to them.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    onCreate: (m) => _atOnce(m.createAll),
+    onUpgrade: (m, from, to) => _atOnce(() async {
       if (from < 2) {
         await m.alterTable(
           TableMigration(
@@ -75,6 +76,14 @@ class AppDatabase extends _$AppDatabase {
         await update(syncStates)
             .write(const SyncStatesCompanion(serverSeq: Value(0)));
       }
-    },
+    }),
   );
+
+  /// Saves the whole [change] with the new version, or nothing. A person may
+  /// close the app at any moment, and with only a part of the tables it would
+  /// not open again.
+  Future<void> _atOnce(Future<void> Function() change) => transaction(() async {
+    await change();
+    await customStatement('PRAGMA user_version = $schemaVersion');
+  });
 }

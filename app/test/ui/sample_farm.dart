@@ -20,6 +20,13 @@ extension AddAnimals on FakeFarm {
     bool approx = false,
     bool example = false,
     bool tagConflict = false,
+    bool noTag = false,
+    String? mother,
+    String? sire,
+    String? sireNo,
+    String? inzh,
+    String? due,
+    String? bought,
     WeighingDraft? weighed,
   }) async {
     final id = '$tag-${sex.code}';
@@ -34,6 +41,13 @@ extension AddAnimals on FakeFarm {
         birthApprox: approx,
         isExample: example,
         tagConflict: tagConflict,
+        tagTemp: noTag,
+        motherTag: mother,
+        sireTag: sire,
+        sireNo: sireNo,
+        inzh: inzh,
+        dueDate: due == null ? null : day(due),
+        purchaseDate: bought == null ? null : day(bought),
         updatedAt: noon,
       ),
     );
@@ -69,7 +83,12 @@ Future<FakeFarm> sampleFarm() async {
     born: '2021-10-20',
     weighed: scale('2026-12-01', 512.5),
   );
-  await farm.addAnimal('0413', born: '2021-12-25', approx: true);
+  await farm.addAnimal(
+    '0413',
+    born: '2021-12-25',
+    approx: true,
+    due: '2026-12-01',
+  );
   await farm.addAnimal(
     '0508',
     sex: Sex.male,
@@ -91,6 +110,7 @@ Future<FakeFarm> sampleFarm() async {
     '0702',
     sex: Sex.male,
     born: '2025-06-01',
+    noTag: true,
     weighed: scale('2026-12-20', 402.4),
   );
   await farm.addAnimal(

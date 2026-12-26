@@ -16,7 +16,13 @@ enum HerdFilter {
   calf(AnimalGroup.calf),
   sheep(AnimalGroup.sheep),
   needsWeighing(null),
-  approxAge(null);
+  approxAge(null),
+
+  /// The number is temporary.
+  noTag(null),
+
+  /// A month of the expected calving is marked.
+  due(null);
 
   const HerdFilter(this.group);
 
@@ -30,6 +36,9 @@ enum HerdFilter {
 /// Animals that pass [filter] and have [query] in the tag or in an old tag,
 /// sorted by tag. A number of the state register is found by its beginning or
 /// its last digits, at least four characters.
+///
+/// Those without a tag go from the oldest, whose tag is needed first, and those
+/// that are expected to give birth go by month.
 List<HerdEntry> filterHerd(
   Iterable<HerdEntry> herd, {
   required CalendarDate today,
@@ -42,6 +51,8 @@ List<HerdEntry> filterHerd(
     HerdFilter.all => true,
     HerdFilter.needsWeighing => needsWeighing(entry.lastWeighing, today),
     HerdFilter.approxAge => entry.birthApprox,
+    HerdFilter.noTag => entry.tagTemp,
+    HerdFilter.due => entry.dueDate != null,
     _ => groupOf(entry, today, settings) == filter.group,
   };
   bool has(String number) => number.toLowerCase().contains(text);
@@ -54,10 +65,31 @@ List<HerdEntry> filterHerd(
       has(entry.tag) ||
       entry.oldTags.any(has) ||
       isInzh((entry.inzh ?? '').toLowerCase());
-  return sortedByTag(
+  final found = sortedByTag(
     herd.where((entry) => matches(entry) && passes(entry)),
     (entry) => entry.tag,
   );
+  return switch (filter) {
+    HerdFilter.noTag => _earliestFirst(found, (entry) => entry.birthDate),
+    HerdFilter.due => _earliestFirst(found, (entry) => entry.dueDate),
+    _ => found,
+  };
+}
+
+/// [animals] by [dayOf], those without a day at the top. Animals of one day
+/// stay in the order in which they were.
+List<HerdEntry> _earliestFirst(
+  List<HerdEntry> animals,
+  CalendarDate? Function(HerdEntry animal) dayOf,
+) {
+  final byDay = <CalendarDate?, List<HerdEntry>>{};
+  for (final animal in animals) {
+    byDay.putIfAbsent(dayOf(animal), () => []).add(animal);
+  }
+  return [
+    ...?byDay[null],
+    for (final day in byDay.keys.nonNulls.toList()..sort()) ...byDay[day]!,
+  ];
 }
 
 /// Numbers for the filters, the «Сегодня» screen and the hay calculation.
@@ -108,6 +140,8 @@ class HerdCounts {
     HerdFilter.all => total,
     HerdFilter.needsWeighing => needsWeighing,
     HerdFilter.approxAge => approxAge,
+    HerdFilter.noTag => withoutTag,
+    HerdFilter.due => expecting,
     _ => byGroup[filter.group]!,
   };
 }

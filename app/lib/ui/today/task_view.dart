@@ -7,6 +7,7 @@ import '../../domain/herd.dart';
 import '../../domain/models/models.dart';
 import '../../domain/today.dart';
 import '../../l10n/app_localizations.dart';
+import '../animal/dates.dart';
 import '../common/clock.dart';
 import '../common/numbers.dart';
 import '../common/task_card.dart';
@@ -37,6 +38,23 @@ class TaskView extends ConsumerWidget {
         action: l10n.todayOpenList,
         tone: TaskTone.warning,
         onTap: () => openHerd(query: tag),
+      ),
+      TagsTask(:final count, :final late, :final deadline) => TaskCard(
+        title: l10n.todayTags(count),
+        hint: switch (deadline) {
+          _ when late > 0 => l10n.todayTagsLate(late),
+          final day? => l10n.todayTagsSoon(formatDate(day)),
+          null => l10n.animalNoTag,
+        },
+        action: l10n.todayOpenList,
+        tone: late > 0 ? TaskTone.warning : TaskTone.normal,
+        onTap: () => openHerd(filter: HerdFilter.noTag),
+      ),
+      CalvingTask(:final count, :final expecting) => TaskCard(
+        title: l10n.todayDue(count),
+        hint: '${l10n.filterDue}: ${formatNumber(expecting)}',
+        action: l10n.todayOpenList,
+        onTap: () => openHerd(filter: HerdFilter.due),
       ),
       WeighTask(:final count) => TaskCard(
         title: l10n.todayWeigh(count),

@@ -48,6 +48,7 @@ void main() {
       );
       for (final (name, problem) in [
         ('no storage', const StartProblem.noStorage()),
+        ('a slow database', StartProblem.slow(onRetry: () {})),
         (
           'no database',
           StartProblem.failed(error: 'Bad state: ' * 40, onRetry: () {}),

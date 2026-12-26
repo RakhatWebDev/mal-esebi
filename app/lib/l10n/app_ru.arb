@@ -1844,13 +1844,21 @@
   },
   "openFailedRetry": "Попробовать ещё раз",
   "@openFailedRetry": {
-    "description": "Button"
+    "description": "Button, also while the database opens slowly"
+  },
+  "openSlowTitle": "Записи открываются дольше обычного",
+  "@openSlowTitle": {
+    "description": "The database has not opened in ten seconds"
+  },
+  "openSlowHint": "Подождите ещё немного. Если не откроются, попробуйте ещё раз.",
+  "@openSlowHint": {
+    "description": "What to do while the database opens slowly"
   },
   "noStorageTitle": "Здесь записи не сохранятся",
   "@noStorageTitle": {
     "description": "The browser cannot store data"
   },
-  "noStorageHint": "Этот браузер не может хранить данные. Откройте приложение в Safari или Chrome.",
+  "noStorageHint": "Приватное окно (инкогнито) и старый браузер не хранят данные. Откройте приложение в обычном окне Safari или Chrome.",
   "@noStorageHint": {
     "description": "What to do when the browser cannot store data"
   }
