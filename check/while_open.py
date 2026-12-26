@@ -60,17 +60,22 @@ def natural(n):
     again(f"{n} the next one")
 
 
-tell("open", f"http://localhost:{PORT}/?n={NAME}")
-simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
-ready(240)
-try:
-    mark()
-    add_or_delete("0 at first")
-    for n in (1, 2, 3):
-        held(n)
-    for n in (4, 5, 6):
-        natural(n)
-    tell("RESULT nothing to do for 60 s:", time.sleep(60), is_same())
-    add_or_delete("7 after that")
-except Exception as error:  # What is known by now must be seen.
-    tell("the check itself failed:", repr(error))
+def main():
+    tell("open", f"http://localhost:{PORT}/?n={NAME}")
+    simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
+    ready(240)
+    try:
+        mark()
+        add_or_delete("0 at first")
+        for n in (1, 2, 3):
+            held(n)
+        for n in (4, 5, 6):
+            natural(n)
+        tell("RESULT nothing to do for 60 s:", time.sleep(60), is_same())
+        add_or_delete("7 after that")
+    except Exception as error:  # What is known by now must be seen.
+        tell("the check itself failed:", repr(error))
+
+
+if __name__ == "__main__":
+    main()

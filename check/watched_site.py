@@ -19,6 +19,7 @@ import urllib.request
 began = time.time()
 lines = []
 states = []
+START = "./?n=h#/weigh"  # Where the app opens from the home screen.
 
 
 def telling(worker):
@@ -95,8 +96,7 @@ def copy_site(source):
         worker = worker.replace(files[path], hashed)
 
     change("index.html", "<head>", "<head><script>" + (site / "spy.js").read_text() + "</script>")
-    # From the home screen it opens at the weighing, too.
-    change("manifest.json", '"start_url": "."', '"start_url": "./?n=h#/weigh"')
+    change("manifest.json", '"start_url": "."', f'"start_url": "{START}"')
     (site / "service_worker.js").write_text(worker)
     print("copied", len(files), "files", flush=True)
     return site
