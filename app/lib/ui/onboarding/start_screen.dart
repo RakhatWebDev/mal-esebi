@@ -18,6 +18,7 @@ class StartScreen extends ConsumerWidget {
       title: l10n.startTitle,
       children: [
         const StartChoices(),
+        Text(l10n.startBackupHint),
         TextButton(
           onPressed: () {
             ref.read(firstStartOpenProvider.notifier).postpone();
