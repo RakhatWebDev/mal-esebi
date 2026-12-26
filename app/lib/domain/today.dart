@@ -1,5 +1,6 @@
 import 'hay.dart';
 import 'herd.dart';
+import 'models/models.dart';
 
 /// A card on the «Сегодня» screen.
 sealed class TodayTask {

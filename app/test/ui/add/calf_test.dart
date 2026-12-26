@@ -285,7 +285,9 @@ void main() {
         tester,
         herd: (farm) async {
           await farm.addAnimal('0508');
-          await farm.addAnimal('0508', tagConflict: true);
+          farm.receive(
+            (await farm.animal('0508')).copyWith(id: 'x', tagConflict: true),
+          );
           final sold = await farm.addAnimal('0300');
           await farm.animals.leave(
             sold,

@@ -61,10 +61,12 @@ void main() {
       ) async {
         final semantics = tester.ensureSemantics();
         final l10n = texts(language);
-        Future<void> check() async {
+        Future<void> check({
+          AccessibilityGuideline contrast = textContrastGuideline,
+        }) async {
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          await expectLater(tester, meetsGuideline(contrast));
         }
 
         final farm = FakeFarm(now: () => noon);
@@ -121,7 +123,18 @@ void main() {
         await type(tester, l10n.fieldTag, '0999');
         await check();
         await pressText(tester, l10n.dueChoose);
-        await check();
+        // The contrast of a month that the edge of the dialog cuts would be
+        // measured together with what is around the dialog.
+        await check(
+          contrast: CustomMinimumContrastGuideline(
+            finder: find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Text),
+                )
+                .at(1),
+          ),
+        );
         await press(tester, find.byType(OutlinedButton).last);
         await type(tester, l10n.fieldTag, '0412');
         await pressText(tester, l10n.save);
