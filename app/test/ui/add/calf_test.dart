@@ -3,6 +3,8 @@ import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/animal/date_field.dart';
 import 'package:app/ui/animal/no_tag_card.dart';
+import 'package:app/ui/common/farm_data.dart';
+import 'package:app/ui/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,6 +92,26 @@ void main() {
         expect(find.byType(AnimalScreen), findsOneWidget);
         expect(find.byType(NoTagCard), findsOneWidget);
         expect(find.text(l10n.tagPlaced), findsOneWidget);
+      });
+
+      testWidgets('a calf is recorded from the card of its mother', (
+        tester,
+      ) async {
+        final farm = FakeFarm(now: () => noon);
+        await farm.addAnimal('0412', due: '2026-12-01');
+        await pumpApp(tester, farm: farm, language: language);
+        await openTab(tester, l10n.tabHerd);
+        await press(tester, find.textContaining('№ 0412 · '));
+        await pressText(tester, l10n.dueAddYoung('cattle'));
+        await pressText(tester, l10n.sex('m'));
+        await pressText(tester, l10n.save);
+
+        final calf = await farm.animal('0412/1');
+        expect((calf.tagTemp, calf.motherTag), (true, '0412'));
+        expect((calf.species, calf.sex), (Species.cattle, Sex.male));
+        expect(calf.birthDate, day('2026-12-25'));
+        expect((await farm.animal('0412')).dueDate, isNull);
+        expect(find.byType(NoTagCard), findsOneWidget);
       });
 
       testWidgets('a father who is not in the herd has a number', (
@@ -238,6 +260,85 @@ void main() {
       expect([
         for (final animal in await farm.herd) animal.tag,
       ], unorderedEquals(['0412', '0412/1', '0412/2']));
+    });
+  });
+
+  group('the form opened from the card of the mother', () {
+    Future<void> openFrom(
+      WidgetTester tester,
+      String mother, {
+      Species species = Species.cattle,
+    }) async {
+      await openTab(tester, l10n.tabHerd);
+      await press(tester, find.textContaining('№ $mother · ').first);
+      await pressText(tester, l10n.dueAddYoung(species.code));
+    }
+
+    testWidgets('is for the lambs of a sheep that nobody expected', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('0120', species: Species.sheep);
+      await pumpApp(tester, farm: farm);
+      for (var twin = 1; twin <= 2; twin++) {
+        await openFrom(tester, '0120', species: Species.sheep);
+        await pressText(tester, l10n.save);
+        // Until the message goes away, it covers the bottom of the screen.
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        final lamb = await farm.animal('0120/$twin');
+        expect((lamb.species, lamb.motherTag), (Species.sheep, '0120'));
+      }
+    });
+
+    testWidgets('does not keep the animal that was begun there', (
+      tester,
+    ) async {
+      final farm = await pumpAdd(tester);
+      await type(tester, l10n.fieldTag, '0500');
+      await type(tester, l10n.fieldSire('cattle'), 'Буран');
+      await pressText(tester, l10n.addMany);
+      await openFrom(tester, '0412');
+      expect(fieldText(tester, l10n.fieldTag), '0412/1');
+      await pressText(tester, l10n.save);
+      expect((await farm.animal('0412/1')).sireTag, isNull);
+    });
+
+    testWidgets('knows the species of a mother whose tag is doubled', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      final id = await farm.addAnimal(
+        '0120',
+        species: Species.sheep,
+        tagConflict: true,
+      );
+      farm.receive((await farm.animal('0120')).copyWith(id: '$id-2'));
+      await pumpApp(tester, farm: farm);
+      await openFrom(tester, '0120', species: Species.sheep);
+      await pressText(tester, l10n.save);
+      expect((await farm.animal('0120/1')).species, Species.sheep);
+    });
+
+    testWidgets('makes the number up again when the herd is read late', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      final id = await farm.addAnimal('0412');
+      await farm.addAnimal('0412/1', born: '2026-12-25', noTag: true);
+      await pumpApp(
+        tester,
+        farm: farm,
+        address: Routes.animal(id),
+        overrides: [
+          herdProvider.overrideWith((ref) async* {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            yield* farm.animals.watchHerd();
+          }),
+        ],
+      );
+      await pressText(tester, l10n.dueAddYoung('cattle'));
+      expect(fieldText(tester, l10n.fieldTag), '0412/2');
     });
   });
 

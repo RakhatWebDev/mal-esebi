@@ -32,6 +32,7 @@ import '../scan/scan_button.dart';
 import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
+import 'new_calf.dart';
 
 class AddScreen extends ConsumerStatefulWidget {
   const AddScreen({super.key, this.many = false});
@@ -88,10 +89,12 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final number = ref.read(newNumberProvider.notifier).take();
-        if (number == null) return _startTyping();
-        // The number is not of the animal that was being added before.
+        final mother = ref.read(newCalfProvider.notifier).take();
+        if (number == null && mother == null) return _startTyping();
+        // It is not the animal that was being added before.
         _clear();
-        _fillNumber(number);
+        if (number != null) _fillNumber(number);
+        if (mother != null) _fillMother(mother);
       });
     } else if (!isOpen && _isOpen) {
       // Otherwise the keyboard would stay over the next section, and here it
@@ -156,6 +159,14 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
           : _errors[_Field.inzh] = wrongInzh;
     });
     if (wrongInzh != null) showField(_focus[_Field.inzh]!);
+  }
+
+  /// For her calf, born today and without a tag.
+  void _fillMother(Animal mother) {
+    _parents.mother.text = mother.tag;
+    _chosenSpecies = mother.species;
+    _setNoTag(true);
+    _followMother();
   }
 
   FieldError? _inzhError(String? inzh) => inzhError(

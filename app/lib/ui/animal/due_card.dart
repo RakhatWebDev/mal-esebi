@@ -1,18 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../add/new_calf.dart';
 import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
+import '../shell/router.dart';
 import 'dates.dart';
 import 'month_dialog.dart';
 import 'saving.dart';
 
-/// The month in which a female is expected to give birth.
+/// The month in which a female is expected to give birth, and a button for when
+/// she has.
 class DueCard extends ConsumerStatefulWidget {
   const DueCard(this.animal, {super.key});
 
@@ -59,6 +63,14 @@ class _DueCardState extends ConsumerState<DueCard> with Saving {
             onPressed: () => save(_choose),
             child: Text(l10n.dueChoose, textAlign: TextAlign.center),
           ),
+          // Also when nobody expected it, and after the first of twins.
+          OutlinedButton(
+            onPressed: _addYoung,
+            child: Text(
+              l10n.dueAddYoung(widget.animal.species.code),
+              textAlign: TextAlign.center,
+            ),
+          ),
           if (due != null)
             TextButton(
               onPressed: () => save(() => _set(null)),
@@ -67,6 +79,12 @@ class _DueCardState extends ConsumerState<DueCard> with Saving {
         ],
       ),
     );
+  }
+
+  void _addYoung() {
+    ref.read(newCalfProvider.notifier).send(widget.animal);
+    // As the bottom bar does it: a browser remembers only the open section.
+    Router.neglect(context, () => context.go(Routes.add));
   }
 
   Future<void> _choose() async {

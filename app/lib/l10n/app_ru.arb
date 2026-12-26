@@ -820,6 +820,15 @@
   "@dueNone": {
     "description": "Button that clears the month"
   },
+  "dueAddYoung": "{species, select, cattle{Добавить телёнка} sheep{Добавить ягнёнка} other{Добавить приплод}}",
+  "@dueAddYoung": {
+    "description": "Button on the card of a female that has given birth: opens the form with the mother filled in; species is a Species code",
+    "placeholders": {
+      "species": {
+        "type": "String"
+      }
+    }
+  },
   "doneDue": "№ {tag}: {month}",
   "@doneDue": {
     "description": "Short message at the bottom: the marked month",
