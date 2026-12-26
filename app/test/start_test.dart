@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:app/data/local/browser_storage.dart';
 import 'package:app/data/local/local_farm.dart';
-import 'package:app/data/local/open_database.dart';
 import 'package:app/data/providers.dart';
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
@@ -11,7 +12,8 @@ import 'package:app/ui/common/animal_row.dart';
 import 'package:app/ui/common/farm_data.dart';
 import 'package:app/ui/today/today_screen.dart';
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
-import 'package:drift/drift.dart' show LazyDatabase, Value, driftRuntimeOptions;
+import 'package:drift/drift.dart'
+    show LazyDatabase, QueryExecutor, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -191,6 +193,48 @@ void main() {
     expect(find.text(l10n.noStorageHint), findsOneWidget);
     expect(find.text(l10n.openFailedRetry), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('says when the records open slowly and then shows them', (
+    tester,
+  ) async {
+    final opened = Completer<QueryExecutor>();
+    usePhone(tester);
+    final started = start(
+      () => AppDatabase(LazyDatabase(() => opened.future)),
+      connect: () async => null,
+    );
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.text(l10n.openSlowTitle), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(l10n.openSlowTitle), findsOneWidget);
+    expect(find.text(l10n.openSlowHint), findsOneWidget);
+
+    opened.complete(NativeDatabase.memory());
+    await started;
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.openSlowTitle), findsNothing);
+    expect(find.text(l10n.emptyTitle), findsOneWidget);
+    await leaveApp(tester);
+  });
+
+  testWidgets('loads the page again when it does not open at all', (
+    tester,
+  ) async {
+    var reloads = 0;
+    usePhone(tester);
+    unawaited(
+      start(
+        () =>
+            AppDatabase(LazyDatabase(() => Completer<QueryExecutor>().future)),
+        connect: () async => null,
+        reload: () => reloads++,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    await tester.tap(find.text(l10n.openFailedRetry));
+    expect(reloads, 1);
   });
 
   testWidgets('says why the records cannot be opened and tries again', (
