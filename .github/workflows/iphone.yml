@@ -8,24 +8,14 @@ on:
 permissions:
   contents: read
 jobs:
-  safari:
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [macos-latest, xcode-27]
-    runs-on: ${{ matrix.system }}
-    timeout-minutes: 45
+  sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Boot the simulator
-        run: |
-          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          (xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID") > boot.log 2>&1 &
-      - name: Build the site before and after
-        run: |
+      - run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           git worktree add -q "$RUNNER_TEMP/old" 0064194dfd8c4bb2f95beca5bc71534a19fdb6ee
@@ -35,11 +25,37 @@ jobs:
             (cd app && flutter pub get) | tail -1
             make gen | tail -1
             make build-web | tail -1
+            mkdir -p "$GITHUB_WORKSPACE/sites"
+            mv app/build/web "$GITHUB_WORKSPACE/sites/$site"
           done
-      - name: Check in Safari
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sites
+          path: sites
+          retention-days: 1
+  safari:
+    needs: sites
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, xcode-27]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sites
+          path: sites
+      - name: Boot the simulator
         run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
           xcrun simctl list devices booted
+      - name: Check in Safari
+        run: |
           for site in old new; do
-            python3 -u check/remote.py "$UDID" "$site" "$RUNNER_TEMP/$site/app/build/web" "$([ $site = old ] && echo 8123 || echo 8124)" || echo "== $site: the check itself failed"
+            python3 -u check/remote.py "$UDID" "$site" "sites/$site" "$([ $site = old ] && echo 8123 || echo 8124)" || echo "== $site: the check itself failed"
           done
