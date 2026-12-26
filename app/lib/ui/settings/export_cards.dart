@@ -139,28 +139,31 @@ class _RestoreState extends ConsumerState<_Restore> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      OutlinedButton(
-        onPressed: _busy ? null : _press,
-        child: Text(
-          AppLocalizations.of(context).settingsRestore,
-          textAlign: TextAlign.center,
-        ),
-      ),
-      if (_problem case final problem?)
-        Semantics(
-          liveRegion: true,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        OutlinedButton(
+          onPressed: _busy ? null : _press,
           child: Text(
-            problem,
-            style: Theme.of(context).textTheme.bodyMedium!
-                .copyWith(color: AppColors.danger),
+            _busy ? l10n.exportWait : l10n.settingsRestore,
+            textAlign: TextAlign.center,
           ),
         ),
-    ],
-  );
+        if (_problem case final problem?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              problem,
+              style: text.bodyMedium!.copyWith(color: AppColors.danger),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 final _leftProvider = StreamProvider<List<HerdEntry>>(

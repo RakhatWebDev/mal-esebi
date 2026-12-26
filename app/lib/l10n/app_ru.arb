@@ -1017,6 +1017,10 @@
   "@exportSend": {
     "description": "Кнопка под «Файл готов»"
   },
+  "exportWait": "Подождите…",
+  "@exportWait": {
+    "description": "Вместо названия кнопки, пока файл собирается или копия восстанавливается"
+  },
   "exportColumn": "{column, select, tag{Бирка} species{Вид} sex{Пол} group{Группа} born{Дата рождения} approx{Дата примерная} mother{Мать} sire{Отец} inzh{ИНЖ} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
   "@exportColumn": {
     "description": "Названия колонок таблицы стада для Excel. По ним же загрузка списком узнаёт колонки",

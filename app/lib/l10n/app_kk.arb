@@ -185,6 +185,7 @@
   "doneRestored": "Жазбалар қалпына келтірілді, бас саны: {count}",
   "exportReady": "Файл дайын",
   "exportSend": "Жіберу",
+  "exportWait": "Күте тұрыңыз…",
   "exportColumn": "{column, select, tag{Сырға} species{Түрі} sex{Жынысы} group{Топ} born{Туған күні} approx{Күні шамамен} mother{Енесі} sire{Аталығы} inzh{ИНЖ} kg{Салмағы, кг} weighed{Өлшенген күні} source{Салмақ көзі} left{Шыққан күні} reason{Шығу себебі} other{Баған}}",
   "exportYes": "иә",
   "settingsRecoveryKey": "Қалпына келтіру кілті",

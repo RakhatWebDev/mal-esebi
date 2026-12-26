@@ -81,7 +81,10 @@ class _ExportButtonState extends ConsumerState<ExportButton> {
       );
     }
     final onPressed = _making || widget.make == null ? null : _press;
-    final label = Text(widget.label, textAlign: TextAlign.center);
+    final label = Text(
+      _making ? l10n.exportWait : widget.label,
+      textAlign: TextAlign.center,
+    );
     return widget.isMain
         ? FilledButton(onPressed: onPressed, child: label)
         : OutlinedButton(onPressed: onPressed, child: label);

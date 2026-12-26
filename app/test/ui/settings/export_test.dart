@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/data/export/farm_backup.dart';
@@ -44,6 +45,20 @@ class _PhoneFiles implements PhoneFiles {
   Future<Uint8List?> choose() async => chosen;
 }
 
+/// A phone that takes its time.
+class _SlowBackup extends FarmBackup {
+  _SlowBackup(super.db);
+
+  final waiting = Completer<void>();
+
+  @override
+  Future<Uint8List> make() => waiting.future.then((_) => super.make());
+
+  @override
+  Future<void> restore(BackupFile file) =>
+      waiting.future.then((_) => super.restore(file));
+}
+
 void main() {
   final l10n = texts('ru');
   late AppDatabase db;
@@ -67,6 +82,7 @@ void main() {
     String language = 'ru',
     Size size = iPhonePro,
     double textScale = 1,
+    FarmBackup? backup,
   }) async {
     if (role != null) farm.membership.signIn(role);
     await pumpApp(
@@ -76,7 +92,9 @@ void main() {
       size: size,
       textScale: textScale,
       overrides: [
-        farmBackupProvider.overrideWithValue(FarmBackup(db, now: () => noon)),
+        farmBackupProvider.overrideWithValue(
+          backup ?? FarmBackup(db, now: () => noon),
+        ),
         phoneFilesProvider.overrideWithValue(files),
       ],
     );
@@ -113,6 +131,18 @@ void main() {
       expect(files.shared, hasLength(1));
       expect(find.text(l10n.doneBackup), findsNothing);
       expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+    });
+
+    testWidgets('of a big herd takes a while', (tester) async {
+      final backup = _SlowBackup(db);
+      await open(tester, backup: backup);
+      await pressText(tester, l10n.settingsBackup);
+      final button = find.widgetWithText(FilledButton, l10n.exportWait);
+      expect(tester.widget<FilledButton>(button).enabled, isFalse);
+      backup.waiting.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.exportWait), findsNothing);
+      expect(find.text(lastCopy), findsOneWidget);
     });
 
     testWidgets('waits for another tap when the browser asks for it', (
@@ -180,6 +210,20 @@ void main() {
         find.text(l10n.settingsBackupLast('1 декабря 2026')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a big herd takes a while', (tester) async {
+      files.chosen = copy;
+      final backup = _SlowBackup(db);
+      await open(tester, backup: backup);
+      await pressText(tester, l10n.settingsRestore);
+      await pressText(tester, l10n.settingsRestoreAction);
+      final button = find.widgetWithText(OutlinedButton, l10n.exportWait);
+      expect(tester.widget<OutlinedButton>(button).enabled, isFalse);
+      backup.waiting.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsRestore), findsOneWidget);
+      expect(find.text(l10n.doneRestored('2')), findsOneWidget);
     });
 
     testWidgets('does nothing when no file was chosen', (tester) async {
