@@ -37,3 +37,4 @@ for n in range(1, 7):
         time.sleep(5)
         simulator("terminate", udid, "com.apple.mobilesafari")
         time.sleep(1)
+# The second run checks the final code of the pull request.
