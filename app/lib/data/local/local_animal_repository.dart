@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/calving.dart';
+import '../../domain/completion.dart';
 import '../../domain/models/models.dart';
 import '../repositories/animal_repository.dart';
 import '../schema/app_database.dart';
@@ -81,9 +82,7 @@ class LocalAnimalRepository implements AnimalRepository {
 
   @override
   Future<BatchResult> addBatch(List<AnimalDraft> drafts) async {
-    if (drafts.length > AnimalRepository.maxBatch) {
-      throw ArgumentError.value(drafts.length, 'drafts.length');
-    }
+    _checkBatch(drafts.length);
     return _store.write((write) async {
       final animals = [for (final draft in drafts) _newAnimal(write, draft)];
       final taken = {
@@ -97,7 +96,8 @@ class LocalAnimalRepository implements AnimalRepository {
         for (final animal in animals)
           if (taken.add(animal.tag)) animal,
       ];
-      await _insert(write, added);
+      // Only the animals of a list have mothers here.
+      await _insert(write, added, isFromList: true);
       return BatchResult(
         added: added.length,
         skipped: drafts.length - added.length,
@@ -106,10 +106,52 @@ class LocalAnimalRepository implements AnimalRepository {
   }
 
   @override
+  Future<int> completeBatch(Map<String, AnimalDraft> found) async {
+    _checkBatch(found.length);
+    return _store.write((write) async {
+      final cards =
+          await (_inHerd()
+                ..where((a) => a.id.isIn(found.keys) & a.isExample.not()))
+              .get();
+      var changed = 0;
+      for (final card in cards) {
+        final patch = _patch(
+          card,
+          completed(card, found[card.id]!),
+          together: _birth,
+        );
+        // A date takes the place of another one, and the rest goes to empty
+        // fields, so they have different times.
+        final birth = {
+          for (final MapEntry(:key, :value) in patch.entries)
+            if (_birth.contains(key)) key: value,
+        };
+        patch.removeWhere((field, _) => birth.containsKey(field));
+        var current = card;
+        for (final part in [birth, patch]) {
+          if (part.isEmpty) continue;
+          current = await _change(
+            write,
+            current,
+            part,
+            at: write.timeBeforePeople(part.keys, card.fieldTs),
+          );
+        }
+        if (current != card) changed++;
+      }
+      return changed;
+    });
+  }
+
+  /// They win or lose at the same time. Otherwise an exact date could stay
+  /// marked as approximate by a change from another phone.
+  static const _birth = {'birth_date', 'birth_approx'};
+
+  @override
   Future<void> edit({required Animal from, required Animal to}) async {
     if (from.id != to.id) throw ArgumentError.value(to.id, 'to.id', from.id);
     final trimmed = to.copyWith(tag: _trimmedTag(to.tag));
-    final patch = changedFields(from.toJson(), trimmed.toJson())
+    final patch = _patch(from, trimmed, together: _birth)
       ..removeWhere((field, _) => !_editable.contains(field));
     if (patch.isEmpty) return;
     await _store.write((write) async {
@@ -266,7 +308,11 @@ class LocalAnimalRepository implements AnimalRepository {
       (field, value) => value == null || !_editable.contains(field),
     );
 
-  Future<void> _insert(LocalWrite write, List<Animal> animals) async {
+  Future<void> _insert(
+    LocalWrite write,
+    List<Animal> animals, {
+    bool isFromList = false,
+  }) async {
     await _db.batch(
       (batch) =>
           batch.insertAll(_db.animals, [for (final a in animals) a.toRow()]),
@@ -275,11 +321,15 @@ class LocalAnimalRepository implements AnimalRepository {
       for (final a in animals)
         if (!a.isExample) a.id: _filled(a),
     });
-    await _clearDueDates(write, animals);
+    await _clearDueDates(write, animals, isFromList: isFromList);
   }
 
   /// Nobody is expected any more from the mothers of the new [animals].
-  Future<void> _clearDueDates(LocalWrite write, List<Animal> animals) async {
+  Future<void> _clearDueDates(
+    LocalWrite write,
+    List<Animal> animals, {
+    required bool isFromList,
+  }) async {
     if (animals.every((animal) => animal.motherTag == null)) return;
     final calved = mothersThatCalved(
       animals,
@@ -287,46 +337,74 @@ class LocalAnimalRepository implements AnimalRepository {
       left: await leftEntries(_db, withWeighings: false).get(),
     );
     for (final id in calved) {
-      await _update(write, id, (mother) => mother.copyWith(dueDate: null));
+      await _update(
+        write,
+        id,
+        (mother) => mother.copyWith(dueDate: null),
+        isFromList: isFromList,
+      );
     }
   }
 
   Future<void> _delete(LocalWrite write, Animal animal) =>
       _change(write, animal, {'deleted_at': write.now.toIso8601String()});
 
-  /// Saves what [change] does to the animal, if anything.
-  ///
-  /// When one of the fields [together] changes, all of them are sent: their
-  /// values must win or lose at the same time.
+  void _checkBatch(int count) {
+    if (count > AnimalRepository.maxBatch) throw ArgumentError.value(count);
+  }
+
+  /// Saves what [change] does to the animal, see [_save].
   Future<void> _update(
     LocalWrite write,
     String id,
     Animal Function(Animal animal) change, {
     Set<String> together = const {},
+    bool isFromList = false,
   }) async {
     final current = await (_kept()..where((a) => a.id.equals(id))).getSingle();
-    final after = change(current).toJson();
-    final patch = changedFields(current.toJson(), after);
+    final patch = _patch(current, change(current), together: together);
     if (patch.isEmpty) return;
-    if (patch.keys.any(together.contains)) {
-      patch.addAll({for (final field in together) field: after[field]});
-    }
-    await _change(write, current, patch);
+    final at = isFromList
+        ? write.timeBeforePeople(patch.keys, current.fieldTs)
+        : null;
+    await _change(write, current, patch, at: at);
   }
 
-  Future<void> _change(
+  /// The difference between [before] and [after].
+  ///
+  /// When one of the fields [together] changes, all of them are sent: their
+  /// values must win or lose at the same time.
+  Map<String, dynamic> _patch(
+    Animal before,
+    Animal after, {
+    required Set<String> together,
+  }) {
+    final fields = after.toJson();
+    final patch = changedFields(before.toJson(), fields);
+    if (patch.keys.any(together.contains)) {
+      patch.addAll({for (final field in together) field: fields[field]});
+    }
+    return patch;
+  }
+
+  /// Returns the animal with this [patch]. The time of the change is now,
+  /// unless it is given.
+  Future<Animal> _change(
     LocalWrite write,
     Animal current,
-    Map<String, dynamic> patch,
-  ) async {
-    final at = write.timeFor(patch.keys, current.fieldTs);
+    Map<String, dynamic> patch, {
+    DateTime? at,
+  }) async {
+    at ??= write.timeFor(patch.keys, current.fieldTs);
     final changed = Animal.fromJson({...current.toJson(), ...patch}).copyWith(
       fieldTs: {...current.fieldTs, for (final field in patch.keys) field: at},
       updatedAt: write.now,
       updatedBy: write.userId,
     );
     await _db.update(_db.animals).replace(changed.toRow());
-    if (changed.isExample) return;
-    await write.queue(OpEntity.animals, changed.id, patch, at: at);
+    if (!changed.isExample) {
+      await write.queue(OpEntity.animals, changed.id, patch, at: at);
+    }
+    return changed;
   }
 }

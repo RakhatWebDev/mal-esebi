@@ -35,13 +35,27 @@ abstract interface class AnimalRepository {
   Future<String> add(AnimalDraft draft, {WeighingDraft? firstWeighing});
 
   /// Adds up to [maxBatch] animals in one transaction and skips taken tags.
-  /// Clears [Animal.dueDate] of the mothers like [add].
+  /// Clears [Animal.dueDate] of the mothers like [add], but only the one that
+  /// is known here: the next one, set meanwhile on another phone, stays.
   Future<BatchResult> addBatch(List<AnimalDraft> drafts);
+
+  /// Adds what is missing on the cards of up to [maxBatch] animals, in one
+  /// transaction. Has what was [found] about them in a list, by their ids; the
+  /// tag, the species and the sex there do not matter.
+  ///
+  /// What the cards have by now is never changed, see `completed` in `domain/`.
+  /// Neither is what people enter on other phones before they get this.
+  /// Skips the examples and the animals that are not in the herd. Returns how
+  /// many cards were changed.
+  Future<int> completeBatch(Map<String, AnimalDraft> found);
 
   /// Saves the fields that differ between [from] and [to].
   ///
   /// [from] is the animal as the form was opened with. Only the difference is
   /// saved, so an edit made meanwhile on another phone is not undone.
+  ///
+  /// Another tag is taken for a corrected mistake, so the old one is not kept.
+  /// A tag is replaced with [setTag].
   ///
   /// Throws [EmptyTagException] or [TagTakenException].
   Future<void> edit({required Animal from, required Animal to});
@@ -108,6 +122,7 @@ class HerdEntry {
     this.sireTag,
     this.sireNo,
     this.inzh,
+    this.registeredDate,
     this.dueDate,
     this.purchaseDate,
     this.leftDate,
@@ -131,6 +146,7 @@ class HerdEntry {
   final String? sireTag;
   final String? sireNo;
   final String? inzh;
+  final CalendarDate? registeredDate;
   final CalendarDate? dueDate;
   final CalendarDate? purchaseDate;
   final CalendarDate? leftDate;

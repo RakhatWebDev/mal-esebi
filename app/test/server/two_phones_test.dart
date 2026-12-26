@@ -189,6 +189,83 @@ void main() {
   );
 
   bothOffline(
+    'a list completes cards that a person has completed before it',
+    work: (cowId) async {
+      final about = await owner.farm.animals.add(
+        AnimalDraft(
+          tag: '0413',
+          species: Species.cattle,
+          sex: Sex.female,
+          birthDate: CalendarDate(2023, 7, 2),
+          birthApprox: true,
+        ),
+      );
+      await exchangeAndGoOffline();
+      for (final id in [cowId, about]) {
+        await worker.edit(
+          id,
+          (a) => a.copyWith(
+            birthDate: CalendarDate(2023, 4, 2),
+            birthApprox: false,
+            motherTag: '0100',
+          ),
+        );
+      }
+      AnimalDraft found(CalendarDate born, {bool approx = false}) =>
+          AnimalDraft(
+            tag: 'x',
+            species: Species.cattle,
+            sex: Sex.female,
+            birthDate: born,
+            birthApprox: approx,
+            motherTag: '0200',
+            inzh: 'KZL112345678',
+          );
+      await owner.farm.animals.completeBatch({
+        // The list has only the year.
+        cowId: found(CalendarDate(2023, 7, 2), approx: true),
+        about: found(CalendarDate(2023, 1, 1)),
+      });
+    },
+    outcome: (cowId) async {
+      final herd = await owner.farm.animals.watchHerd().first;
+      expect(herd, hasLength(2));
+      for (final cow in herd) {
+        expect(
+          (cow.birthDate, cow.birthApprox, cow.motherTag),
+          (CalendarDate(2023, 4, 2), false, '0100'),
+        );
+        // Nobody has entered this.
+        expect(cow.inzh, 'KZL112345678');
+      }
+    },
+  );
+
+  bothOffline(
+    'a list has the calf of a cow for whom a person has set the next month',
+    work: (cowId) async {
+      await owner.farm.animals.setDueDate(cowId, CalendarDate(2026, 4, 1));
+      await exchangeAndGoOffline();
+      await worker.farm.animals.setDueDate(cowId, CalendarDate(2027, 5, 1));
+      await owner.farm.animals.addBatch([
+        AnimalDraft(
+          tag: '0412/1',
+          species: Species.cattle,
+          sex: Sex.male,
+          birthDate: CalendarDate(2026, 4, 3),
+          motherTag: '0412',
+        ),
+      ]);
+      expect((await owner.animal(cowId)).dueDate, isNull);
+    },
+    outcome: (cowId) async {
+      for (final phone in [owner, worker]) {
+        expect((await phone.animal(cowId)).dueDate, CalendarDate(2027, 5, 1));
+      }
+    },
+  );
+
+  bothOffline(
     'an animal is deleted here and changed there',
     work: (cowId) async {
       await worker.edit(cowId, (a) => a.copyWith(notes: 'до удаления'));

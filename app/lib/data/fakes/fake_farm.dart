@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart';
 
 import '../../domain/calving.dart';
+import '../../domain/completion.dart';
 import '../../domain/hay_changes.dart';
 import '../../domain/models/models.dart';
 import '../providers.dart';
@@ -128,6 +129,7 @@ class _FakeAnimals implements AnimalRepository {
     sireTag: a.sireTag,
     sireNo: a.sireNo,
     inzh: a.inzh,
+    registeredDate: a.registeredDate,
     dueDate: a.dueDate,
     purchaseDate: a.purchaseDate,
     leftDate: a.leftDate,
@@ -162,11 +164,28 @@ class _FakeAnimals implements AnimalRepository {
     return id;
   }
 
+  void _checkBatch(int count) {
+    if (count > AnimalRepository.maxBatch) throw ArgumentError.value(count);
+  }
+
+  @override
+  Future<int> completeBatch(Map<String, AnimalDraft> found) async {
+    _checkBatch(found.length);
+    var changed = 0;
+    for (final MapEntry(key: id, value: draft) in found.entries) {
+      final animal = _f._animals[id];
+      if (animal == null || !animal.isInHerd || animal.isExample) continue;
+      final after = completed(animal, draft);
+      if (after == animal) continue;
+      _save(after);
+      changed++;
+    }
+    return changed;
+  }
+
   @override
   Future<BatchResult> addBatch(List<AnimalDraft> drafts) async {
-    if (drafts.length > AnimalRepository.maxBatch) {
-      throw ArgumentError.value(drafts.length, 'drafts.length');
-    }
+    _checkBatch(drafts.length);
     final added = <String>[];
     for (final draft in drafts) {
       try {
@@ -208,7 +227,17 @@ class _FakeAnimals implements AnimalRepository {
           ? _freeTag(to.tag, except: to.id)
           : _trimmedTag(to.tag);
     }
-    _save(Animal.fromJson({...current.toJson(), ...changed}));
+    final at = _f._now().toUtc();
+    _save(
+      Animal.fromJson({...current.toJson(), ...changed}).copyWith(
+        // Enough to see which fields were erased.
+        fieldTs: {
+          ...current.fieldTs,
+          for (final MapEntry(key: field, :value) in changed.entries)
+            if (value == null) field: at,
+        },
+      ),
+    );
   }
 
   @override

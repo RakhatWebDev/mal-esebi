@@ -966,6 +966,10 @@
   "@importColumnsHint": {
     "description": "Under the title of the second step"
   },
+  "importSheet": "Лист",
+  "@importSheet": {
+    "description": "Label of the choice when the workbook has several sheets"
+  },
   "importColumn": "{field, select, tag{Бирка} inzh{ИНЖ} species{Вид} sex{Пол} birth_date{Дата рождения} mother_tag{Мать} sire_tag{Отец} registered_date{Дата регистрации} purchase_date{Дата покупки} other{Не загружать}}",
   "@importColumn": {
     "description": "field is a column of the table animals; other leaves the column out",
@@ -992,6 +996,26 @@
   "importUpdate": "Дополнить: {count}",
   "@importUpdate": {
     "description": "Animals that will get their missing data",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importSame": "Уже есть: {count}",
+  "@importSame": {
+    "description": "Animals of the file that are in the herd with the same data",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importLeft": "Выбыли раньше: {count}",
+  "@importLeft": {
+    "description": "Animals of the file that left the herd, they are not loaded",
     "placeholders": {
       "count": {
         "type": "int",
@@ -1058,7 +1082,7 @@
       }
     }
   },
-  "importStopped": "Загрузка прервалась. Выберите этот же файл ещё раз: повторов не будет.",
+  "importStopped": "Загрузка прервалась. Загрузите этот же файл ещё раз: повторов не будет.",
   "@importStopped": {
     "description": "What to do when the loading did not finish"
   },
