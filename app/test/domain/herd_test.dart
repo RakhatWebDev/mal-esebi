@@ -13,6 +13,17 @@ void main() {
     entry('9', species: Species.sheep, weighed: '2026-11-24'),
     entry('KZ-12', sex: Sex.male, example: true),
   ];
+  // Kept apart: the lists below go by day, not by tag.
+  final expecting = [
+    entry('30', due: '2027-03-01'),
+    entry('4', due: '2027-03-01'),
+    entry('5', due: '2026-11-01'),
+    entry('6'),
+    entry('4/1', noTag: true, born: '2026-12-20'),
+    entry('30/1', noTag: true, born: '2026-12-01'),
+    entry('5/1', noTag: true, born: '2026-12-20'),
+    entry('7', noTag: true),
+  ];
 
   List<String> tags({HerdFilter filter = HerdFilter.all, String query = ''}) =>
       filterHerd(
@@ -37,6 +48,27 @@ void main() {
     expect(tags(filter: HerdFilter.sheep), ['9']);
     expect(tags(filter: HerdFilter.needsWeighing), ['9', '77']);
     expect(tags(filter: HerdFilter.approxAge), ['0412']);
+  });
+
+  List<String> found(HerdFilter filter, {String query = ''}) => [
+    for (final animal in filterHerd(
+      expecting,
+      today: today,
+      settings: settings,
+      filter: filter,
+      query: query,
+    ))
+      animal.tag,
+  ];
+
+  test('those without a tag go from the oldest', () {
+    // The age of the first one is unknown, so its tag can be late already.
+    expect(found(HerdFilter.noTag), ['7', '30/1', '4/1', '5/1']);
+    expect(found(HerdFilter.noTag, query: '30'), ['30/1']);
+  });
+
+  test('those who are expected to give birth go by month', () {
+    expect(found(HerdFilter.due), ['5', '4', '30']);
   });
 
   test('search finds a part of the tag in any case', () {
@@ -102,6 +134,10 @@ void main() {
     final counts = countHerd(herd, today: today, settings: settings);
     for (final filter in HerdFilter.values) {
       expect(counts.of(filter), tags(filter: filter).length, reason: '$filter');
+    }
+    final others = countHerd(expecting, today: today, settings: settings);
+    for (final filter in HerdFilter.values) {
+      expect(others.of(filter), found(filter).length, reason: '$filter');
     }
     expect(counts.total, 5);
     expect(counts.byGroup[AnimalGroup.steer], 0);

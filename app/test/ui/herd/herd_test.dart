@@ -199,14 +199,66 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, farm: await sampleFarm());
-      await tester.ensureVisible(find.text(l10n.todayApprox(1)));
-      await tester.tap(find.text(l10n.todayApprox(1)));
+      final task = find.text(l10n.todayApprox(1));
+      await tester.scrollUntilVisible(task, 100);
+      await tester.ensureVisible(task);
+      await tester.pumpAndSettle();
+      await tester.tap(task);
       await tester.pumpAndSettle();
       final rect = tester.getRect(chip(l10n.filterApprox));
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(iPhonePro.width));
     });
   });
+
+  for (final (language, noTag, due) in [
+    (
+      'ru',
+      ['Поставить бирку до 26.11.2026 · 1 мес · вес не измерен'],
+      [
+        'ноябрь 2026, месяц уже прошёл · 6 лет 11 мес · вес не измерен',
+        'март 2027 · 6 лет 11 мес · вес не измерен',
+      ],
+    ),
+    (
+      'kk',
+      ['Сырға тағу мерзімі: 26.11.2026 · 1 ай · салмағы өлшенбеген'],
+      [
+        'қараша 2026, ай өтіп кетті · 6 жас 11 ай · салмағы өлшенбеген',
+        'наурыз 2027 · 6 жас 11 ай · салмағы өлшенбеген',
+      ],
+    ),
+  ]) {
+    testWidgets('$language: rows tell when a tag and a calf are expected', (
+      tester,
+    ) async {
+      final l10n = texts(language);
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('0412', due: '2027-03-01');
+      await farm.addAnimal('0500', due: '2026-11-01');
+      await farm.addAnimal('0500/1', born: '2026-11-01', noTag: true);
+      await farm.addAnimal('0600', weighed: scale('2026-12-25', 400));
+      await pumpHerd(tester, farm: farm, language: language);
+      expect(find.textContaining('${l10n.herdNoTag} · '), findsOneWidget);
+      expect(find.text(l10n.markMany), findsNothing);
+
+      List<String> details() => [
+        for (final row in tester.widgetList<AnimalRow>(find.byType(AnimalRow)))
+          row.details,
+      ];
+      await choose(tester, '${l10n.filterNoTag} 1');
+      expect(details(), noTag);
+      expect(find.text(l10n.markMany), findsNothing);
+      await choose(tester, '${l10n.filterDue} 2');
+      expect(tags(tester), ['0500', '0412']);
+      expect(details(), due);
+      expect(find.text(l10n.duePlan), findsOneWidget);
+      expect(find.text(l10n.markMany), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '999');
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.herdNothing), findsOneWidget);
+    });
+  }
 
   testWidgets('an empty herd invites to add an animal', (tester) async {
     await pumpHerd(tester, farm: FakeFarm(now: () => noon));

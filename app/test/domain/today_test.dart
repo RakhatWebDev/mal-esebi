@@ -34,12 +34,21 @@ void main() {
       entry('3', example: true),
       entry('4', conflict: true),
       entry('5', conflict: true),
+      entry('6', due: '2026-12-01'),
+      entry('7', due: '2027-01-01'),
+      entry('6/1', noTag: true, born: '2026-12-15'),
+      entry('7/1', noTag: true, born: '2026-11-01'),
+      entry('7/2', noTag: true, born: '2026-12-24'),
     ], pending: 12);
     expect(
       all.map(
         (task) => switch (task) {
           ExamplesTask(:final count) => 'examples $count',
           TagConflictTask(:final tag) => 'conflict $tag',
+          TagsTask(:final count, :final late, :final deadline) =>
+            'tags $count, $late late, next $deadline',
+          CalvingTask(:final count, :final expecting) =>
+            'calving $count of $expecting',
           WeighTask(:final count) => 'weigh $count',
           HayTask(:final plan) => 'hay ${plan.lastsDays}',
           ApproxAgeTask(:final count) => 'approx $count',
@@ -50,8 +59,10 @@ void main() {
         'examples 1',
         'conflict 4',
         'conflict 5',
+        'tags 2, 1 late, next 2027-01-11',
+        'calving 1 of 2',
         'weigh 2',
-        'hay 20',
+        'hay 12',
         'approx 1',
         'pending 12',
       ],

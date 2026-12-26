@@ -48,6 +48,9 @@ class AgeForm extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The date of birth that is shown now, null when only the age is.
+  CalendarDate? get exactDate => _byHand ? null : _date;
+
   CalendarDate? get date => _date;
   CalendarDate? _date;
   set date(CalendarDate? value) {

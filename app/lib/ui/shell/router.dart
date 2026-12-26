@@ -14,6 +14,8 @@ import '../onboarding/first_start.dart';
 import '../onboarding/join_farm_screen.dart';
 import '../onboarding/restore_farm_screen.dart';
 import '../onboarding/start_screen.dart';
+import '../reports/calving_screen.dart';
+import '../reports/mark_due_screen.dart';
 import '../settings/settings_screen.dart';
 import '../today/today_screen.dart';
 import '../weigh/weigh_screen.dart';
@@ -24,6 +26,10 @@ abstract final class Routes {
   static const today = '/today';
   static const settings = '$today/settings';
   static const herd = '/herd';
+
+  /// The plan of calving, and marking its month for one animal after another.
+  static const calving = '$herd/calving';
+  static const markDue = '$calving/mark';
   static const weigh = '/weigh';
   static const add = '/add';
   static const addMany = '$add?mode=many';
@@ -93,6 +99,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ]),
           section(Routes.herd, (_) => const HerdScreen(), [
+            GoRoute(
+              path: 'calving',
+              builder: (_, _) => const CalvingScreen(),
+              routes: [
+                GoRoute(path: 'mark', builder: (_, _) => const MarkDueScreen()),
+              ],
+            ),
             GoRoute(
               path: ':id',
               builder: (_, state) =>

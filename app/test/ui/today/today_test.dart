@@ -130,6 +130,52 @@ void main() {
       expect(tagsInList(tester), {'2'});
     });
 
+    for (final language in ['ru', 'kk']) {
+      final l10n = texts(language);
+
+      testWidgets('$language: «Пора ставить бирки» opens those without a tag', (
+        tester,
+      ) async {
+        final farm = FakeFarm(now: () => noon);
+        await farm.addAnimal('1');
+        await farm.addAnimal('1/1', born: '2026-12-15', noTag: true);
+        await farm.addAnimal('2/1', born: '2026-12-24', noTag: true);
+        await pumpApp(tester, farm: farm, language: language);
+        final title = l10n.todayTags(1);
+        expect(toneOf(tester, title), TaskTone.normal);
+        expect(find.text(l10n.todayTagsSoon('11.01.2027')), findsOneWidget);
+
+        await farm.addAnimal('3/1', born: '2026-11-01', noTag: true);
+        await tester.pumpAndSettle();
+        expect(toneOf(tester, l10n.todayTags(2)), TaskTone.warning);
+        expect(find.text(l10n.todayTagsLate(1)), findsOneWidget);
+        await press(tester, l10n.todayTags(2));
+        expect(tagsInList(tester), {'1/1', '2/1', '3/1'});
+      });
+
+      testWidgets(
+        '$language: «Отёл в этом месяце» opens all who are expected',
+        (tester) async {
+          final farm = FakeFarm(now: () => noon);
+          await farm.addAnimal('1', due: '2026-12-01');
+          await farm.addAnimal('2', due: '2027-03-01');
+          await farm.addAnimal('3');
+          await pumpApp(tester, farm: farm, language: language);
+          expect(find.text('${l10n.filterDue}: 2'), findsOneWidget);
+          await press(tester, l10n.todayDue(1));
+          expect(tagsInList(tester), {'1', '2'});
+        },
+      );
+    }
+
+    testWidgets('a tag is needed also when the age is unknown', (tester) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('1/1', born: null, noTag: true);
+      await pumpApp(tester, farm: farm);
+      expect(find.text(l10n.todayTags(1)), findsOneWidget);
+      expect(find.text(l10n.animalNoTag), findsOneWidget);
+    });
+
     testWidgets('one tag on two animals opens both', (tester) async {
       final farm = FakeFarm(now: () => noon);
       await farm.addAnimal('1');

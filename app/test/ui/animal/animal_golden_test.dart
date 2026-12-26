@@ -16,7 +16,12 @@ void main() {
   for (final language in ['ru', 'kk']) {
     testWidgets('card of an animal in $language', (tester) async {
       final farm = FakeFarm(now: () => noon);
-      final id = await farm.addAnimal('0412', born: '2021-10-20');
+      final id = await farm.addAnimal(
+        '0412',
+        born: '2021-10-20',
+        inzh: 'KZL112345678',
+        due: '2027-03-01',
+      );
       for (final weighing in [
         scale('2026-06-01', 430),
         scale('2026-08-20', 471.5),
@@ -36,7 +41,7 @@ void main() {
         language: language,
         farm: farm,
         // The whole card without scrolling.
-        size: const Size(393, 1480),
+        size: const Size(393, 1880),
       );
       await openTab(tester, texts(language).tabHerd);
       await press(tester, find.textContaining('№ 0412 · '));
@@ -44,6 +49,36 @@ void main() {
         find.byType(MalEsebiApp),
         matchesGoldenFile('goldens/animal_$language.png'),
       );
+    });
+
+    testWidgets('a calf without a tag in $language', (tester) async {
+      final l10n = texts(language);
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal(
+        '0412/1',
+        sex: Sex.male,
+        born: '2026-12-15',
+        noTag: true,
+        mother: '0412',
+        sire: 'Буран',
+        weighed: scale('2026-12-15', 31.5),
+      );
+      await pumpApp(
+        tester,
+        language: language,
+        farm: farm,
+        size: const Size(393, 1050),
+      );
+      Future<void> look(String name) => expectLater(
+        find.byType(MalEsebiApp),
+        matchesGoldenFile('goldens/${name}_$language.png'),
+      );
+
+      await openTab(tester, l10n.tabHerd);
+      await press(tester, find.textContaining('№ 0412/1 · '));
+      await look('calf');
+      await pressText(tester, l10n.tagPlaced);
+      await look('tag');
     });
   }
 }
