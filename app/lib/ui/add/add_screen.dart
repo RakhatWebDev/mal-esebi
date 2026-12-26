@@ -25,6 +25,7 @@ import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/toast.dart';
 import '../herd/herd_view.dart';
+import '../import/herd_list_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 
@@ -187,6 +188,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
                   context,
                   () => context.go(many ? Routes.addMany : Routes.add),
                 ),
+              ),
+              OutlinedButton(
+                onPressed: () => openHerdList(context),
+                child: Text(l10n.importTitle),
               ),
               if (widget.many) ..._groupTags(l10n) else ..._tag(l10n),
               // A calf without a tag is called by the number of its mother.

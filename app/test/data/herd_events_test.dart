@@ -7,7 +7,7 @@ import 'package:app/data/repositories/weighing_repository.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/domain/hay.dart';
 import 'package:app/domain/models/models.dart';
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,12 +107,125 @@ void _tests(
     );
     final entry = (await farm.animals.watchHerd().first).single;
     expect((entry.tagTemp, entry.inzh), (true, 'KZL112345678'));
+    expect(entry.registeredDate, a.registeredDate);
     expect(entry.oldTags, isEmpty);
     expect(
       (entry.motherTag, entry.sireTag, entry.sireNo),
       ('0412', 'Батыр', '398000123'),
     );
     expect((entry.dueDate, entry.purchaseDate), (a.dueDate, a.purchaseDate));
+  });
+
+  group('what a list has about animals of the herd', () {
+    AnimalDraft found({String? mother}) => AnimalDraft(
+      tag: '1',
+      species: Species.sheep,
+      sex: Sex.male,
+      inzh: 'KZL112345678',
+      birthDate: CalendarDate(2020, 4, 1),
+      motherTag: mother,
+      registeredDate: CalendarDate(2020, 4, 20),
+    );
+
+    test('goes to the cards where it is missing', () async {
+      final empty = await farm.animals.add(cow('0412'));
+      final filled = await farm.animals.add(
+        AnimalDraft(
+          tag: '0413',
+          species: Species.cattle,
+          sex: Sex.female,
+          inzh: 'KZL112345679',
+          birthDate: CalendarDate(2021, 1, 1),
+          motherTag: '0400',
+          registeredDate: today,
+        ),
+      );
+      final other = await animal(await farm.animals.add(cow('0414')));
+
+      final changed = await farm.animals.completeBatch({
+        filled: found(mother: '0399'),
+        empty: found(mother: '0399'),
+      });
+      expect(changed, 1);
+      final a = await animal(empty);
+      expect((a.tag, a.species, a.sex), ('0412', Species.cattle, Sex.female));
+      expect((a.inzh, a.motherTag), ('KZL112345678', '0399'));
+      expect(a.birthDate, CalendarDate(2020, 4, 1));
+      expect(a.registeredDate, CalendarDate(2020, 4, 20));
+      final b = await animal(filled);
+      expect((b.inzh, b.motherTag), ('KZL112345679', '0400'));
+      expect(
+        (b.birthDate, b.registeredDate),
+        (CalendarDate(2021, 1, 1), today),
+      );
+      expect(await animal(other.id), other);
+
+      expect(await farm.animals.completeBatch({empty: found()}), 0);
+      expect(await farm.animals.completeBatch({}), 0);
+    });
+
+    test('has an exact date instead of an approximate one', () async {
+      final id = await farm.animals.add(
+        AnimalDraft(
+          tag: '0412',
+          species: Species.cattle,
+          sex: Sex.female,
+          birthDate: CalendarDate(2020, 6, 25),
+          birthApprox: true,
+        ),
+      );
+      await farm.animals.completeBatch({id: found()});
+      final a = await animal(id);
+      expect((a.birthDate, a.birthApprox), (CalendarDate(2020, 4, 1), false));
+    });
+
+    test('does not change examples and animals that left', () async {
+      final example = await farm.animals.add(
+        const AnimalDraft(
+          tag: '9001',
+          species: Species.cattle,
+          sex: Sex.female,
+          isExample: true,
+        ),
+      );
+      final left = await farm.animals.add(cow('0412'));
+      await farm.animals.leave(left, date: today, reason: LeftReason.sold);
+      final deleted = await farm.animals.add(cow('0413'));
+      await farm.animals.delete(deleted);
+
+      final changed = await farm.animals.completeBatch({
+        for (final id in [example, left, deleted, 'nobody']) id: found(),
+      });
+      expect(changed, 0);
+      expect((await animal(example)).inzh, isNull);
+      expect((await animal(left)).inzh, isNull);
+    });
+
+    test('does not mean that the mother has calved', () async {
+      final mother = await farm.animals.add(cow('0400'));
+      await farm.animals.setDueDate(mother, today);
+      final calf = await farm.animals.add(cow('0412'));
+      await farm.animals.completeBatch({
+        calf: AnimalDraft(
+          tag: '1',
+          species: Species.cattle,
+          sex: Sex.female,
+          birthDate: today,
+          motherTag: '0400',
+        ),
+      });
+      expect((await animal(calf)).motherTag, '0400');
+      expect((await animal(mother)).dueDate, isNotNull);
+    });
+
+    test('goes in parts of 300 animals', () async {
+      expect(
+        () => farm.animals.completeBatch({
+          for (var i = 0; i <= AnimalRepository.maxBatch; i++) '$i': found(),
+        }),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('a tag', () {

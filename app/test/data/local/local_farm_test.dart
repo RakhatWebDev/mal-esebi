@@ -213,6 +213,49 @@ void main() {
     });
   });
 
+  test('what a list adds to the cards is one operation for each', () async {
+    final ids = [
+      await farm.animals.add(cow('0412')),
+      await farm.animals.add(cow('0413')),
+      await farm.animals.add(cow('0414')),
+    ];
+    // This card has a value from a phone whose clock is ahead.
+    final ahead = now.add(const Duration(hours: 1));
+    final second = await animal(ids[1]);
+    await (db.update(db.animals)..where((a) => a.id.equals(second.id))).write(
+      AnimalsCompanion(
+        fieldTs: Value({...second.fieldTs, 'birth_date': ahead}),
+      ),
+    );
+    AnimalDraft found({String? inzh, CalendarDate? born}) => AnimalDraft(
+      tag: 'x',
+      species: Species.cattle,
+      sex: Sex.female,
+      inzh: inzh,
+      birthDate: born,
+    );
+
+    final queued = await newOps(
+      () => farm.animals.completeBatch({
+        ids[0]: found(inzh: 'KZL110000001'),
+        ids[1]: found(born: CalendarDate(2020, 4, 1)),
+        ids[2]: found(),
+      }),
+    );
+    expect(
+      {for (final op in queued) op.entityId: op.patch},
+      {
+        ids[0]: {'inzh': 'KZL110000001'},
+        // Together: an older «approximate» must not win over this date.
+        ids[1]: {'birth_date': '2020-04-01', 'birth_approx': false},
+      },
+    );
+    final times = {for (final op in queued) op.entityId: op.clientTs};
+    expect(times[ids[0]], now);
+    expect(times[ids[1]]!.isAfter(ahead), isTrue);
+    expect((await animal(ids[1])).fieldTs['birth_approx'], times[ids[1]]);
+  });
+
   group('an edit', () {
     test('keeps and does not resend a change from another phone', () async {
       final id = await farm.animals.add(cow('0412'));

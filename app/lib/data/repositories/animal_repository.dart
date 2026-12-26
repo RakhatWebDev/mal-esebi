@@ -38,6 +38,15 @@ abstract interface class AnimalRepository {
   /// Clears [Animal.dueDate] of the mothers like [add].
   Future<BatchResult> addBatch(List<AnimalDraft> drafts);
 
+  /// Adds what is missing on the cards of up to [maxBatch] animals, in one
+  /// transaction. Has what was [found] about them in a list, by their ids; the
+  /// tag, the species and the sex there do not matter.
+  ///
+  /// What the cards have by now is never changed, see `completed` in `domain/`.
+  /// Skips the examples and the animals that are not in the herd. Returns how
+  /// many cards were changed.
+  Future<int> completeBatch(Map<String, AnimalDraft> found);
+
   /// Saves the fields that differ between [from] and [to].
   ///
   /// [from] is the animal as the form was opened with. Only the difference is
@@ -108,6 +117,7 @@ class HerdEntry {
     this.sireTag,
     this.sireNo,
     this.inzh,
+    this.registeredDate,
     this.dueDate,
     this.purchaseDate,
     this.leftDate,
@@ -131,6 +141,7 @@ class HerdEntry {
   final String? sireTag;
   final String? sireNo;
   final String? inzh;
+  final CalendarDate? registeredDate;
   final CalendarDate? dueDate;
   final CalendarDate? purchaseDate;
   final CalendarDate? leftDate;

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/calving.dart';
+import '../../domain/completion.dart';
 import '../../domain/models/models.dart';
 import '../repositories/animal_repository.dart';
 import '../schema/app_database.dart';
@@ -81,9 +82,7 @@ class LocalAnimalRepository implements AnimalRepository {
 
   @override
   Future<BatchResult> addBatch(List<AnimalDraft> drafts) async {
-    if (drafts.length > AnimalRepository.maxBatch) {
-      throw ArgumentError.value(drafts.length, 'drafts.length');
-    }
+    _checkBatch(drafts.length);
     return _store.write((write) async {
       final animals = [for (final draft in drafts) _newAnimal(write, draft)];
       final taken = {
@@ -102,6 +101,30 @@ class LocalAnimalRepository implements AnimalRepository {
         added: added.length,
         skipped: drafts.length - added.length,
       );
+    });
+  }
+
+  @override
+  Future<int> completeBatch(Map<String, AnimalDraft> found) async {
+    _checkBatch(found.length);
+    return _store.write((write) async {
+      final cards =
+          await (_inHerd()
+                ..where((a) => a.id.isIn(found.keys) & a.isExample.not()))
+              .get();
+      var changed = 0;
+      for (final card in cards) {
+        final isChanged = await _save(
+          write,
+          card,
+          completed(card, found[card.id]!),
+          // Otherwise an exact date could stay marked as approximate by an
+          // older change from another phone.
+          together: const {'birth_date', 'birth_approx'},
+        );
+        if (isChanged) changed++;
+      }
+      return changed;
     });
   }
 
@@ -294,10 +317,11 @@ class LocalAnimalRepository implements AnimalRepository {
   Future<void> _delete(LocalWrite write, Animal animal) =>
       _change(write, animal, {'deleted_at': write.now.toIso8601String()});
 
-  /// Saves what [change] does to the animal, if anything.
-  ///
-  /// When one of the fields [together] changes, all of them are sent: their
-  /// values must win or lose at the same time.
+  void _checkBatch(int count) {
+    if (count > AnimalRepository.maxBatch) throw ArgumentError.value(count);
+  }
+
+  /// Saves what [change] does to the animal, see [_save].
   Future<void> _update(
     LocalWrite write,
     String id,
@@ -305,13 +329,28 @@ class LocalAnimalRepository implements AnimalRepository {
     Set<String> together = const {},
   }) async {
     final current = await (_kept()..where((a) => a.id.equals(id))).getSingle();
-    final after = change(current).toJson();
+    await _save(write, current, change(current), together: together);
+  }
+
+  /// Saves the difference between [current] and [changed]. False when there is
+  /// none.
+  ///
+  /// When one of the fields [together] changes, all of them are sent: their
+  /// values must win or lose at the same time.
+  Future<bool> _save(
+    LocalWrite write,
+    Animal current,
+    Animal changed, {
+    required Set<String> together,
+  }) async {
+    final after = changed.toJson();
     final patch = changedFields(current.toJson(), after);
-    if (patch.isEmpty) return;
+    if (patch.isEmpty) return false;
     if (patch.keys.any(together.contains)) {
       patch.addAll({for (final field in together) field: after[field]});
     }
     await _change(write, current, patch);
+    return true;
   }
 
   Future<void> _change(

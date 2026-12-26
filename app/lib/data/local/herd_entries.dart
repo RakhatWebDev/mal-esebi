@@ -48,8 +48,8 @@ LEFT JOIN weighings last ON last.id = (
       .customSelect(
         '''
 SELECT a.id, a.tag, a.tag_temp, a.old_tags, a.species, a.sex, a.birth_date,
-  a.birth_approx, a.mother_tag, a.sire_tag, a.sire_no, a.inzh, a.due_date,
-  a.purchase_date, a.left_date, a.left_reason, a.sale_price,
+  a.birth_approx, a.mother_tag, a.sire_tag, a.sire_no, a.inzh,
+  a.registered_date, a.due_date, a.purchase_date, a.left_date, a.left_reason, a.sale_price,
   a.avatar IS NOT NULL AS has_avatar, a.is_example, a.tag_conflict
   ${withWeighings ? last : ''}
 FROM animals a
@@ -80,6 +80,7 @@ HerdEntry _entry(AppDatabase db, Map<String, dynamic> row) {
     sireTag: read('sire_tag'),
     sireNo: read('sire_no'),
     inzh: read('inzh'),
+    registeredDate: day('registered_date'),
     dueDate: day('due_date'),
     purchaseDate: day('purchase_date'),
     leftDate: day('left_date'),

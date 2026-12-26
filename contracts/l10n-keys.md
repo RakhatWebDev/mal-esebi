@@ -197,10 +197,13 @@
 | `importChoose` | | Кнопка | |
 | `importColumns` | | Второй шаг | |
 | `importColumnsHint` | | Пояснение | |
+| `importSheet` | | В книге несколько листов | |
 | `importColumn` | `field` select | Что в колонке | |
 | `importSpecies` | | Колонки с видом нет | |
 | `importNew` | `count` | Итог до записи | |
 | `importUpdate` | `count` | Итог до записи | |
+| `importSame` | `count` | Итог до записи | |
+| `importLeft` | `count` | Итог до записи, эти не загружаются | |
 | `importErrors` | `count` | Итог до записи | |
 | `importRowError` | `reason` select, `row` | Список ошибок | |
 | `importErrorsHint` | | Под списком ошибок | |
