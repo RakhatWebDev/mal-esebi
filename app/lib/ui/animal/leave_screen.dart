@@ -11,10 +11,13 @@ import 'dates.dart';
 import 'leave_form.dart';
 import 'saving.dart';
 
-void openLeaveScreen(BuildContext context, Animal animal) => Navigator.push(
-  context,
-  MaterialPageRoute<void>(builder: (_) => LeaveScreen(animal)),
-);
+/// Gives true when it was saved.
+Future<bool> openLeaveScreen(BuildContext context, Animal animal) async =>
+    await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(builder: (_) => LeaveScreen(animal)),
+    ) ??
+    false;
 
 /// Marks that an animal was sold, slaughtered, died or got lost. For one that
 /// left before, corrects why and when.
@@ -114,6 +117,6 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> with Saving {
       context,
       animal.isInHerd ? l10n.doneLeft(animal.tag) : l10n.doneSaved,
     );
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 }

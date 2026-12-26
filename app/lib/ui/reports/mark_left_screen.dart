@@ -321,6 +321,13 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
         label: l10n.fieldTag,
         controller: _number,
         focusNode: _numberFocus,
+        // A calf without a tag has a slash in its number, which is not among
+        // the digits. It can die or get lost, but is not sold without a tag.
+        keyboardType:
+            !_form.asksForKg &&
+                (ref.watch(herdCountsProvider)?.withoutTag ?? 0) > 0
+            ? TextInputType.datetime
+            : TextInputType.number,
         helper: hint,
         error: !isError
             ? null
@@ -333,6 +340,8 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
             _checked = false;
             _chosenId = null;
           });
+          // The message about the last one lies over the button.
+          hideToast(context);
           // The text under the field moves the next ones down.
           _showNext();
         },

@@ -52,14 +52,18 @@ List<MovementChange> changesOf(HerdMovement movement) => [
 bool hasChanged(HerdMovement movement) =>
     changesOf(movement).any((change) => change.animals.isNotEmpty);
 
-/// E.g. «№ 0508 · KZL112345678 · 20.12.2026 · 412 кг · Цена: 350 000 ₸».
+/// E.g. «№ 0508 · KZL112345678 · 20.12.2026 · 412 кг · Цена: 350 000 ₸», or
+/// «№ 0508/1 · примерно 20.12.2026» when the age was entered by hand.
 String changeText(
   AppLocalizations l10n,
   HerdEntry animal,
   MovementChange change,
 ) => [
   animalNumbers(l10n, animal),
-  if (change.dayOf(animal) case final day?) formatDate(day),
+  if (change.dayOf(animal) case final day?)
+    change.code == 'born' && animal.birthApprox
+        ? l10n.ageApprox(formatDate(day))
+        : formatDate(day),
   if (change.code == LeftReason.sold.code ||
       change.code == LeftReason.slaughtered.code) ...[
     if (animal.lastWeighing case final weighing?)
@@ -111,6 +115,7 @@ List<List<Object?>> movementTable(
     l10n.importColumn('tag'),
     l10n.importColumn('inzh'),
     l10n.importColumn('birth_date'),
+    l10n.exportColumn('approx'),
     l10n.exportColumn('kg'),
     l10n.exportColumn('weighed'),
     l10n.exportColumn('source'),
@@ -127,6 +132,7 @@ List<List<Object?>> movementTable(
           animal.tag,
           animal.inzh,
           animal.birthDate,
+          if (animal.birthApprox) l10n.exportYes else null,
           animal.lastWeighing?.kg,
           animal.lastWeighing?.date,
           if (animal.lastWeighing case final weighing?)

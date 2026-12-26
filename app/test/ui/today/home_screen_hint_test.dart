@@ -1,6 +1,7 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/examples.dart';
+import 'package:app/domain/models/models.dart';
 import 'package:app/ui/settings/settings_screen.dart';
 import 'package:app/ui/shell/iphone_browser.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,24 @@ void main() {
     await tester.tap(find.text(l10n.settingsBackup));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('an animal that was sold is a record too', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    for (final (tag, example) in [('1', false), ('9001', true)]) {
+      final id = await farm.addAnimal(tag, example: example);
+      await farm.animals.leave(
+        id,
+        date: day('2026-12-20'),
+        reason: LeftReason.sold,
+      );
+    }
+    await openInSafari(tester, farm);
+    expect(find.text(l10n.homeScreenMoveTitle), findsOneWidget);
+    await farm.animals.delete('1-f');
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.homeScreenMoveTitle), findsNothing);
+    expect(find.text(l10n.homeScreenTitle), findsOneWidget);
   });
 
   testWidgets('is not needed when the records are on the server', (

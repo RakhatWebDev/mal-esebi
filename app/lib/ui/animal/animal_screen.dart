@@ -86,9 +86,11 @@ class AnimalScreen extends ConsumerWidget {
                     child: Text(l10n.tagReplace),
                   ),
                 if (animal.isInHerd)
-                  OutlinedButton(
-                    onPressed: () => openLeaveScreen(context, animal),
-                    child: Text(l10n.leaveTitle),
+                  Builder(
+                    builder: (context) => OutlinedButton(
+                      onPressed: () => _leave(context, animal),
+                      child: Text(l10n.leaveTitle),
+                    ),
                   ),
                 if (ref.watch(canDeleteAnimalsProvider))
                   OutlinedButton(
@@ -138,6 +140,13 @@ bool canGiveBirth(Animal animal, CalendarDate today, FarmSettings settings) =>
     animal.dueDate != null ||
     animal.sex == Sex.female &&
         groupOfAnimal(animal, today, settings) != AnimalGroup.calf;
+
+Future<void> _leave(BuildContext context, Animal animal) async {
+  final page = Scrollable.of(context);
+  final hasLeft = await openLeaveScreen(context, animal);
+  // The card that tells about it is at the top, far from the button.
+  if (hasLeft && page.mounted) page.position.jumpTo(0);
+}
 
 /// The day for the age and the group of [animal]: they do not change any more
 /// once it has left.

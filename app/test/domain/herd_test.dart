@@ -139,6 +139,7 @@ void main() {
       entry('3', left: '2026-12-20', approx: true, weighed: null),
     ]);
     expect((without.left, counts.left), (0, 3));
+    expect((without.leftExamples, counts.leftExamples), (0, 1));
     for (final filter in HerdFilter.values) {
       expect(
         counts.of(filter),

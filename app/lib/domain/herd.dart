@@ -114,6 +114,7 @@ class HerdCounts {
     required this.expecting,
     required this.expectingThisMonth,
     required this.left,
+    required this.leftExamples,
   });
 
   final int total;
@@ -143,8 +144,12 @@ class HerdCounts {
   final int expecting;
   final int expectingThisMonth;
 
-  /// Animals that are not in the herd any more. No other number has them.
+  /// Animals that are not in the herd any more. The numbers above do not have
+  /// them.
   final int left;
+
+  /// Examples among [left].
+  final int leftExamples;
 
   int of(HerdFilter filter) => switch (filter) {
     HerdFilter.all => total,
@@ -207,5 +212,6 @@ HerdCounts countHerd(
     expecting: expecting,
     expectingThisMonth: expectingThisMonth,
     left: left.length,
+    leftExamples: left.where((entry) => entry.isExample).length,
   );
 }

@@ -78,7 +78,8 @@ void main() {
 
       expect(find.byType(LeaveScreen), findsNothing);
       expect(find.text(l10n.doneLeft('0508')), findsOneWidget);
-      expect(find.text(sold), findsOneWidget);
+      // It is seen without scrolling.
+      expect(find.text(sold).hitTestable(), findsOneWidget);
       expect(find.text(price), findsOneWidget);
       expect(await farm.herd, isEmpty);
       final gone = (await now(farm.animals.watchLeft())).single;
@@ -217,6 +218,32 @@ void main() {
       expect(line, findsNothing);
     });
   }
+
+  testWidgets('a new temporary number can have a slash', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('0412/1', noTag: true, born: '2026-12-01');
+    await farm.animals.leave(
+      '0412/1-f',
+      date: day('2026-12-20'),
+      reason: LeftReason.lost,
+    );
+    await farm.addAnimal('0412/1', sex: Sex.male, noTag: true);
+    await openCard(tester, farm: farm, id: '0412/1-f');
+    await pressText(tester, l10n.animalReturn);
+    expect(
+      tester.widget<TextField>(field(l10n.fieldNewTag)).keyboardType,
+      TextInputType.datetime,
+    );
+    await type(tester, l10n.fieldNewTag, '0412/2');
+    await press(
+      tester,
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect((await farm.animal('0412/2')).tagTemp, isTrue);
+  });
 
   testWidgets('cancelling the new number leaves everything as it was', (
     tester,

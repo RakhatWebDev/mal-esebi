@@ -254,6 +254,23 @@ void main() {
     expect(marked(tester), ['0412']);
   });
 
+  testWidgets('a calf without a tag is marked, not its mother', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('0412/1', noTag: true, born: '2026-12-01');
+    await openMarking(tester, farm: farm);
+    TextInputType keyboard() =>
+        tester.widget<TextField>(field(l10n.fieldTag)).keyboardType;
+    // Large digits are better for a sale of many.
+    await chooseReason(tester, 'sold');
+    expect(keyboard(), TextInputType.number);
+    await chooseReason(tester, 'died');
+    // The digits of an iPhone have no slash.
+    expect(keyboard(), TextInputType.datetime);
+    await enter(tester, '0412/1');
+    expect((await left(farm)).single.tag, '0412/1');
+    expect(keyboard(), TextInputType.number);
+  });
+
   testWidgets('one of several with this number is chosen', (tester) async {
     final farm = await openMarking(tester, tags: ['91234', '81234', '71234']);
     await farm.animals.leave(
@@ -317,6 +334,18 @@ void main() {
     // The keyboard is still there for the next number.
     expect(tester.testTextInput.isVisible, isTrue);
     expectSeen(field(l10n.fieldTag));
+
+    // The message about the last one does not catch the next press.
+    await chooseReason(tester, 'died');
+    for (final tag in ['0413', '0414']) {
+      tester.testTextInput.enterText(tag);
+      await tester.pumpAndSettle();
+      expectSeen(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.doneLeft(tag)), findsOneWidget);
+    }
+    expect(await left(farm), hasLength(3));
   });
 
   testWidgets('a mistake is corrected on the card and Back returns here', (

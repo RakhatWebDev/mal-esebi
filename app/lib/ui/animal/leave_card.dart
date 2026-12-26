@@ -91,6 +91,7 @@ class _LeaveCardState extends ConsumerState<LeaveCard> with Saving {
         context: context,
         builder: (_) => _NewTagDialog(
           taken: tag,
+          isTemporary: widget.animal.tagTemp,
           onTag: (newTag) => animals.returnToHerd(id, tag: newTag),
         ),
       );
@@ -106,9 +107,14 @@ class _LeaveCardState extends ConsumerState<LeaveCard> with Saving {
 /// Asks for another number: the old one was given to another animal. Closes
 /// with the number that was saved.
 class _NewTagDialog extends StatefulWidget {
-  const _NewTagDialog({required this.taken, required this.onTag});
+  const _NewTagDialog({
+    required this.taken,
+    required this.isTemporary,
+    required this.onTag,
+  });
 
   final String taken;
+  final bool isTemporary;
 
   /// Throws [TagTakenException].
   final Future<void> Function(String tag) onTag;
@@ -144,6 +150,10 @@ class _NewTagDialogState extends State<_NewTagDialog> with Saving {
               TagField(
                 label: l10n.fieldNewTag,
                 controller: _tag,
+                // A temporary number has a slash.
+                keyboardType: widget.isTemporary
+                    ? TextInputType.datetime
+                    : TextInputType.number,
                 error: _error?.call(l10n),
                 onChanged: () => setState(() => _error = null),
               ),

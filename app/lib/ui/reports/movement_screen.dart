@@ -66,10 +66,13 @@ class _MovementScreenState extends ConsumerState<MovementScreen> {
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                formatMonth(month, l10n.localeName),
-                style: Theme.of(context).textTheme.titleLarge,
-                textAlign: TextAlign.center,
+              // «желтоқсан» in large letters does not fit on a small phone.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  formatMonth(month, l10n.localeName),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
             ),
           ),
@@ -95,6 +98,8 @@ class _MovementScreenState extends ConsumerState<MovementScreen> {
         _Species(movement, key: ValueKey((month, movement.species))),
       if (movements.any((one) => hasChanged(one.movement)))
         ShareReport(
+          // A table that is ready to be sent is of its month.
+          key: ValueKey(month),
           title: l10n.movementTitle,
           text: () => movementText(l10n, month, movements),
           table: () => movementTable(l10n, month, movements),
@@ -205,10 +210,12 @@ class _Numbers extends StatelessWidget {
         : count == 0
         ? text.bodySmall
         : text.labelLarge;
-    return Row(
+    // In large letters the number goes under the name.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
       spacing: 12,
       children: [
-        Expanded(child: Text(l10n.movementRow(code), style: style)),
+        Text(l10n.movementRow(code), style: style),
         Text(l10n.valueHeads(count), style: style),
       ],
     );

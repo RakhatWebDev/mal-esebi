@@ -11,8 +11,12 @@ import 'package:app/ui/reports/movement_report.dart';
 import 'package:app/ui/reports/movement_screen.dart';
 import 'package:app/ui/reports/share_report.dart';
 import 'package:app/ui/settings/share_text.dart';
+import 'package:app/ui/shell/app_bottom_bar.dart';
+import 'package:app/ui/shell/router.dart';
 import 'package:archive/archive.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
@@ -22,6 +26,7 @@ import '../sample_farm.dart';
 /// The other apps of the phone. The browser on it cannot share a table.
 class _PhoneFiles implements PhoneFiles {
   final shared = <(String name, Uint8List bytes)>[];
+  var outcome = ShareOutcome.downloaded;
 
   @override
   Future<ShareOutcome> share({
@@ -30,7 +35,7 @@ class _PhoneFiles implements PhoneFiles {
     required Uint8List bytes,
   }) async {
     shared.add((name, bytes));
-    return ShareOutcome.downloaded;
+    return outcome;
   }
 
   @override
@@ -134,7 +139,7 @@ void main() {
         of: card(species),
         matching: find.text(texts(lang ?? 'ru').movementRow(code)),
       ),
-      matching: find.byType(Row),
+      matching: find.byType(Wrap),
     );
     final numbers = tester.widgetList<Text>(
       find.descendant(of: row.first, matching: find.byType(Text)),
@@ -177,6 +182,7 @@ void main() {
           'Бирка',
           'ИНЖ',
           'Дата рождения',
+          'Дата примерная',
           'Вес, кг',
           'Дата взвешивания',
           'Источник веса',
@@ -225,6 +231,7 @@ void main() {
           'Сырға',
           'Жеке нөмірі',
           'Туған күні',
+          'Күні шамамен',
           'Салмағы, кг',
           'Өлшенген күні',
           'Салмақ көзі',
@@ -319,16 +326,17 @@ void main() {
           '0508',
           'KZL112345678',
           day('2025-03-01'),
+          null,
           412.5,
           day('2026-12-20'),
           l10n.weightSource('scale'),
           350000,
         ]);
         expect(
-          plain('${rows[5][9]}'),
+          plain('${rows[5][10]}'),
           '${l10n.weightSource('photo')}, 340–420 кг',
         );
-        expect(rows[1].skip(7), [null, null, null, null]);
+        expect(rows[1].skip(7), everyElement(isNull));
       });
 
       testWidgets('a farm without animals', (tester) async {
@@ -397,6 +405,132 @@ void main() {
     );
     expect(find.text('${l10n.filterAll} $total'), findsOneWidget);
   });
+
+  for (final (language, about) in [('ru', 'примерно'), ('kk', 'шамамен')]) {
+    testWidgets('$language: a guessed day of birth is not given as exact', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('0601', born: '2026-12-10', approx: true);
+      await farm.addAnimal(
+        '0602',
+        born: '2025-01-01',
+        approx: true,
+        bought: '2026-12-05',
+      );
+      await openReport(tester, farm: farm, language: language);
+      final l10n = texts(language);
+      await press(tester, find.text(l10n.movementRow('born')));
+      expect(find.text('№ 0601 · $about 10.12.2026'), findsOneWidget);
+      await press(tester, find.text(l10n.movementRow('bought')));
+      expect(find.text('№ 0602 · 05.12.2026'), findsOneWidget);
+      final month = day('2026-12-01');
+      final [names, ...rows] = movementTable(
+        l10n,
+        month,
+        speciesMovements(month, herd: await farm.herd, left: const []),
+      );
+      final column = names.indexOf(l10n.exportColumn('approx'));
+      expect(
+        [for (final row in rows) row[column]],
+        [l10n.exportYes, l10n.exportYes],
+      );
+    });
+  }
+
+  testWidgets('a table that waits to be sent is not sent for another month', (
+    tester,
+  ) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('0601', born: '2026-12-10');
+    await farm.addAnimal('0602', born: '2026-11-10');
+    files.outcome = ShareOutcome.needsTap;
+    await openReport(tester, farm: farm);
+    await pressText(tester, l10n.shareTable);
+    expect(find.text(l10n.exportSend), findsOneWidget);
+    await press(tester, find.byTooltip(l10n.monthPrevious));
+    expect(find.text(l10n.exportSend), findsNothing);
+    await pressText(tester, l10n.shareTable);
+    expect(
+      [for (final (name, _) in files.shared) name],
+      ['mal-esebi-movement-2026-12.xlsx', 'mal-esebi-movement-2026-11.xlsx'],
+    );
+  });
+
+  for (final language in ['ru', 'kk']) {
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(360, 640), 2.0),
+    ]) {
+      testWidgets('$language ${size.width}, text x$scale: words are whole', (
+        tester,
+      ) async {
+        final l10n = texts(language);
+        final farm = FakeFarm(now: () => noon);
+        for (final (i, reason) in LeftReason.values.indexed) {
+          final id = await farm.addAnimal('$i', born: '2026-12-01');
+          await farm.animals.leave(id, date: day('2026-12-20'), reason: reason);
+        }
+        await pumpApp(
+          tester,
+          farm: farm,
+          language: language,
+          size: size,
+          textScale: scale,
+        );
+        GoRouter.of(tester.element(find.byType(AppBottomBar)))
+            .go(Routes.movement);
+        await tester.pumpAndSettle();
+        void expectWhole(Finder text) {
+          final line = tester.renderObject<RenderParagraph>(text);
+          final letters = line.text.toPlainText();
+          for (final word in RegExp(r'\S+').allMatches(letters)) {
+            // A broken word takes one more line.
+            expect(
+              line.getBoxesForSelection(
+                TextSelection(baseOffset: word.start, extentOffset: word.end),
+              ),
+              hasLength(1),
+              reason: letters,
+            );
+          }
+        }
+
+        for (var i = 0; i < 12; i++) {
+          expectWhole(
+            find.descendant(
+              of: find.descendant(
+                of: find.byType(MovementScreen),
+                matching: find.byType(FittedBox),
+              ),
+              matching: find.byType(Text),
+            ),
+          );
+          await press(tester, find.byTooltip(l10n.monthPrevious));
+        }
+        for (var i = 0; i < 12; i++) {
+          await press(tester, find.byTooltip(l10n.monthNext));
+        }
+        for (final code in [
+          'born',
+          for (final r in LeftReason.values) r.code,
+        ]) {
+          final name = find.text(l10n.movementRow(code));
+          await tester.scrollUntilVisible(
+            name,
+            100,
+            scrollable: find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          expectWhole(name);
+        }
+      });
+    }
+  }
 
   testWidgets('a change is shown at once', (tester) async {
     final farm = await herd();
