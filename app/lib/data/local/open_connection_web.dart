@@ -42,6 +42,10 @@ Future<(DatabaseConnection, _Files?)> _open() async {
         // A browser that blocks storage throws here.
         .catchError((_) => false),
   );
+  // Before the herd is opened, so that it cannot be lost unnoticed.
+  final files = storage.storageApi == WebStorageApi.opfs
+      ? await _Files.find()
+      : null;
   final connection = await probe.open(storage, databaseName);
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
@@ -49,7 +53,7 @@ Future<(DatabaseConnection, _Files?)> _open() async {
     connection.withExecutor(
       connection.executor.interceptWith(_EndsFailedTransactions()),
     ),
-    storage.storageApi == WebStorageApi.opfs ? await _Files.find() : null,
+    files,
   );
 }
 
@@ -168,9 +172,9 @@ class _Herd extends QueryExecutor {
 /// Tells whether the browser still has the files that it opened for this page.
 ///
 /// When an iPhone is short of memory, it stops the process that opens files,
-/// mostly while nobody looks at the app. The page goes on without it, but its
-/// files are of no use then, and Safari takes the page down when it reads them.
-/// A new process opens them for whoever asks again:
+/// mostly while nobody looks at the app. The page goes on, but its files are of
+/// no use then: iOS 26 takes the page down when the herd is read, and iOS 27
+/// never answers. A new process opens the files for whoever asks again:
 /// https://bugs.webkit.org/show_bug.cgi?id=230805
 class _Files {
   _Files._(this._root);
