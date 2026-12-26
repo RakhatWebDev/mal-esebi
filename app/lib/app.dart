@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
 import 'ui/common/theme.dart';
+import 'ui/shell/keyboard_bar.dart';
 import 'ui/shell/language.dart';
 import 'ui/shell/router.dart';
 
@@ -23,7 +24,7 @@ class MalEsebiApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (phone, _) => phoneLanguage(phone),
       routerConfig: ref.watch(routerProvider),
-      builder: (_, screens) => problem ?? screens!,
+      builder: (_, screens) => AboveKeyboardBar(child: problem ?? screens!),
     );
   }
 }
