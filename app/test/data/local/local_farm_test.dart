@@ -554,21 +554,53 @@ void main() {
       await farm.hay.setNorm(AnimalGroup.sheep, 1.8);
       await farm.hay.setNorm(AnimalGroup.sheep, 1.8); // No change.
       final hay = await farm.hay.watch().first;
+      final today = CalendarDate.onFarm(now);
       expect((hay.daysOnHay, hay.stockT), (200, 900.54));
-      expect((hay.norms.sheep, hay.norms.cow), (1.8, 10));
+      expect(hay.norms.of(AnimalGroup.sheep, today), 1.8);
+      expect(hay.norms.of(AnimalGroup.cow, today), 10);
       expect(hay.fieldTs.keys, [
         'days_on_hay',
         'stock_t',
         'stock_date',
-        'norms.sheep',
+        'norms.sheep@2026-12-25',
       ]);
       expect((await ops()).map((o) => o.patch), [
         {'days_on_hay': 200},
         {'stock_t': 900.54, 'stock_date': '2026-12-25'},
         {
-          'norms': {'sheep': 1.8},
+          'norms': {'sheep@2026-12-25': 1.8},
         },
       ]);
+    });
+
+    test('a winter and frost are sent with their days', () async {
+      await farm.hay.setFeedingFrom(CalendarDate(2026, 11, 1));
+      await farm.hay.setFrostPercent(20);
+      now = now.add(const Duration(days: 7));
+      final queued = await newOps(() async {
+        await farm.hay.setFrostPercent(0);
+        await farm.hay.setDaysOnHay(150);
+        await farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
+      });
+      expect(queued.map((o) => o.patch), [
+        {
+          'frost': {'2027-01-01': 0},
+        },
+        {
+          'days_on_hay': 150,
+          'winters': {'2026-11-01': 150},
+        },
+        {
+          'winters': {'2026-11-01': 0, '2026-11-15': 150},
+        },
+      ]);
+      expect((await farm.hay.watch().first).fieldTs, {
+        'winters.2026-11-01': queued.last.clientTs,
+        'winters.2026-11-15': queued.last.clientTs,
+        'frost.2026-12-25': isA<DateTime>(),
+        'frost.2027-01-01': queued.first.clientTs,
+        'days_on_hay': queued[1].clientTs,
+      });
     });
 
     test('the same stock on another day is sent with its day', () async {
@@ -581,34 +613,32 @@ void main() {
       });
     });
 
-    test('what is left goes before a new norm, 1 ms after the stock', () async {
+    // This phone may not know yet what the others did with the herd.
+    test('what is left of the stock is never sent', () async {
       await farm.animals.add(cow('1'));
       await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 1));
-      final entered = (await newOps(() => farm.hay.setStock(1))).single;
+      await farm.hay.setStock(1);
       now = now.add(const Duration(days: 7));
       final queued = await newOps(() async {
         await farm.hay.setNorm(AnimalGroup.cow, 12);
         await farm.hay.setNorm(AnimalGroup.cow, 12.5); // Typed digit by digit.
+        await farm.hay.setFrostPercent(30);
+        await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 1));
       });
       expect(queued.map((o) => o.patch), [
-        {'stock_t': 0.93, 'stock_date': '2027-01-01'},
         {
-          'norms': {'cow': 12.0},
+          'norms': {'cow@2027-01-01': 12.0},
         },
         {
-          'norms': {'cow': 12.5},
+          'norms': {'cow@2027-01-01': 12.5},
+        },
+        {
+          'frost': {'2027-01-01': 30},
+        },
+        {
+          'winters': {'2026-12-01': 31, '2027-11-01': 180},
         },
       ]);
-      // A stock entered meanwhile on another phone is newer than this.
-      final left = queued.first.clientTs;
-      expect(
-        left.difference(entered.clientTs),
-        const Duration(milliseconds: 1),
-      );
-      expect(queued[1].clientTs.isAfter(left), isTrue);
-      final ts = (await farm.hay.watch().first).fieldTs;
-      expect((ts['stock_t'], ts['stock_date']), (left, left));
-      expect(ts['norms.cow'], queued.last.clientTs);
     });
 
     test('impossible numbers are refused', () async {

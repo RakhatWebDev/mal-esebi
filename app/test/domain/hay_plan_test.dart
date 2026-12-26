@@ -13,7 +13,19 @@ final _winter = HayConfig(
   farmId: 'farm',
   stockT: 100,
   stockDate: day('2026-12-01'),
-  feedingFrom: day('2026-11-01'),
+  winters: {day('2026-11-01'): 180},
+);
+
+HayConfig _from(String first) => _winter.copyWith(winters: {day(first): 180});
+
+/// Norms of a cow by the day from which they act.
+HayNorms _cowNorms(Map<String, double> byDay) => HayNorms(
+  changes: {
+    AnimalGroup.cow: {
+      for (final MapEntry(key: since, value: kg) in byDay.entries)
+        day(since): kg,
+    },
+  },
 );
 
 /// 100 cows eat a tonne a day.
@@ -41,28 +53,28 @@ void main() {
     expect((plan.lastsDays, plan.lastsUntil), (76, day('2027-03-11')));
     expect((plan.daysLeft, plan.needT), (126, 126));
     expect((plan.shortT, plan.leftT), (50, 0));
+    expect((plan.feedingFrom, plan.daysOnHay), (day('2026-11-01'), 180));
   });
 
   test('before the winter nothing is eaten', () {
-    final config = _winter.copyWith(feedingFrom: day('2027-01-10'));
-    final plan = _plan(config);
-    expect(plan.season, HaySeason.ahead);
+    final plan = _plan(_from('2027-01-10'));
+    expect(
+      (plan.season, plan.feedingFrom),
+      (HaySeason.ahead, day('2027-01-10')),
+    );
     expect(plan.stockT, 100);
     expect((plan.lastsDays, plan.lastsUntil), (100, day('2027-04-20')));
     expect((plan.daysLeft, plan.needT, plan.shortT), (180, 180, 80));
   });
 
   test('on the first day on hay all of it is there', () {
-    final plan = _plan(_winter.copyWith(feedingFrom: today));
+    final plan = _plan(_from('2026-12-25'));
     expect((plan.season, plan.stockT), (HaySeason.now, 100));
     expect((plan.daysLeft, plan.lastsUntil), (180, day('2027-04-04')));
   });
 
   test('stock entered before the winter waits for it', () {
-    final config = _winter.copyWith(
-      stockDate: day('2026-09-01'),
-      feedingFrom: day('2026-12-20'),
-    );
+    final config = _from('2026-12-20').copyWith(stockDate: day('2026-09-01'));
     expect(_plan(config).stockT, 95);
   });
 
@@ -74,15 +86,17 @@ void main() {
       final plan = _plan(config, on: day(after));
       expect((plan.season, plan.daysLeft), (HaySeason.over, 0), reason: after);
       expect((plan.stockT, plan.needT, plan.shortT), (50, 0, 0), reason: after);
+      expect(plan.feedingFrom, isNull, reason: 'the next one is not known');
     }
   });
 
   test('until the first day on hay is known the stock stays', () {
-    final plan = _plan(_winter.copyWith(feedingFrom: null));
-    expect(plan.season, HaySeason.notSet);
-    expect((plan.stockT, plan.daysLeft, plan.needT), (100, 180, 180));
-    expect(plan.lastsUntil, day('2027-04-04'));
-    final old = hayCalc({AnimalGroup.cow: 100}, _winter);
+    final config = _winter.copyWith(winters: {}, daysOnHay: 170);
+    final plan = _plan(config);
+    expect((plan.season, plan.feedingFrom), (HaySeason.notSet, null));
+    expect((plan.stockT, plan.daysLeft, plan.needT), (100, 170, 170));
+    expect((plan.lastsUntil, plan.daysOnHay), (day('2027-04-04'), 170));
+    final old = hayCalc({AnimalGroup.cow: 100}, config, today: today);
     expect(
       (plan.dailyT, plan.lastsDays, plan.shortT),
       (old.dailyT, old.lastsDays, old.shortT),
@@ -99,7 +113,7 @@ void main() {
     expect((plan.lastsDays, plan.lastsUntil), (0, today));
     expect(plan.shortT, 126);
     final none = _plan(_winter.copyWith(stockT: 0));
-    expect(none.hasStock, isTrue, reason: 'a new norm saves what is left');
+    expect(none.hasStock, isTrue, reason: 'nothing is left');
   });
 
   test('when nothing is eaten the hay does not end', () {
@@ -127,10 +141,93 @@ void main() {
   });
 
   test('the addition for frost is in every number', () {
-    final plan = _plan(_winter.copyWith(frostPercent: 25));
+    final config = _winter.copyWith(frost: {day('2026-11-20'): 25});
+    final plan = _plan(config);
     expect((plan.dailyT, plan.dailyByGroupT[AnimalGroup.cow]), (1.25, 1.25));
     expect(plan.stockT, 70);
     expect((plan.lastsDays, plan.needT), (56, 157.5));
+    expect((plan.frostPercent, plan.normsKg[AnimalGroup.cow]), (25, 10));
+  });
+
+  group('what was eaten before stays as it was counted', () {
+    test('when a norm changes', () {
+      final norms = _cowNorms({'2026-12-16': 20, '2026-12-21': 5});
+      final plan = _plan(_winter.copyWith(norms: norms));
+      expect(plan.stockT, 100 - 15 - 5 * 2 - 4 * 0.5);
+      expect((plan.dailyT, plan.normsKg[AnimalGroup.cow]), (0.5, 5));
+      expect(plan.normsKg[AnimalGroup.bull], 16);
+    });
+
+    test('when the frost begins and ends', () {
+      final frost = {day('2026-12-06'): 20, day('2026-12-16'): 0};
+      final plan = _plan(_winter.copyWith(frost: frost));
+      expect(plan.stockT, 100 - 14 - 10 * 1.2);
+      expect((plan.dailyT, plan.frostPercent), (1, 0));
+    });
+
+    test('when a change was made before the stock was entered', () {
+      final config = _winter.copyWith(
+        norms: _cowNorms({'2026-10-01': 30, '2026-11-20': 20}),
+        frost: {day('2026-11-25'): 50},
+      );
+      expect(_plan(config).stockT, 100 - 24 * 3);
+    });
+
+    test('and a day that has not come yet changes nothing', () {
+      final config = _winter.copyWith(
+        norms: _cowNorms({'2026-12-26': 20}),
+        frost: {day('2026-12-26'): 50},
+      );
+      final plan = _plan(config);
+      expect((plan.stockT, plan.dailyT), (76, 1));
+      expect(_plan(config, on: day('2026-12-27')).stockT, 75 - 3);
+    });
+  });
+
+  group('several winters', () {
+    final both = _winter.copyWith(
+      stockT: 200,
+      winters: {day('2027-11-10'): 100, day('2026-11-01'): 180},
+    );
+
+    test('the hay of the last one stays eaten when the next is known', () {
+      final plan = _plan(both, on: day('2027-08-01'));
+      expect((plan.season, plan.stockT), (HaySeason.ahead, 50));
+      expect((plan.feedingFrom, plan.daysOnHay), (day('2027-11-10'), 100));
+      expect((plan.daysLeft, plan.needT), (100, 100));
+      expect(plan.lastsUntil, day('2027-12-30'));
+    });
+
+    test('both are eaten', () {
+      final plan = _plan(both, on: day('2027-11-20'));
+      expect((plan.season, plan.stockT), (HaySeason.now, 40));
+      expect(plan.daysLeft, 90);
+    });
+
+    test('until this one ends the next one is not shown', () {
+      final plan = _plan(both);
+      expect((plan.season, plan.daysLeft), (HaySeason.now, 126));
+      expect((plan.feedingFrom, plan.daysOnHay), (day('2026-11-01'), 180));
+    });
+
+    // Two phones without a network have entered the same one.
+    test('that overlap are eaten once', () {
+      final config = _winter.copyWith(
+        winters: {day('2026-11-05'): 180, day('2026-11-01'): 180},
+      );
+      final plan = _plan(config);
+      expect((plan.stockT, plan.feedingFrom), (76, day('2026-11-01')));
+    });
+
+    test('a removed one is not there', () {
+      final config = _winter.copyWith(
+        winters: {day('2026-11-01'): 0, day('2026-12-20'): 180},
+      );
+      final plan = _plan(config);
+      expect((plan.stockT, plan.feedingFrom), (95, day('2026-12-20')));
+      final none = _winter.copyWith(winters: {day('2026-11-01'): 0});
+      expect(_plan(none).season, HaySeason.notSet);
+    });
   });
 
   group('an animal eats only while it is in the herd', () {
@@ -177,18 +274,21 @@ void main() {
 
   group('the same as day by day', () {
     double eaten(HayConfig config, List<HerdEntry> animals, CalendarDate on) {
-      var kg = 0.0;
+      var tonnes = 0.0;
       for (var d = config.stockDate!; d < on; d = d.addDays(1)) {
-        if (d < config.feedingFrom!) continue;
-        if (d >= config.feedingFrom!.addDays(config.daysOnHay)) continue;
+        final onHay = config.winters.entries.any(
+          (winter) => winter.key <= d && d < winter.key.addDays(winter.value),
+        );
+        if (!onHay) continue;
         for (final e in animals) {
           final came = e.purchaseDate ?? e.birthDate;
           if (came != null && came > d) continue;
           if (e.leftDate case final left? when left <= d) continue;
-          kg += config.norms.of(groupOf(e, d, settings));
+          final kg = config.norms.of(groupOf(e, d, settings), d);
+          tonnes += kg * (100 + config.frostOn(d)) / 100000;
         }
       }
-      return kg * (100 + config.frostPercent) / 100000;
+      return tonnes;
     }
 
     // Everyone moves to the next group on another day, some on days that not
@@ -218,7 +318,9 @@ void main() {
     final config = _winter.copyWith(
       stockT: 1000,
       stockDate: day('2026-10-15'),
-      frostPercent: 15,
+      winters: {day('2026-11-01'): 120, day('2027-05-20'): 180},
+      frost: {day('2026-12-31'): 15, day('2027-01-31'): 0},
+      norms: _cowNorms({'2026-11-15': 11.5, '2027-02-10': 9}),
     );
     for (final on in ['2026-11-02', '2027-02-28', '2027-03-01', '2027-06-01']) {
       test(on, () {
@@ -245,122 +347,6 @@ void main() {
     });
   });
 
-  group('the stock of today', () {
-    HayConfig settled(HayConfig config, {List<HerdEntry>? herd}) =>
-        withStockOfToday(
-          config,
-          herd: herd ?? _cows,
-          left: const [],
-          settings: settings,
-          today: today,
-        );
-
-    test('lets a new norm act only from today', () {
-      final config = settled(_winter);
-      expect((config.stockT, config.stockDate), (76, today));
-      final plan = _plan(config.copyWith(norms: const HayNorms(cow: 20)));
-      expect((plan.stockT, plan.dailyT), (76, 2));
-    });
-
-    test('is kept to a kilogram', () {
-      final config = settled(
-        _winter,
-        herd: [entry('1', species: Species.sheep)],
-      );
-      expect(config.stockT, 99.964);
-      final odd = settled(
-        _winter.copyWith(norms: const HayNorms(sheep: 1.23)),
-        herd: [entry('1', species: Species.sheep)],
-      );
-      expect(odd.stockT, 99.97, reason: '99.97048');
-    });
-
-    test('is from the end of a winter that is over', () {
-      final config = withStockOfToday(
-        _winter.copyWith(stockT: 200),
-        herd: _cows,
-        left: const [],
-        settings: settings,
-        today: day('2027-08-01'),
-      );
-      expect((config.stockT, config.stockDate), (50, day('2027-04-30')));
-    });
-
-    test('changes nothing while nothing was eaten', () {
-      for (final config in [
-        _winter.copyWith(feedingFrom: null),
-        _winter.copyWith(feedingFrom: day('2027-01-10')),
-        _winter.copyWith(stockDate: today),
-        _winter.copyWith(stockDate: null),
-        _winter.copyWith(stockT: 0),
-        _winter.copyWith(stockDate: day('2027-06-01')),
-      ]) {
-        expect(eatenDays(config, today), isNull, reason: '$config');
-        expect(settled(config), config);
-      }
-    });
-
-    group('is saved before', () {
-      final summer = day('2027-08-01');
-      bool saved(HayConfig after, {CalendarDate? on}) =>
-          actsFromToday(_winter, after, on ?? today);
-
-      test('a norm and an addition for frost', () {
-        expect(saved(_winter.copyWith(norms: const HayNorms(cow: 9))), isTrue);
-        expect(saved(_winter.copyWith(frostPercent: 10)), isTrue);
-      });
-
-      test('the first day of the next winter', () {
-        final next = _winter.copyWith(feedingFrom: day('2027-11-01'));
-        expect(saved(next, on: summer), isTrue);
-        expect(saved(next), isTrue, reason: 'chosen early');
-        final none = _winter.copyWith(feedingFrom: null);
-        expect(saved(none, on: summer), isTrue);
-      });
-
-      test('but not when this winter is corrected', () {
-        for (final after in [
-          _winter.copyWith(feedingFrom: day('2026-11-20')),
-          _winter.copyWith(feedingFrom: day('2027-04-29')),
-          _winter.copyWith(feedingFrom: null),
-          _winter.copyWith(daysOnHay: 20),
-          _winter.copyWith(daysOnHay: 210),
-        ]) {
-          expect(saved(after), isFalse, reason: '$after');
-        }
-        final later = _winter.copyWith(feedingFrom: day('2026-11-20'));
-        expect(saved(later, on: summer), isFalse);
-      });
-
-      test('but not when something else changes', () {
-        for (final other in [
-          _winter.copyWith(baleKg: 250),
-          _winter.copyWith(daysOnHay: 210),
-        ]) {
-          expect(saved(other, on: summer), isFalse, reason: '$other');
-        }
-        final notSet = _winter.copyWith(feedingFrom: null);
-        expect(actsFromToday(notSet, _winter, summer), isFalse);
-      });
-    });
-
-    test('is for the days from the stock to yesterday', () {
-      expect(eatenDays(_winter, today), (
-        from: day('2026-12-01'),
-        until: today,
-      ));
-      expect(
-        eatenDays(_winter.copyWith(stockDate: day('2026-10-01')), today)!.from,
-        day('2026-11-01'),
-      );
-      expect(
-        eatenDays(_winter, day('2027-08-01'))!.until,
-        day('2027-04-30'),
-        reason: 'the winter is over',
-      );
-    });
-  });
-
   test('a whole winter of 1000 animals takes less than 50 ms', () {
     final herd = [
       for (var i = 0; i < 1000; i++)
@@ -370,7 +356,13 @@ void main() {
     for (var i = 0; i < 10; i++) {
       final watch = Stopwatch()..start();
       _plan(
-        _winter.copyWith(stockDate: day('2026-11-01')),
+        _winter.copyWith(
+          stockDate: day('2026-11-01'),
+          frost: {
+            for (var i = 0; i < 180; i += 5)
+              day('2026-11-01').addDays(i): i % 30,
+          },
+        ),
         herd: herd,
         on: day('2027-04-30'),
       );

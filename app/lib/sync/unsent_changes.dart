@@ -60,7 +60,7 @@ Map<String, dynamic> _changed(Map<String, dynamic> row, List<Op> ops) {
   for (final op in ops) {
     for (final MapEntry(key: field, :value) in op.patch.entries) {
       if (value is Map<String, dynamic>) {
-        // Settings and norms: a patch has only the changed ones.
+        // Settings, norms and the like: a patch has only the changed keys.
         result[field] = {...?result[field] as Map<String, dynamic>?, ...value};
         for (final name in value.keys) {
           touch('$field.$name', op.clientTs);

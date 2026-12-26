@@ -8,11 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
-  List<TodayTask> tasks(List<HerdEntry> herd, {int pending = 0}) => todayTasks(
-    countHerd(herd, today: today, settings: settings),
-    const HayConfig(farmId: 'farm', stockT: 1),
-    pending: pending,
-  );
+  List<TodayTask> tasks(List<HerdEntry> herd, {int pending = 0}) {
+    final counts = countHerd(herd, today: today, settings: settings);
+    const config = HayConfig(farmId: 'farm', stockT: 1);
+    return todayTasks(
+      counts,
+      hayCalc(counts.byGroup, config, today: today),
+      pending: pending,
+    );
+  }
 
   test('an empty herd has no tasks', () {
     expect(tasks([], pending: 3), isEmpty);
@@ -63,26 +67,5 @@ void main() {
         'pending 12',
       ],
     );
-  });
-
-  test('the hay is the same as on its own screen when it is given', () {
-    final config = HayConfig(
-      farmId: 'farm',
-      stockT: 1,
-      stockDate: day('2026-12-15'),
-      feedingFrom: day('2026-12-15'),
-    );
-    final herd = [entry('1')];
-    final plan = hayPlan(
-      config,
-      herd: herd,
-      left: const [],
-      settings: settings,
-      today: today,
-    );
-    final counts = countHerd(herd, today: today, settings: settings);
-    final only = todayTasks(counts, config, hayPlan: plan).single as HayTask;
-    expect(only.plan, plan);
-    expect(only.plan.lastsDays, 90);
   });
 }

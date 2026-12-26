@@ -76,10 +76,13 @@ export function timeOf(op: Op, now: string): string {
   return isLater(op.client_ts, limit) ? now : op.client_ts;
 }
 
+/** Objects whose keys are merged one by one. */
+const nested = ["settings", "norms", "winters", "frost"];
+
 /** The fields of a patch under the names they have in `field_ts`. */
 function fieldsOf(patch: Json): [string, unknown][] {
   return Object.entries(patch).flatMap(([field, value]) =>
-    field === "settings" || field === "norms"
+    nested.includes(field)
       ? Object.entries(value as Json).map(
         ([key, inner]): [string, unknown] => [`${field}.${key}`, inner],
       )

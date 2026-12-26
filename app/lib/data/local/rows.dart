@@ -76,11 +76,11 @@ extension HayConfigRow on HayConfig {
   HayConfigsCompanion toRow() => HayConfigsCompanion(
     farmId: Value(farmId),
     daysOnHay: Value(daysOnHay),
-    feedingFrom: Value(feedingFrom),
+    winters: Value(winters),
     stockT: Value(stockT),
     stockDate: Value(stockDate),
     baleKg: Value(baleKg),
-    frostPercent: Value(frostPercent),
+    frost: Value(frost),
     norms: Value(norms),
     fieldTs: Value(fieldTs),
   );
