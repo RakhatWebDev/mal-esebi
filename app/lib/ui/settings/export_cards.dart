@@ -89,26 +89,30 @@ class _RestoreState extends ConsumerState<_Restore> {
   String? _problem;
 
   Future<void> _press() async {
-    // Some browsers never tell that no file was chosen, so the button stays on.
-    final bytes = await ref.read(phoneFilesProvider).choose();
-    if (bytes == null || !mounted || _busy) return;
-    setState(() {
-      _busy = true;
-      _problem = null;
-    });
-    // Reading a big copy holds the screen, so first show that it has begun.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     String? problem;
     try {
-      await _restore(bytes, l10n);
+      // Some browsers never tell that no file was chosen: the button stays on.
+      final bytes = await ref.read(phoneFilesProvider).choose();
+      if (bytes == null || !mounted || _busy) return;
+      setState(() {
+        _busy = true;
+        _problem = null;
+      });
+      // Reading a big copy holds the screen, so first show that it has begun.
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) await _restore(bytes, l10n);
     } on DamagedBackupException {
       problem = l10n.errorBackupDamaged;
     } on NewerBackupException {
       problem = l10n.errorBackupNewer;
     } on FarmOnServerException {
       problem = l10n.settingsRestoreConnected;
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack),
+      );
+      problem = l10n.errorUnknown;
     }
     if (!mounted) return;
     setState(() {

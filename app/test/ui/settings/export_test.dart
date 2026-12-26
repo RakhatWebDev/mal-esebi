@@ -27,6 +27,7 @@ class _PhoneFiles implements PhoneFiles {
   /// What happens to the next files, the last one again and again.
   List<ShareOutcome?> outcomes = [ShareOutcome.shared];
   Uint8List? chosen;
+  bool canRead = true;
 
   @override
   Future<ShareOutcome> share({
@@ -42,7 +43,8 @@ class _PhoneFiles implements PhoneFiles {
   }
 
   @override
-  Future<Uint8List?> choose() async => chosen;
+  Future<Uint8List?> choose() async =>
+      canRead ? chosen : throw StateError('not downloaded yet');
 }
 
 /// A phone that takes its time.
@@ -252,6 +254,27 @@ void main() {
       await pressText(tester, l10n.settingsRestoreAction);
       expect(find.text(l10n.errorBackupNewer), findsNothing);
       expect(await animals(), greaterThan(0));
+    });
+
+    testWidgets('says when the phone could not do it', (tester) async {
+      files
+        ..chosen = copy
+        ..canRead = false;
+      final backup = _SlowBackup(db);
+      await open(tester, backup: backup);
+      await pressText(tester, l10n.settingsRestore);
+      expect(tester.takeException(), isStateError);
+      expect(find.text(l10n.errorUnknown), findsOneWidget);
+
+      files.canRead = true;
+      await pressText(tester, l10n.settingsRestore);
+      await pressText(tester, l10n.settingsRestoreAction);
+      expect(find.text(l10n.errorUnknown), findsNothing);
+      backup.waiting.completeError(StateError('no space'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isStateError);
+      expect(find.text(l10n.errorUnknown), findsOneWidget);
+      expect(find.text(l10n.settingsRestore), findsOneWidget);
     });
 
     testWidgets('is refused when the farm got to the server meanwhile', (
