@@ -1114,6 +1114,7 @@
   "@errorJoinCode": {
     "description": "Form error"
   },
+<<<<<<< HEAD
   "errorBackupDamaged": "Это не копия «Мал есебі» или файл испорчен. Записи в телефоне не изменились.",
   "@errorBackupDamaged": {
     "description": "Выбран не тот файл для восстановления"
@@ -1122,6 +1123,8 @@
   "@errorBackupNewer": {
     "description": "Копия с телефона, где приложение новее"
   },
+=======
+>>>>>>> origin/main
   "errorRecoveryKey": "Ключ не подошёл. Проверьте, все ли знаки вписаны.",
   "@errorRecoveryKey": {
     "description": "Form error"
