@@ -8,7 +8,6 @@ import 'package:app/data/local/local_farm.dart';
 import 'package:app/data/local/rows.dart';
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/repositories/animal_repository.dart';
-import 'package:app/data/repositories/weighing_repository.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/sync/farm_sync.dart';

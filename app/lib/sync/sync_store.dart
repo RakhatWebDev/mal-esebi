@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../data/local/rows.dart';
 import '../data/schema/app_database.dart';
 import '../domain/models/models.dart';
+import 'unsent_changes.dart';
 
 /// The queue of changes and the farm it belongs to.
 typedef SyncQueue = ({
@@ -127,117 +128,87 @@ class SyncStore {
   ///
   /// False when the farm of this phone has changed since then. The answer is
   /// dropped, and a new request is needed.
-  Future<bool> savePage(SyncState asked, PullResponse page) => _db.transaction(
-    () async {
-      if (!_isSame(asked, await phone())) return false;
-
-      final unsent = await _unsent([
-        page.farm.id,
-        for (final row in page.animals) row.id,
-        for (final row in page.weighings) row.id,
-        for (final row in page.photos) row.id,
-      ]);
-      T merged<T>(
-        OpEntity entity,
-        String id,
-        T row,
-        Map<String, dynamic> Function() toJson,
-        T Function(Map<String, dynamic> json) fromJson,
-      ) {
-        final ops = unsent[(entity, id)];
-        return ops == null ? row : fromJson(_withChanges(toJson(), ops));
-      }
-
-      await _db.batch((batch) {
-        batch.insertAllOnConflictUpdate(_db.animals, [
-          for (final row in page.animals)
-            merged(
-              OpEntity.animals,
-              row.id,
-              row,
-              row.toJson,
-              Animal.fromJson,
-            ).toRow(),
-        ]);
-        batch.insertAllOnConflictUpdate(_db.weighings, [
-          for (final row in page.weighings)
-            merged(
-              OpEntity.weighings,
-              row.id,
-              row,
-              row.toJson,
-              Weighing.fromJson,
-            ).toRow(),
-        ]);
-        batch.insertAllOnConflictUpdate(_db.photos, [
-          for (final row in page.photos)
-            _photoRow(
-              merged(OpEntity.photos, row.id, row, row.toJson, Photo.fromJson),
-            ),
-        ]);
-      });
-
-      // These come with every page, so the screens are woken only by news.
-      final farm = merged(
-        OpEntity.farms,
-        page.farm.id,
-        page.farm,
-        page.farm.toJson,
-        Farm.fromJson,
-      );
-      if (farm != await _db.select(_db.farms).getSingleOrNull()) {
-        await _db.into(_db.farms).insertOnConflictUpdate(farm.toRow());
-      }
-      final members = await _db.select(_db.farmMembers).get();
-      if (!setEquals(members.toSet(), page.members.toSet())) {
-        await _db.delete(_db.farmMembers).go();
+  Future<bool> savePage(SyncState asked, PullResponse page) =>
+      _db.transaction(() async {
+        if (!_isSame(asked, await phone())) return false;
+        final unsent = await _unsentChanges(page);
         await _db.batch(
-          (batch) => batch.insertAll(_db.farmMembers, [
-            for (final member in page.members) _memberRow(member),
-          ]),
+          (batch) => batch
+            ..insertAllOnConflictUpdate(_db.animals, [
+              for (final row in page.animals) unsent.animal(row).toRow(),
+            ])
+            ..insertAllOnConflictUpdate(_db.weighings, [
+              for (final row in page.weighings) unsent.weighing(row).toRow(),
+            ])
+            ..insertAllOnConflictUpdate(_db.photos, [
+              for (final row in page.photos) _photoRow(unsent.photo(row)),
+            ]),
         );
-      }
-      if (page.hayConfig case final row?) {
-        final hay = merged(
-          OpEntity.hayConfig,
-          row.farmId,
-          row,
-          row.toJson,
-          HayConfig.fromJson,
-        );
-        await _db.into(_db.hayConfigs).insertOnConflictUpdate(hay.toRow());
-      }
-
-      await _db
-          .update(_db.syncStates)
-          .write(
-            SyncStatesCompanion(
-              serverSeq: Value(page.serverSeq),
-              lastSyncAt: page.hasMore ? const Value.absent() : Value(_now()),
-            ),
-          );
-      return true;
-    },
-  );
+        if (page.hayConfig case final row?) {
+          await _db
+              .into(_db.hayConfigs)
+              .insertOnConflictUpdate(unsent.hayConfig(row).toRow());
+        }
+        await _saveFarm(unsent.farm(page.farm));
+        await _saveMembers(page.members);
+        await _db
+            .update(_db.syncStates)
+            .write(
+              SyncStatesCompanion(
+                serverSeq: Value(page.serverSeq),
+                lastSyncAt: page.hasMore ? const Value.absent() : Value(_now()),
+              ),
+            );
+        return true;
+      });
 
   bool _isSame(SyncState asked, SyncState phone) =>
       asked.farmId == phone.farmId &&
       asked.userId == phone.userId &&
       asked.serverSeq == phone.serverSeq;
 
-  Future<Map<(OpEntity, String), List<Op>>> _unsent(List<String> ids) async {
-    final ops =
+  Future<UnsentChanges> _unsentChanges(PullResponse page) async =>
+      UnsentChanges(
         await (_db.select(_db.ops)
-              ..where((op) => op.entityId.isIn(ids))
+              ..where(
+                (op) => op.entityId.isIn([
+                  page.farm.id,
+                  for (final row in page.animals) row.id,
+                  for (final row in page.weighings) row.id,
+                  for (final row in page.photos) row.id,
+                ]),
+              )
               ..orderBy([(op) => OrderingTerm.asc(op.seq)]))
-            .get();
-    final byRow = <(OpEntity, String), List<Op>>{};
-    for (final op in ops) {
-      (byRow[(op.entity, op.entityId)] ??= []).add(op);
-    }
-    return byRow;
+            .get(),
+      );
+
+  // The farm and its people come with every page. They are written only when
+  // they are different, so that the screens do not draw themselves in vain.
+
+  Future<void> _saveFarm(Farm farm) async {
+    if (farm == await _db.select(_db.farms).getSingleOrNull()) return;
+    await _db.into(_db.farms).insertOnConflictUpdate(farm.toRow());
   }
 
+  Future<void> _saveMembers(List<FarmMember> members) async {
+    final before = await _db.select(_db.farmMembers).get();
+    if (setEquals(before.toSet(), members.toSet())) return;
+    await _db.delete(_db.farmMembers).go();
+    await _db.batch(
+      (batch) => batch.insertAll(_db.farmMembers, [
+        for (final member in members)
+          FarmMembersCompanion(
+            farmId: Value(member.farmId),
+            userId: Value(member.userId),
+            role: Value(member.role),
+            displayName: Value(member.displayName),
+            createdAt: Value(member.createdAt),
+          ),
+      ]),
+    );
+  }
+
+  /// Without `localPath`: the server does not know it, so it stays as it is.
   PhotosCompanion _photoRow(Photo photo) => PhotosCompanion(
     id: Value(photo.id),
     farmId: Value(photo.farmId),
@@ -248,45 +219,5 @@ class SyncStore {
     width: Value(photo.width),
     height: Value(photo.height),
     deletedAt: Value(photo.deletedAt),
-    // The server knows nothing about localPath, so it is left as it is.
   );
-
-  FarmMembersCompanion _memberRow(FarmMember member) => FarmMembersCompanion(
-    farmId: Value(member.farmId),
-    userId: Value(member.userId),
-    role: Value(member.role),
-    displayName: Value(member.displayName),
-    createdAt: Value(member.createdAt),
-  );
-}
-
-/// [row] of the server with [ops] of this phone made again over it.
-///
-/// A changed field gets the later of the two times: the next change on this
-/// phone has to win over both values, also when the clock is behind.
-Map<String, dynamic> _withChanges(Map<String, dynamic> row, List<Op> ops) {
-  final merged = {...row};
-  final times = {...?merged['field_ts'] as Map<String, dynamic>?};
-  void touch(String field, DateTime at) {
-    final last = times[field] as String?;
-    if (last == null || at.isAfter(DateTime.parse(last))) {
-      times[field] = at.toUtc().toIso8601String();
-    }
-  }
-
-  for (final op in ops) {
-    for (final MapEntry(key: field, :value) in op.patch.entries) {
-      if (value is Map<String, dynamic>) {
-        // Settings, norms: a patch has only the changed ones.
-        merged[field] = {...?merged[field] as Map<String, dynamic>?, ...value};
-        for (final name in value.keys) {
-          touch('$field.$name', op.clientTs);
-        }
-      } else {
-        merged[field] = value;
-        touch(field, op.clientTs);
-      }
-    }
-  }
-  return {...merged, 'field_ts': times};
 }
