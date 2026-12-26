@@ -1854,6 +1854,14 @@
   "@openSlowHint": {
     "description": "What to do while the database opens slowly"
   },
+  "oldAppTitle": "Обновите приложение",
+  "@oldAppTitle": {
+    "description": "A newer version of the app has saved the records"
+  },
+  "oldAppHint": "Записи сохранила более новая версия приложения, они не пропали. Закройте приложение и откройте снова, когда есть интернет. Если не поможет, установите новую версию.",
+  "@oldAppHint": {
+    "description": "What to do when a newer version of the app has saved the records"
+  },
   "noStorageTitle": "Здесь записи не сохранятся",
   "@noStorageTitle": {
     "description": "The browser cannot store data"

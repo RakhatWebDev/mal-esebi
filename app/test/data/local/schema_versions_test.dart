@@ -98,6 +98,22 @@ void main() {
     });
   }
 
+  test('an old app does not touch the database of a newer one', () async {
+    late int Function() version;
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.userVersion = 1000;
+          version = () => raw.userVersion;
+        },
+      ),
+    );
+    await expectLater(db.select(db.animals).get(), throwsStateError);
+    expect(db.savedByNewerApp, isTrue);
+    expect(version(), 1000);
+    await db.close().catchError((_) {});
+  });
+
   test('what was saved in version 1 stays', () async {
     final db = _phone(
       from: 1,
