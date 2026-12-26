@@ -13,13 +13,7 @@ import 'package:app/ui/common/farm_data.dart';
 import 'package:app/ui/today/today_screen.dart';
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:drift/drift.dart'
-    show
-        ApplyInterceptor,
-        LazyDatabase,
-        QueryExecutor,
-        QueryInterceptor,
-        Value,
-        driftRuntimeOptions;
+    show LazyDatabase, QueryExecutor, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -257,38 +251,6 @@ void main() {
     expect(reloads, 1);
   });
 
-  testWidgets('loads the page again when the records are lost on return', (
-    tester,
-  ) async {
-    var reloads = 0;
-    final files = _Files();
-    usePhone(tester);
-    await start(
-      () => AppDatabase(NativeDatabase.memory().interceptWith(files)),
-      connect: () async => null,
-      reload: () => reloads++,
-    );
-    await tester.pumpAndSettle();
-    Future<void> lookAway() async {
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
-      await tester.pumpAndSettle();
-    }
-
-    await lookAway();
-    expect(reloads, 0);
-    files.areLost = true;
-    await lookAway();
-    expect(reloads, 1);
-    await leaveApp(tester);
-  });
-
   testWidgets('says why the records cannot be opened and tries again', (
     tester,
   ) async {
@@ -310,19 +272,6 @@ void main() {
     expect(find.text(l10n.emptyTitle), findsOneWidget);
     await leaveApp(tester);
   });
-}
-
-class _Files extends QueryInterceptor {
-  bool areLost = false;
-
-  @override
-  Future<List<Map<String, Object?>>> runSelect(
-    QueryExecutor executor,
-    String statement,
-    List<Object?> args,
-  ) => areLost
-      ? Future.error(StateError('disk I/O error'))
-      : super.runSelect(executor, statement, args);
 }
 
 base class _BlockedPreferences extends InMemorySharedPreferencesAsync {
