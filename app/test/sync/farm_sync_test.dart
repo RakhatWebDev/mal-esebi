@@ -4,7 +4,6 @@ import 'dart:collection';
 import 'package:app/data/local/local_farm.dart';
 import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/data/schema/app_database.dart';
-import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/sync/farm_sync.dart';
 import 'package:app/sync/sync_api.dart';
@@ -14,6 +13,8 @@ import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'status_text.dart';
 
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
@@ -258,10 +259,8 @@ void main() {
   group('every minute on the screen', () {
     onPhone('brings the changes of other phones', (phone) {
       phone.server.requests.clear();
-      phone
-        ..wakeUps.add(WakeUp.minute)
-        ..settle();
-      expect(phone.server.requests, ['pull 1']);
+      phone.lookAtScreen(const Duration(minutes: 2));
+      expect(phone.server.requests, ['pull 1', 'pull 1']);
     });
 
     onPhone('tries to send even when the pause is long', (phone) {
@@ -270,9 +269,7 @@ void main() {
         ..addAnimal('0412')
         ..wait(const Duration(minutes: 30));
       phone.server.error = null;
-      phone
-        ..wakeUps.add(WakeUp.minute)
-        ..settle();
+      phone.lookAtScreen(const Duration(minutes: 1));
       expect(phone.status, 'saved');
     });
   });
@@ -295,11 +292,7 @@ void main() {
         ..addAnimal('0412')
         ..wait(const Duration(seconds: 1));
       phone.statuses.clear();
-      for (var minute = 0; minute < 10; minute++) {
-        phone
-          ..wait(const Duration(minutes: 1))
-          ..wakeUps.add(WakeUp.minute);
-      }
+      phone.lookAtScreen(const Duration(minutes: 10));
       expect(phone.statuses, isEmpty);
       expect(phone.status, 'offline 1');
     });
@@ -338,7 +331,7 @@ void main() {
     onPhone('a new listener gets the present one', (phone) {
       String? seen;
       final listening = phone.sync.watchStatus().listen(
-        (status) => seen = _text(status),
+        (status) => seen = statusText(status),
       );
       phone.settle();
       expect(seen, 'saved');
@@ -362,8 +355,7 @@ void main() {
       phone.server.refuses = {'0412'};
       phone.addAnimal('0412');
       phone.server.refuses = {};
-      unawaited(phone.sync.retryFailed());
-      phone.settle();
+      phone.tapRetry();
       expect(phone.server.taken, ['0412']);
       expect(phone.failed, isEmpty);
       expect(phone.status, 'saved');
@@ -376,36 +368,31 @@ void main() {
       phone.server.error = const _NoNetwork();
       phone.addAnimals(250);
       phone.server
-        ..error = const NotAMemberException()
+        ..error = null
+        ..isMember = false
         ..requests.clear();
       phone.wait(const Duration(seconds: 5));
-      expect(phone.server.requests, hasLength(1));
+      expect(phone.server.requests, hasLength(3)); // Two parts and a pull.
       expect(phone.status, 'saved, failed 250');
       expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
       expect(phone.animals, 250);
-      for (var minute = 0; minute < 60; minute++) {
-        phone
-          ..wait(const Duration(minutes: 1))
-          ..wakeUps.add(WakeUp.minute);
-      }
-      expect(phone.server.requests, hasLength(1));
+      phone.lookAtScreen(const Duration(hours: 1));
+      expect(phone.server.requests, hasLength(3));
     });
 
     onPhone('keeps the records also when nothing waited', (phone) {
       phone.addAnimal('0412');
       phone.server
-        ..error = const NotAMemberException()
+        ..isMember = false
         ..requests.clear();
-      phone
-        ..wakeUps.add(WakeUp.minute)
-        ..wait(const Duration(hours: 1));
-      expect(phone.server.requests, hasLength(1));
+      phone.lookAtScreen(const Duration(hours: 1));
+      expect(phone.server.requests, ['pull 1']);
       expect(phone.status, 'saved');
       expect(phone.animals, 1);
     });
 
     onPhone('a new record is refused as well', (phone) {
-      phone.server.error = const NotAMemberException();
+      phone.server.isMember = false;
       phone
         ..tapSend()
         ..addAnimal('0412');
@@ -413,22 +400,32 @@ void main() {
     });
 
     onPhone('can come back', (phone) {
-      phone.server.error = const NotAMemberException();
+      phone.server.isMember = false;
       phone.addAnimal('0412');
-      phone.server.error = null;
+      phone.server.isMember = true;
       phone
         ..tapSend()
-        ..settle();
-      unawaited(phone.sync.retryFailed());
-      phone.settle();
+        ..tapRetry();
       expect(phone.server.taken, ['0412']);
       expect(phone.status, 'saved');
       phone.server.requests.clear();
-      phone
-        ..wakeUps.add(WakeUp.minute)
-        ..settle();
+      phone.lookAtScreen(const Duration(minutes: 1));
       expect(phone.server.requests, ['pull 1']);
     });
+  });
+
+  onPhone('a phone that the server does not know any more keeps the '
+      'records', (phone) {
+    phone.server.error = const NotAMemberException();
+    phone
+      ..addAnimals(250)
+      ..addAnimal('0412');
+    expect(phone.status, 'saved, failed 251');
+    expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
+    expect(phone.animals, 251);
+    phone.server.requests.clear();
+    phone.lookAtScreen(const Duration(hours: 1));
+    expect(phone.server.requests, isEmpty);
   });
 
   group('an error in the program', () {
@@ -466,12 +463,6 @@ void main() {
   );
 }
 
-String _text(SyncStatus status) => [
-  status.phase.name,
-  if (status.pending > 0) ' ${status.pending}',
-  if (status.failed > 0) ', failed ${status.failed}',
-].join();
-
 class _NoNetwork implements Exception {
   const _NoNetwork();
 }
@@ -505,7 +496,9 @@ class _Phone {
 
   void open() {
     _watching.addAll([
-      sync.watchStatus().listen((value) => statuses.add(status = _text(value))),
+      sync.watchStatus().listen(
+        (value) => statuses.add(status = statusText(value)),
+      ),
       sync.watchFailed().listen((ops) => failed = ops),
     ]);
     settle();
@@ -587,6 +580,20 @@ class _Phone {
     settle();
   }
 
+  void tapRetry() {
+    unawaited(sync.retryFailed());
+    settle();
+  }
+
+  /// The app stays open for [duration].
+  void lookAtScreen(Duration duration) {
+    for (var minute = 0; minute < duration.inMinutes; minute++) {
+      wait(const Duration(minutes: 1));
+      wakeUps.add(WakeUp.minute);
+      settle();
+    }
+  }
+
   int get animals {
     late int count;
     unawaited(_db.animals.count().getSingle().then((n) => count = n));
@@ -620,6 +627,7 @@ class _Server implements SyncApi {
   /// `server_seq` of the next pages. Then all answers are the last ones.
   final pages = Queue<int>();
   Object? error;
+  bool isMember = true;
   Duration answersIn = Duration.zero;
 
   /// The server does its work, but the phone does not get the answer.
@@ -638,12 +646,10 @@ class _Server implements SyncApi {
     () async => PushResponse(
       results: [
         for (final op in request.ops)
-          if (refuses.contains(op.patch['tag']))
-            OpResult(
-              opId: op.opId,
-              outcome: OpOutcome.rejected,
-              error: OpErrorCode.invalid,
-            )
+          if (!isMember)
+            _refuse(op, OpErrorCode.forbidden)
+          else if (refuses.contains(op.patch['tag']))
+            _refuse(op, OpErrorCode.invalid)
           else if (_done.add(op.opId))
             _take(op)
           else
@@ -651,6 +657,9 @@ class _Server implements SyncApi {
       ],
     ),
   );
+
+  OpResult _refuse(Op op, OpErrorCode error) =>
+      OpResult(opId: op.opId, outcome: OpOutcome.rejected, error: error);
 
   OpResult _take(Op op) {
     taken.add(op.patch['tag'] as String);
@@ -660,6 +669,7 @@ class _Server implements SyncApi {
   @override
   Future<PullResponse> pull(PullRequest request) =>
       _answer('pull ${request.since}', () async {
+        if (!isMember) throw const NotAMemberException();
         final seq = pages.isEmpty
             ? (request.since == 0 ? 1 : request.since)
             : pages.removeFirst();

@@ -54,8 +54,14 @@ class CheckedSyncApi implements SyncApi {
   }
 
   @override
-  Future<PullResponse> pull(PullRequest request) async =>
-      PullResponse.fromJson(await pullJson(request));
+  Future<PullResponse> pull(PullRequest request) async {
+    try {
+      return PullResponse.fromJson(await pullJson(request));
+    } on FunctionException {
+      // Throws what the app gets.
+      return unchecked.pull(request);
+    }
+  }
 
   /// The answer as the server wrote it.
   Future<Map<String, dynamic>> pullJson(PullRequest request) async {
