@@ -64,6 +64,10 @@ class AppDatabase extends _$AppDatabase {
             columnTransformer: {hayConfigs.frostPercent: const Constant(0)},
           ),
         );
+        // The old app dropped the new fields from the rows it had pulled, and
+        // the server does not send a row twice. So all of them are pulled again.
+        await update(syncStates)
+            .write(const SyncStatesCompanion(serverSeq: Value(0)));
       }
     },
   );

@@ -72,6 +72,8 @@ INSERT INTO hay_config (farm_id, days_on_hay, stock_t, norms, field_ts)
   VALUES ('f1', 200, 900.5, '{"cow":11,"bull":16,"heifer":7,"steer":6,"calf":3,"sheep":1.8}', '{}');
 INSERT INTO ops (op_id, entity, entity_id, patch, client_ts, device_id, status)
   VALUES ('o1', 'animals', 'a1', '{"notes":"x"}', '2026-12-25T03:14:00.000Z', 'd1', 'pending');
+INSERT INTO sync_state (id, device_id, farm_id, user_id, server_seq)
+  VALUES (1, 'd1', 'f1', 'u1', 57);
 ''',
     );
     addTearDown(db.close);
@@ -104,5 +106,18 @@ INSERT INTO ops (op_id, entity, entity_id, patch, client_ts, device_id, status)
       ),
     );
     expect((await db.select(db.ops).getSingle()).patch, {'notes': 'x'});
+    final sync = await db.select(db.syncStates).getSingle();
+    expect((sync.deviceId, sync.farmId, sync.userId), ('d1', 'f1', 'u1'));
+  });
+
+  test('a phone that learned new fields asks for every row again', () async {
+    final db = _phone(
+      from: 1,
+      rows:
+          'INSERT INTO sync_state (id, device_id, farm_id, user_id, server_seq) '
+          "VALUES (1, 'd1', 'f1', 'u1', 57)",
+    );
+    addTearDown(db.close);
+    expect((await db.select(db.syncStates).getSingle()).serverSeq, 0);
   });
 }
