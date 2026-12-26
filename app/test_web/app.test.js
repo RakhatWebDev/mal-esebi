@@ -453,6 +453,37 @@ test('the herd is opened again when only a part of the program was copied', asyn
   await addExamples(page);
 });
 
+/**
+ * An iPhone may take the memory for drawing from an app that nobody looks at.
+ * `losePicture` does the same.
+ */
+const canLosePicture = () => {
+  // Flutter draws in another way in Safari, right on the canvases of the page.
+  Object.defineProperty(navigator, 'vendor', {value: 'Apple Computer, Inc.'});
+  const contexts = new Set();
+  const {getContext} = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+    const context = getContext.call(this, kind, ...args);
+    if (kind.startsWith('webgl')) contexts.add(context);
+    return context;
+  };
+  window.losePicture = () => {
+    for (const context of contexts) context.getExtension('WEBGL_lose_context').loseContext();
+  };
+};
+
+test('the app is drawn again when the browser has lost the picture', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLosePicture);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.waitForTimeout(1000);
+  const picture = await page.screenshot();
+  await page.evaluate(() => losePicture());
+
+  await page.waitForTimeout(1000);
+  assert.ok((await page.screenshot()).equals(picture), 'the screen must be the same');
+});
+
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
 // true in an app from the Home Screen.
 test('only the browser of an iPhone sends to the Home Screen', async (t) => {
