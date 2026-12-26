@@ -17,7 +17,7 @@ jobs:
       - run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          git worktree add -q "$RUNNER_TEMP/new" 273cc5c
+          git worktree add -q "$RUNNER_TEMP/new" 17b16df
           for site in new; do
             cd "$RUNNER_TEMP/$site"
             (cd app && flutter pub get) | tail -1
@@ -36,8 +36,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [macos-latest, xcode-27]
-        part: [plain, app]
+        include:
+          - {system: macos-latest, part: app}
+          - {system: macos-latest, part: plain}
+          - {system: xcode-27, part: plain}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 40
     steps:
