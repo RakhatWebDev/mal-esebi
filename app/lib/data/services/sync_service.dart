@@ -19,6 +19,10 @@ enum SyncPhase {
   /// The farm is not on the server yet: data is only on this phone.
   localOnly,
 
+  /// The server does not let this person into the farm any more, because the
+  /// owner has removed them. The records stay on this phone.
+  removed,
+
   /// Everything is on the server.
   saved,
 

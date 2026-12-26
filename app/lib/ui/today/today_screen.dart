@@ -27,7 +27,7 @@ class TodayScreen extends ConsumerWidget {
     final hay = ref.watch(hayConfigProvider).value;
     final pending = switch (ref.watch(syncStatusProvider).value) {
       // Nothing is sent before the farm is on the server, so promise nothing.
-      null || SyncStatus(phase: SyncPhase.localOnly) => 0,
+      null || SyncStatus(phase: SyncPhase.localOnly || SyncPhase.removed) => 0,
       SyncStatus(:final pending) => pending,
     };
     return AppPage(

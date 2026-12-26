@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
-import 'package:app/domain/models/models.dart';
 import 'package:app/start.dart';
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:drift/native.dart';
@@ -21,6 +21,9 @@ import '../ui/pump_app.dart';
 /// There is one screen for all phones of a test, so [open] puts the app of this
 /// phone in the place of the other one.
 class Phone {
+  Phone(this._tester);
+
+  final WidgetTester _tester;
   final _db = AppDatabase(NativeDatabase.memory());
   final _preferences = InMemorySharedPreferencesAsync.empty();
 
@@ -36,28 +39,40 @@ class Phone {
     ),
   );
 
-  Future<Farm> get farm => _db.select(_db.farms).getSingle();
-
-  Future<void> open(WidgetTester tester) async {
-    usePhone(tester);
-    await tester.pumpWidget(const SizedBox());
+  Future<void> open() async {
+    usePhone(_tester);
+    // Tests with a real network do not take the size from the view.
+    await _tester.binding.setSurfaceSize(iPhonePro);
+    await _tester.pumpWidget(const SizedBox());
     SharedPreferencesAsyncPlatform.instance = _preferences;
     ConnectivityPlatform.instance = FakeConnectivity();
     await start(() => _db, connect: () async => auth);
-    await tester.pumpAndSettle();
+    await _tester.pumpAndSettle();
   }
 
-  Future<void> dispose() => _db.close();
+  /// Waits until the server has taken every change made on this phone.
+  Future<void> waitUntilSent() => waitUntil(
+    _tester,
+    'all changes are on the server',
+    () async => (await _db.select(_db.ops).get()).isEmpty,
+  );
+
+  Future<void> dispose() async {
+    // The database never closes while an app on the screen reads from it.
+    await _tester.pumpWidget(const SizedBox());
+    await _tester.binding.setSurfaceSize(null);
+    await _db.close();
+  }
 }
 
 /// Shows frames until the server has answered and [isDone].
 Future<void> waitUntil(
   WidgetTester tester,
   String reason,
-  bool Function() isDone,
+  FutureOr<bool> Function() isDone,
 ) async {
   final end = DateTime.now().add(const Duration(seconds: 15));
-  while (!isDone()) {
+  while (!await isDone()) {
     if (DateTime.now().isAfter(end)) fail('Waited in vain: $reason');
     await tester.pump(const Duration(milliseconds: 50));
   }

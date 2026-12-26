@@ -512,9 +512,18 @@ class FakeFarmMembership implements FarmMembership {
   }
 
   @override
-  Future<Farm?> join(String code, {String? displayName}) async {
+  Future<Farm?> join(
+    String code, {
+    String? displayName,
+    bool forgetRefused = false,
+  }) async {
     await _request();
     if (_clean(code) != FakeFarmMembership.code) return null;
+    final refused = _f.sync._failed.length;
+    if (_userId != null && refused > 0 && !forgetRefused) {
+      throw RefusedChangesException(refused);
+    }
+    _f.sync.failed = const [];
     _enter(_other, MemberRole.worker, displayName);
     return _f._farm;
   }

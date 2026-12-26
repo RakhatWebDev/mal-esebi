@@ -248,19 +248,18 @@ void main() {
       expect(toneOf(tester, l10n.todayPending(3)), TaskTone.quiet);
     });
 
-    testWidgets('are not promised to be sent while there is no server', (
-      tester,
-    ) async {
-      final farm = FakeFarm(now: () => noon);
-      await farm.addAnimal('1');
-      farm.sync.status = const SyncStatus(
-        phase: SyncPhase.localOnly,
-        pending: 3,
-      );
-      await pumpApp(tester, farm: farm);
-      expect(find.text(l10n.todayTotal), findsOneWidget);
-      expect(find.text(l10n.todayPending(3)), findsNothing);
-    });
+    for (final phase in [SyncPhase.localOnly, SyncPhase.removed]) {
+      testWidgets('are not promised to be sent when ${phase.name}', (
+        tester,
+      ) async {
+        final farm = FakeFarm(now: () => noon);
+        await farm.addAnimal('1');
+        farm.sync.status = SyncStatus(phase: phase, pending: 3);
+        await pumpApp(tester, farm: farm);
+        expect(find.text(l10n.todayTotal), findsOneWidget);
+        expect(find.text(l10n.todayPending(3)), findsNothing);
+      });
+    }
   });
 
   group('examples', () {

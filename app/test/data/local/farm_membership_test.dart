@@ -231,37 +231,59 @@ void main() {
           );
     }
 
+    /// The server refuses everything from a person who was removed.
+    Future<void> refuseAll() => db
+        .update(db.ops)
+        .write(
+          OpsCompanion(
+            status: const Value(OpStatus.failed),
+            error: Value(OpErrorCode.forbidden.code),
+          ),
+        );
+
     test('a removed worker comes back with everything not sent', () async {
       await syncedFarm(_ownersFarm.id);
       await local.hay.setStock(9);
+      await refuseAll();
       await membership.join('TEST22');
       expect((await farm()).joinCode, 'TEST22');
       expect((await phone()).serverSeq, 0);
       expect(await local.animals.watchHerd().first, hasLength(1));
       expect((await local.hay.watch().first).stockT, 9);
-      expect(await ops(), hasLength(1));
+      // The server takes it now.
+      final op = (await ops()).single;
+      expect((op.status, op.error), (OpStatus.pending, null));
     });
 
     test('another farm does not get the herd of the first', () async {
       await syncedFarm(newId());
-      await db
-          .into(db.ops)
-          .insert(
-            OpsCompanion.insert(
-              opId: newId(),
-              entity: OpEntity.animals,
-              entityId: newId(),
-              patch: const {'notes': 'x'},
-              clientTs: DateTime.utc(2026),
-              deviceId: 'phone',
-              status: OpStatus.failed,
-            ),
-          );
       await membership.join('TEST22');
       expect(await owners(), {_ownersFarm.id});
       expect(await db.select(db.animals).get(), isEmpty);
       expect(await db.select(db.weighings).get(), isEmpty);
       expect((await local.hay.watch().first).stockT, 0);
+    });
+
+    test('refused changes are lost only when the person agrees', () async {
+      final first = newId();
+      await syncedFarm(first);
+      await addAnimal2();
+      await local.hay.setStock(9);
+      await refuseAll();
+      await expectLater(
+        membership.join('TEST22'),
+        throwsA(
+          isA<RefusedChangesException>().having((e) => e.count, 'count', 2),
+        ),
+      );
+      expect(await owners(), {first});
+      expect(await local.animals.watchHerd().first, hasLength(2));
+      expect(await ops(), hasLength(2));
+      expect((await phone()).serverSeq, 40);
+
+      expect(await membership.join('TEST22', forgetRefused: true), _ownersFarm);
+      expect(await owners(), {_ownersFarm.id});
+      expect(await db.select(db.animals).get(), isEmpty);
       expect(await ops(), isEmpty);
     });
 
@@ -269,7 +291,10 @@ void main() {
       final first = newId();
       await syncedFarm(first);
       await addAnimal2();
-      await expectLater(membership.join('TEST22'), throwsA(isA<AuthFailure>()));
+      await expectLater(
+        membership.join('TEST22', forgetRefused: true),
+        throwsA(isA<AuthFailure>()),
+      );
       expect(await owners(), {first});
       expect(await ops(), hasLength(1));
       expect((await phone()).serverSeq, 40);
