@@ -141,6 +141,8 @@ export class Merge {
       row = newRow({
         id: op.entity_id,
         farm_id: this.sender.farmId,
+        tag_temp: false,
+        old_tags: [],
         birth_approx: false,
         is_example: false,
         tag_conflict: false,
@@ -154,7 +156,7 @@ export class Merge {
     this.mergeFields(row, op);
     set(row, "updated_at", this.sender.now);
     set(row, "updated_by", this.sender.userId);
-    if ("tag" in patch || "deleted_at" in patch) {
+    if ("tag" in patch || "left_date" in patch || "deleted_at" in patch) {
       if (oldTag) this.tags.add(oldTag);
       this.tags.add(row.values.tag as string);
     }

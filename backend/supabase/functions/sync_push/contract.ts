@@ -34,6 +34,8 @@ const integer = (min: number, max = Infinity): Check =>
 const boolean: Check = (value) => typeof value === "boolean";
 const nullable = (check: Check): Check => (value) =>
   value === null || check(value);
+const listOf = (check: Check): Check => (value) =>
+  Array.isArray(value) && value.every(check);
 
 /** At least one field, none that is unknown, all of `required`. */
 const object =
@@ -50,6 +52,7 @@ const day = matches(/^\d{4}-\d{2}-\d{2}$/);
 const instant = matches(
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/,
 );
+const tag = matches(/^\S(.{0,38}\S)?$/u);
 const kg = number((n) => n > 0 && n < 1500);
 const positive = number((n) => n > 0);
 const share = number((n) => n >= 0 && n <= 1);
@@ -67,16 +70,25 @@ const farm = object({
 });
 
 const animal = object({
-  tag: matches(/^\S(.{0,38}\S)?$/u),
+  tag,
+  tag_temp: boolean,
+  old_tags: listOf(tag),
   species: oneOf("cattle", "sheep"),
   sex: oneOf("f", "m"),
   breed: nullable(text()),
   birth_date: nullable(day),
   birth_approx: boolean,
   mother_tag: nullable(text()),
+  sire_tag: nullable(text()),
+  sire_no: nullable(text()),
   inzh: nullable(text()),
+  registered_date: nullable(day),
+  ibspr_no: nullable(text()),
+  due_date: nullable(day),
   purchase_date: nullable(day),
-  sale_date: nullable(day),
+  left_date: nullable(day),
+  left_reason: nullable(oneOf("sold", "slaughtered", "died", "lost")),
+  sale_price: nullable(integer(0, 2147483647)),
   breeding_status: nullable(text()),
   photo_id: nullable(id),
   avatar: nullable(text(0, 28000)),
@@ -84,6 +96,11 @@ const animal = object({
   is_example: boolean,
   deleted_at: instant,
 });
+
+/** An animal leaves the herd on some day for some reason, or has neither. */
+const leavesWithReason = (patch: Json): boolean =>
+  ("left_date" in patch) === ("left_reason" in patch) &&
+  (patch.left_date === null) === (patch.left_reason === null);
 
 const deletion = object({ deleted_at: instant });
 
@@ -132,7 +149,11 @@ const uploaded = object({ storage_path: text(1) });
 
 const hayConfig = object({
   days_on_hay: integer(0, 366),
+  feeding_from: nullable(day),
   stock_t: number((n) => n >= 0),
+  stock_date: nullable(day),
+  bale_kg: nullable(integer(1, 2000)),
+  frost_percent: integer(0, 100),
   norms: object({
     cow: norm,
     bull: norm,
@@ -145,7 +166,7 @@ const hayConfig = object({
 
 const patches: Record<Entity, (patch: Json) => boolean> = {
   farms: farm,
-  animals: animal,
+  animals: (patch) => animal(patch) && leavesWithReason(patch),
   weighings: (patch) => deletion(patch) || (weighing(patch) && hasRange(patch)),
   photos: (patch) => deletion(patch) || uploaded(patch) || photo(patch),
   hay_config: hayConfig,

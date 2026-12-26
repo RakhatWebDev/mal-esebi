@@ -152,18 +152,29 @@ void main() {
         'not_found',
         'applied',
         'applied',
+        'applied',
+        'applied',
+        'applied',
+        'not_found',
       ]);
 
       final page = await worker.pullAll();
-      final cow = page.animals.single;
-      expect(cow.tag, '0412');
+      final cow = page.animals.singleWhere((a) => a.sex == Sex.female);
+      expect((cow.tag, cow.tagTemp), ('0999', false));
+      expect(cow.oldTags, ['0412']);
       expect(cow.birthDate, CalendarDate(2021, 10, 25));
       expect(cow.birthApprox, isTrue);
       expect(cow.notes, 'Хромает, показать ветеринару');
       expect(cow.photoId, page.photos.single.id);
-      expect(cow.fieldTs['tag'], DateTime.utc(2026, 12, 25, 3, 10));
+      expect(cow.fieldTs['sex'], DateTime.utc(2026, 12, 25, 3, 10));
       expect(cow.fieldTs['notes'], DateTime.utc(2026, 12, 25, 3, 14));
       expect(cow.updatedBy, ownerClient.auth.currentUser!.id);
+      final calf = page.animals.singleWhere((a) => a.sex == Sex.male);
+      expect((calf.tag, calf.tagTemp), ('0517', false));
+      expect(calf.oldTags, isEmpty);
+      expect((calf.sireTag, calf.sireNo), ('Батыр', '398000123'));
+      expect(calf.inzh, 'KZL112345678');
+      expect(calf.registeredDate, CalendarDate(2026, 12, 25));
       final weighing = page.weighings.single;
       expect(weighing.toJson(), {
         ...request.ops[1].patch,
@@ -173,8 +184,18 @@ void main() {
         'created_by': ownerClient.auth.currentUser!.id,
       });
       expect(page.photos.single.width, 1600);
-      expect(page.hayConfig!.stockT, 900.5);
-      expect(page.hayConfig!.norms, const HayNorms(sheep: 1.8));
+      expect(
+        page.hayConfig!.copyWith(fieldTs: {}),
+        HayConfig(
+          farmId: farm.id,
+          stockT: 900.25,
+          stockDate: CalendarDate(2026, 12, 25),
+          feedingFrom: CalendarDate(2026, 11, 15),
+          baleKg: 250,
+          frostPercent: 10,
+          norms: const HayNorms(sheep: 1.8),
+        ),
+      );
       expect(page.farm.settings, const FarmSettings(heiferUntilMonths: 28));
     });
 
@@ -323,6 +344,31 @@ void main() {
       final animal = await owner.animal(id);
       expect(animal.deletedAt, _minutes(1));
       expect(animal.notes, 'later');
+    });
+
+    _inBothOrders('the day and the reason of leaving stay together', (
+      inOrder,
+    ) async {
+      final id = await addCow();
+      await inOrder([
+        () => owner.send([
+          owner.edit(id, const {
+            'left_date': '2026-12-02',
+            'left_reason': 'sold',
+            'sale_price': 450000,
+          }, at: _minutes(1)),
+        ]),
+        () => worker.send([
+          worker.edit(id, const {
+            'left_date': '2026-12-01',
+            'left_reason': 'died',
+          }, at: _minutes(2)),
+        ]),
+      ]);
+      final animal = await owner.animal(id);
+      expect(animal.leftDate, CalendarDate(2026, 12, 1));
+      expect(animal.leftReason, LeftReason.died);
+      expect(animal.salePrice, 450000);
     });
 
     test('a phone whose clock is ahead does not always win', () async {
@@ -557,6 +603,35 @@ void main() {
       expect(await conflicts(), {first: false, second: false});
     });
 
+    test('the mark goes when one leaves the herd and comes back '
+        'with it', () async {
+      final first = await addCow();
+      final second = await addCow();
+      await worker.send([
+        worker.edit(first, const {
+          'left_date': '2026-12-01',
+          'left_reason': 'sold',
+        }, at: _minutes(1)),
+      ]);
+      expect(await conflicts(), {first: false, second: false});
+      await worker.send([
+        worker.edit(first, const {
+          'left_date': null,
+          'left_reason': null,
+        }, at: _minutes(2)),
+      ]);
+      expect(await conflicts(), {first: true, second: true});
+    });
+
+    test('the tag of an animal that left can be given to another', () async {
+      final first = await addCow(const {
+        'left_date': '2026-12-01',
+        'left_reason': 'sold',
+      });
+      final second = await addCow();
+      expect(await conflicts(), {first: false, second: false});
+    });
+
     test('the mark reaches a phone that already has the animal', () async {
       final first = await addCow();
       final seen = (await owner.pullAll()).serverSeq;
@@ -786,6 +861,28 @@ void main() {
           {'photo_id': 'x'},
           {'avatar': 'x' * 28001},
           {'is_example': 0},
+          {'tag_temp': null},
+          {'old_tags': null},
+          {'old_tags': '0412'},
+          {
+            'old_tags': ['0412', ''],
+          },
+          {
+            'old_tags': [412],
+          },
+          {'registered_date': '2026-12'},
+          {'due_date': 4},
+          {'sale_price': -1},
+          {'sale_price': 0.5},
+          {'sale_price': 2147483648},
+          {'sale_date': '2026-12-01'},
+          {'left_date': '2026-12-01'},
+          {'left_date': null},
+          {'left_reason': 'sold'},
+          {'left_reason': null},
+          {'left_date': '2026-12-01', 'left_reason': null},
+          {'left_date': null, 'left_reason': 'sold'},
+          {'left_date': '2026-12-01', 'left_reason': 'gift'},
           {'deleted_at': null},
           {'deleted_at': '2026-12-01'},
           {'deleted_at': '2026-12-01T05:00:00'},
@@ -851,6 +948,13 @@ void main() {
           {'days_on_hay': 1.5},
           {'stock_t': -1},
           {'stock_t': null},
+          {'stock_date': '25.12.2026'},
+          {'feeding_from': true},
+          {'bale_kg': 0},
+          {'bale_kg': 2001},
+          {'bale_kg': 250.5},
+          {'frost_percent': 101},
+          {'frost_percent': null},
           {'norms': <String, num>{}},
           {
             'norms': {'cow': -1},

@@ -251,11 +251,14 @@ async function markConflicts(
   await db.query(
     `update public.animals a set tag_conflict = c.conflict
        from (
-         select id, deleted_at is null and count(*)
-                  filter (where deleted_at is null)
+         select id, in_herd and count(*) filter (where in_herd)
                   over (partition by tag) > 1 as conflict
-           from public.animals
-          where farm_id = $1 and tag = any($2::text[])
+           from (
+             select id, tag,
+                    deleted_at is null and left_date is null as in_herd
+               from public.animals
+              where farm_id = $1 and tag = any($2::text[])
+           ) same_tag
        ) c
       where a.id = c.id and a.tag_conflict <> c.conflict`,
     [sender.farmId, tags],
