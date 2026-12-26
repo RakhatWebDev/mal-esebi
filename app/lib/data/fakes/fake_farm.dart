@@ -493,6 +493,9 @@ class FakeFarmMembership implements FarmMembership {
   /// Whether the server has this farm under another account.
   bool isTaken = false;
 
+  /// Whether the server has the animals of this phone in another farm.
+  bool isHerdTaken = false;
+
   /// Requests that reached the server.
   int requests = 0;
 
@@ -553,6 +556,7 @@ class FakeFarmMembership implements FarmMembership {
   }) async {
     await _request();
     if (_clean(code) != FakeFarmMembership.code) return null;
+    if (isHerdTaken) throw const HerdTakenException();
     final refused = _f.sync._failed.length;
     if (_userId != null && refused > 0 && !forgetRefused) {
       throw RefusedChangesException(refused);
@@ -566,6 +570,7 @@ class FakeFarmMembership implements FarmMembership {
   Future<Farm?> restore(String key) async {
     await _request();
     if (_clean(key) != FakeFarmMembership.key) return null;
+    if (isHerdTaken) throw const HerdTakenException();
     _enter(_other, MemberRole.owner, null);
     return _f._farm;
   }

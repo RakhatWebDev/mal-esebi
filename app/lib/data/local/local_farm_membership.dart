@@ -36,6 +36,12 @@ class LocalFarmMembership implements FarmMembership {
       rethrow;
     }
     return _db.transaction(() async {
+      if ((await _farm()).id != registered.id) {
+        throw const AuthFailure(
+          AuthFailureKind.unknown,
+          'Another farm was opened from a backup before the answer',
+        );
+      }
       await _saveCode(registered.joinCode);
       await _signedIn(registered, MemberRole.owner, displayName);
       return _farm();
@@ -48,26 +54,37 @@ class LocalFarmMembership implements FarmMembership {
     String? displayName,
     bool forgetRefused = false,
   }) async {
-    final farm = await _auth.joinFarm(code, displayName: displayName);
-    if (farm != null) {
-      await _db.transaction(() async {
-        await _moveTo(farm, forgetRefused: forgetRefused);
-        await _signedIn(farm, MemberRole.worker, displayName);
-      });
-    }
+    final here = await _farm();
+    final obstacle = await _obstacle(forgetRefused: forgetRefused);
+    final farm = await _auth.joinFarm(
+      code,
+      displayName: displayName,
+      only: obstacle == null ? null : here.id,
+    );
+    if (farm == null) return null;
+    // The server has not let the person into another farm then.
+    if (obstacle != null && farm.id != here.id) throw obstacle;
+    await _db.transaction(() async {
+      await _moveTo(farm, forgetRefused: forgetRefused);
+      await _signedIn(farm, MemberRole.worker, displayName);
+    });
     return farm;
   }
 
   @override
   Future<Farm?> restore(String key) async {
-    final farm = (await _auth.useRecoveryKey(key)).firstOrNull;
-    if (farm != null) {
-      await _db.transaction(() async {
-        await _moveTo(farm);
-        await _signedIn(farm, null, null);
-      });
-    }
-    return farm;
+    final farms = await _auth.useRecoveryKey(key);
+    if (farms.isEmpty) return null;
+    return _db.transaction(() async {
+      final here = await _farm();
+      final farm = farms.firstWhere(
+        (farm) => farm.id == here.id,
+        orElse: () => farms.first,
+      );
+      await _moveTo(farm);
+      await _signedIn(farm, null, null);
+      return farm;
+    });
   }
 
   @override
@@ -140,16 +157,56 @@ class LocalFarmMembership implements FarmMembership {
       return;
     }
 
+    final obstacle = await _obstacle(forgetRefused: forgetRefused);
+    if (obstacle != null) throw obstacle;
     if (phone.userId == null) {
       await _takeAnimalsTo(farm);
     } else {
-      await _forgetAnimals(evenRefused: forgetRefused);
+      await _forgetAnimals();
     }
     await _db.delete(_db.farms).go();
     await _db.into(_db.farms).insert(farm.toRow());
     await _db.delete(_db.hayConfigs).go();
     await _db.into(_db.hayConfigs).insert(HayConfig(farmId: farm.id).toRow());
   }
+
+  /// Why this phone has to stay in its farm for now. Null when it can go to
+  /// another one.
+  Future<Exception?> _obstacle({required bool forgetRefused}) async {
+    final phone = await _db.select(_db.syncStates).getSingle();
+    final ops = await _db.select(_db.ops).get();
+    if (phone.userId == null) {
+      return await _isOnServer(ops) ? const HerdTakenException() : null;
+    }
+    if (ops.any((op) => op.status != OpStatus.failed)) {
+      // They go to the server by themselves in a minute.
+      return const AuthFailure(
+        AuthFailureKind.unknown,
+        'Changes of the present farm are not sent yet',
+      );
+    }
+    return ops.isEmpty || forgetRefused
+        ? null
+        : RefusedChangesException(ops.length);
+  }
+
+  /// Whether the server has some of the animals of this phone, as after a
+  /// backup of a phone that was in a farm: nothing in [ops] creates them.
+  Future<bool> _isOnServer(List<Op> ops) async {
+    final created = {
+      for (final op in ops)
+        if (op.entity == OpEntity.animals &&
+            _creating.every(op.patch.containsKey))
+          op.entityId,
+    };
+    final herd = await (_db.select(
+      _db.animals,
+    )..where((animal) => animal.isExample.not())).get();
+    return herd.any((animal) => !created.contains(animal.id));
+  }
+
+  /// The server creates an animal from a change with all of these.
+  static const _creating = ['tag', 'species', 'sex'];
 
   /// The farm was only on this phone, so its animals go to the new one. Their
   /// changes wait in the queue without the id of a farm.
@@ -167,18 +224,7 @@ class LocalFarmMembership implements FarmMembership {
   }
 
   /// The animals belong to another farm of the server and stay there.
-  Future<void> _forgetAnimals({required bool evenRefused}) async {
-    final unsent = await _db.select(_db.ops).get();
-    if (unsent.any((op) => op.status != OpStatus.failed)) {
-      // They go to the server by themselves in a minute, then this will work.
-      throw const AuthFailure(
-        AuthFailureKind.unknown,
-        'Changes of the previous farm are not sent yet',
-      );
-    }
-    if (unsent.isNotEmpty && !evenRefused) {
-      throw RefusedChangesException(unsent.length);
-    }
+  Future<void> _forgetAnimals() async {
     await _db.delete(_db.ops).go();
     await _db.delete(_db.animals).go();
     await _db.delete(_db.weighings).go();

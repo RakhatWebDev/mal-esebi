@@ -78,10 +78,18 @@ class AuthClient {
   }
 
   /// Joins a farm as a worker. Null when there is no farm with this code.
-  Future<Farm?> joinFarm(String code, {String? displayName}) async {
+  ///
+  /// With [only], the id of a farm, the code of another farm just tells which
+  /// one it is, and the person does not get into it.
+  Future<Farm?> joinFarm(
+    String code, {
+    String? displayName,
+    String? only,
+  }) async {
     final rows = await _call('join_farm', {
       'p_code': code,
       'p_display_name': displayName,
+      'p_only_farm': only,
     });
     return _farms(rows).firstOrNull;
   }

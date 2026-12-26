@@ -1,6 +1,8 @@
 @Tags(['server'])
 library;
 
+import 'package:app/data/remote/auth_client.dart';
+import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/today/today_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/form_actions.dart';
 import '../ui/pump_app.dart';
+import 'local_server.dart' as server;
 import 'phone.dart';
 
 void main() {
@@ -172,5 +175,17 @@ void main() {
     expect(textOf(tester, code), secondCode);
     // Only the owner has this button.
     expect(find.text(l10n.settingsJoinCodeChange), findsOneWidget);
+  });
+
+  test('a phone that has to stay learns whose code it is', () async {
+    final owner = await server.signInAsOwner();
+    addTearDown(owner.dispose);
+    final worker = await server.signInAsWorker();
+    addTearDown(worker.dispose);
+    final farm = await server.createFarm(owner);
+    final asked = await AuthClient(worker)
+        .joinFarm(farm.joinCode!, only: newId());
+    expect(asked?.id, farm.id);
+    expect(await worker.from('farms').select().eq('id', farm.id), isEmpty);
   });
 }

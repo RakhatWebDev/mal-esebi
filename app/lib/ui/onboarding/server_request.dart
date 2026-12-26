@@ -6,6 +6,9 @@ import '../../data/services/farm_membership.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/toast.dart';
 
+/// A text that follows the language when it is changed on the screen.
+typedef LocalizedText = String Function(AppLocalizations l10n);
+
 /// For a widget with a button that needs the server.
 mixin ServerRequest<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// True while the server has not answered: buttons are off.

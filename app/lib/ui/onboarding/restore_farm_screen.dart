@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/services/farm_membership.dart';
 import '../../l10n/app_localizations.dart';
 import 'join_farm_screen.dart';
 import 'server_request.dart';
@@ -20,7 +21,7 @@ class _RestoreFarmScreenState extends ConsumerState<RestoreFarmScreen>
   static const _keyLength = 26;
 
   final _key = TextEditingController();
-  bool _wrong = false;
+  LocalizedText? _error;
 
   @override
   void dispose() {
@@ -30,15 +31,19 @@ class _RestoreFarmScreenState extends ConsumerState<RestoreFarmScreen>
 
   Future<void> _restore() async {
     if (codeLength(_key.text) != _keyLength) {
-      setState(() => _wrong = true);
+      setState(() => _error = (l10n) => l10n.errorRecoveryKey);
       return;
     }
-    await ask(
-      (farm) => farm.restore(_key.text),
-      (farm) => farm == null
-          ? setState(() => _wrong = true)
-          : openJoinedFarm(context, ref, farm),
-    );
+    try {
+      await ask(
+        (farm) => farm.restore(_key.text),
+        (farm) => farm == null
+            ? setState(() => _error = (l10n) => l10n.errorRecoveryKey)
+            : openJoinedFarm(context, ref, farm),
+      );
+    } on HerdTakenException {
+      if (mounted) setState(() => _error = (l10n) => l10n.errorJoinOther);
+    }
   }
 
   @override
@@ -52,8 +57,8 @@ class _RestoreFarmScreenState extends ConsumerState<RestoreFarmScreen>
           label: l10n.settingsRecoveryKey,
           controller: _key,
           isCode: true,
-          error: _wrong ? l10n.errorRecoveryKey : null,
-          onChanged: (_) => setState(() => _wrong = false),
+          error: _error?.call(l10n),
+          onChanged: (_) => setState(() => _error = null),
           onSubmitted: _restore,
         ),
         FilledButton(

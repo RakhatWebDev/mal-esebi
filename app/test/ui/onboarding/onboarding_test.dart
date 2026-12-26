@@ -5,6 +5,7 @@ import 'package:app/ui/onboarding/first_start.dart';
 import 'package:app/ui/settings/settings_screen.dart';
 import 'package:app/ui/shell/router.dart';
 import 'package:app/ui/today/today_screen.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -105,6 +106,46 @@ void main() {
     await pressText(tester, l10n.joinSubmit);
     expect(find.byType(TodayScreen), findsOneWidget);
   });
+
+  for (final (choice, field, secret, submit) in [
+    (
+      l10n.startJoin,
+      l10n.fieldJoinCode,
+      FakeFarmMembership.code,
+      l10n.joinSubmit,
+    ),
+    (
+      l10n.startRestore,
+      l10n.settingsRecoveryKey,
+      FakeFarmMembership.key,
+      l10n.startRestore,
+    ),
+  ]) {
+    testWidgets('«$choice» leaves the animals of another farm there', (
+      tester,
+    ) async {
+      final farm = await pumpApp(
+        tester,
+        firstStart: true,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      farm.membership.isHerdTaken = true;
+      await pressText(tester, choice);
+      await type(tester, field, secret);
+      await pressText(tester, submit);
+      final explanation = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(l10n.errorJoinOther),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(explanation.didExceedMaxLines, isFalse);
+      expect((await farmOf(farm)).name, isNot('Other'));
+      await type(tester, field, 'x');
+      expect(find.text(l10n.errorJoinOther), findsNothing);
+    });
+  }
 
   testWidgets('a code of a wrong length is not sent: attempts are limited', (
     tester,
