@@ -1,14 +1,18 @@
-# Temporary, not for main: does the app of the site open without a network in
-# Safari of an iPhone simulator after iOS stopped its page in the background?
-name: iPhone stopped app
+# Temporary, not for main: does the site keep the herd and its picture in Safari
+# of an iPhone simulator when iOS stops the processes behind the page?
+name: iPhone live site
 on:
   push:
-    branches: [check/iphone-app]
+    branches: [check/iphone-site]
 permissions:
   contents: read
 jobs:
   safari:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [xcode-27, macos-latest]
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -25,10 +29,9 @@ jobs:
             if [ "$load" -lt 40 ]; then break; fi
             sleep 10
           done
-      - name: The app
+      - name: The site
         run: |
-          port=8150
-          for kind in apart old; do
-            port=$((port + 1))
-            python3 -u check/app_stopped.py "$UDID" $kind https://mal-esebi.vercel.app $port || echo "== the check itself failed"
-          done
+          site=https://mal-esebi.vercel.app
+          python3 -u check/picture.py "$UDID" picture $site 8161 || echo "== the check itself failed"
+          python3 -u check/twice.py "$UDID" twice $site 8162 || echo "== the check itself failed"
+          python3 -u check/remote.py "$UDID" site $site 8163 || echo "== the check itself failed"
