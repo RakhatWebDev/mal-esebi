@@ -19,9 +19,8 @@ List<List<Object?>> herdTable(
     'species': (a) => l10n.species(a.species.code),
     'sex': (a) => l10n.sex(a.sex.code),
     // The group that an animal was in when it left does not change any more.
-    'group': (a) => l10n.groupSingle(
-      groupOf(a, a.leftDate ?? today, settings).code,
-    ),
+    'group': (a) =>
+        l10n.groupSingle(groupOf(a, a.leftDate ?? today, settings).code),
     'born': (a) => a.birthDate,
     'approx': (a) => a.birthApprox ? l10n.exportYes : null,
     'mother': (a) => a.motherTag,

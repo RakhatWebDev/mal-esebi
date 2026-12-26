@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import 'theme.dart';
 
-/// Asks before something is deleted. True only when [action] was pressed.
+/// Asks before something is deleted or replaced. True only when [action] was
+/// pressed. [details] tell what exactly will be lost.
 Future<bool> confirm(
   BuildContext context, {
   required String question,
+  String? details,
   required String action,
 }) async {
   final answer = await showDialog<bool>(
@@ -22,6 +24,7 @@ Future<bool> confirm(
             spacing: 12,
             children: [
               Text(question, style: Theme.of(context).textTheme.titleLarge),
+              if (details != null) Text(details),
               const SizedBox(height: 4),
               FilledButton(
                 style: FilledButton.styleFrom(

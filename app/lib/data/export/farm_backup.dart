@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/models.dart';
 import '../schema/app_database.dart';
@@ -25,6 +25,10 @@ void _toVersion2(_Tables tables) {
     hay['frost_percent'] = 0;
   }
 }
+
+final farmBackupProvider = Provider<FarmBackup>(
+  (ref) => throw StateError('Override the provider in ProviderScope'),
+);
 
 /// Copies the farm of this phone to a file and back.
 ///

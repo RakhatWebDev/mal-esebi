@@ -24,8 +24,12 @@ Future<ShareOutcome> shareFile({
     try {
       await navigator.share(data).toDart;
       return ShareOutcome.shared;
-    } on DOMException catch (error) {
-      if (error.name == 'AbortError') return ShareOutcome.cancelled;
+    } on Object catch (error) {
+      final reason = error as JSObject;
+      if (reason.isA<DOMException>() &&
+          (reason as DOMException).name == 'AbortError') {
+        return ShareOutcome.cancelled;
+      }
     }
   }
   _download(file, name);

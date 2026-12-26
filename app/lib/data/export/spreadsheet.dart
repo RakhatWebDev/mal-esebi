@@ -142,9 +142,7 @@ String _column(int index) =>
     (index < 26 ? '' : _column(index ~/ 26 - 1)) +
     String.fromCharCode(0x41 + index % 26);
 
-String _escaped(
-  String text, [
-  HtmlEscapeMode mode = HtmlEscapeMode.element,
-]) => HtmlEscape(mode).convert(text.replaceAll(_notInXml, ''));
+String _escaped(String text, [HtmlEscapeMode mode = HtmlEscapeMode.element]) =>
+    HtmlEscape(mode).convert(text.replaceAll(_notInXml, ''));
 
 final _notInXml = RegExp('[\u0000-\u0008\u000B\u000C\u000E-\u001F]');

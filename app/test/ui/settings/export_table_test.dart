@@ -80,12 +80,7 @@ void main() {
 
   test('leaves unknown things empty', () {
     final [_, row] = table([
-      const HerdEntry(
-        id: 'b',
-        tag: '7',
-        species: Species.sheep,
-        sex: Sex.male,
-      ),
+      const HerdEntry(id: 'b', tag: '7', species: Species.sheep, sex: Sex.male),
     ]);
     expect(row, ['7', 'Овца', 'Самец', 'Овца', ...List.filled(10, null)]);
   });
@@ -105,10 +100,7 @@ void main() {
         ),
       ),
     ]);
-    expect(
-      row[names.indexOf('Источник веса')],
-      'по фото (370–450\u00a0кг)',
-    );
+    expect(row[names.indexOf('Источник веса')], 'по фото (370–450\u00a0кг)');
   });
 
   test('the herd goes by tag, the ones that left are after it', () {

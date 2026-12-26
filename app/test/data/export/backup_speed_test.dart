@@ -69,10 +69,7 @@ void main() {
       'restore: $restored ms',
     );
     expect(copy.heads, 1000);
-    expect(
-      (await phone.select(phone.weighings).get()).length,
-      12000,
-    );
+    expect((await phone.select(phone.weighings).get()).length, 12000);
     expect(made + read + restored, lessThan(10000));
   });
 }

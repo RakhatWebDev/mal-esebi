@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:app/data/export/farm_backup.dart';
 import 'package:app/data/local/local_farm.dart';
@@ -123,11 +122,7 @@ void main() {
     await backup.restore(backup.read(await _copyOfFullFarm()));
     await pumpEventQueue();
     await farm.animals.add(
-      const AnimalDraft(
-        tag: '0500',
-        species: Species.cattle,
-        sex: Sex.female,
-      ),
+      const AnimalDraft(tag: '0500', species: Species.cattle, sex: Sex.female),
     );
     await seen;
 

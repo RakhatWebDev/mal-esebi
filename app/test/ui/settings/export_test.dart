@@ -1,0 +1,312 @@
+import 'dart:convert';
+
+import 'package:app/data/export/farm_backup.dart';
+import 'package:app/data/export/phone_files.dart';
+import 'package:app/data/export/spreadsheet.dart';
+import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/data/schema/app_database.dart';
+import 'package:app/domain/models/models.dart';
+import 'package:app/ui/settings/export_table.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../../data/export/full_farm.dart';
+import '../form_actions.dart';
+import '../pump_app.dart';
+import '../sample_farm.dart';
+
+/// The person and the other apps of the phone.
+class _PhoneFiles implements PhoneFiles {
+  final shared = <({String name, String mimeType, Uint8List bytes})>[];
+
+  /// What happens to the next files, the last one again and again.
+  List<ShareOutcome?> outcomes = [ShareOutcome.shared];
+  Uint8List? chosen;
+
+  @override
+  Future<ShareOutcome> share({
+    required String name,
+    required String mimeType,
+    required Uint8List bytes,
+  }) async {
+    shared.add((name: name, mimeType: mimeType, bytes: bytes));
+    final outcome = outcomes.length > 1
+        ? outcomes.removeAt(0)
+        : outcomes.single;
+    return outcome ?? (throw StateError('no space'));
+  }
+
+  @override
+  Future<Uint8List?> choose() async => chosen;
+}
+
+void main() {
+  final l10n = texts('ru');
+  late AppDatabase db;
+  late FakeFarm farm;
+  late _PhoneFiles files;
+
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+  setUp(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    files = _PhoneFiles();
+    farm = FakeFarm(now: () => noon);
+    db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await fillFarm(db);
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    MemberRole? role,
+    String language = 'ru',
+    Size size = iPhonePro,
+    double textScale = 1,
+  }) async {
+    if (role != null) farm.membership.signIn(role);
+    await pumpApp(
+      tester,
+      farm: farm,
+      language: language,
+      size: size,
+      textScale: textScale,
+      overrides: [
+        farmBackupProvider.overrideWithValue(FarmBackup(db, now: () => noon)),
+        phoneFilesProvider.overrideWithValue(files),
+      ],
+    );
+    await press(tester, find.byTooltip(texts(language).settingsTitle));
+  }
+
+  final lastCopy = l10n.settingsBackupLast('25 декабря 2026');
+
+  group('a copy', () {
+    testWidgets('is shared, and its date stays', (tester) async {
+      await open(tester);
+      expect(find.text(l10n.settingsBackupHint), findsOneWidget);
+      expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+      await pressText(tester, l10n.settingsBackup);
+      final file = files.shared.single;
+      expect(
+        (file.name, file.mimeType),
+        ('mal-esebi-2026-12-25.json', 'application/json'),
+      );
+      expect(FarmBackup(db).read(file.bytes).createdAt, noon);
+      expect(find.text(l10n.doneBackup), findsOneWidget);
+      expect(find.text(lastCopy), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(find.text(lastCopy), findsOneWidget);
+      expect(find.text(l10n.settingsBackupNever), findsNothing);
+    });
+
+    testWidgets('that was not sent does not count', (tester) async {
+      files.outcomes = [ShareOutcome.cancelled];
+      await open(tester);
+      await pressText(tester, l10n.settingsBackup);
+      expect(files.shared, hasLength(1));
+      expect(find.text(l10n.doneBackup), findsNothing);
+      expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+    });
+
+    testWidgets('waits for another tap when the browser asks for it', (
+      tester,
+    ) async {
+      files.outcomes = [ShareOutcome.needsTap, ShareOutcome.shared];
+      await open(tester);
+      await pressText(tester, l10n.settingsBackup);
+      expect(find.text(l10n.exportReady), findsOneWidget);
+      expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+      await pressText(tester, l10n.exportSend);
+      expect(files.shared, hasLength(2));
+      expect(files.shared[1].bytes, same(files.shared[0].bytes));
+      expect(find.text(lastCopy), findsOneWidget);
+      expect(find.text(l10n.exportReady), findsNothing);
+      expect(find.text(l10n.settingsBackup), findsOneWidget);
+    });
+
+    testWidgets('that failed is told about and can be made again', (
+      tester,
+    ) async {
+      files.outcomes = [null, ShareOutcome.shared];
+      await open(tester);
+      await pressText(tester, l10n.settingsBackup);
+      expect(tester.takeException(), isStateError);
+      expect(find.text(l10n.errorUnknown), findsOneWidget);
+      expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+      await pressText(tester, l10n.settingsBackup);
+      expect(find.text(lastCopy), findsOneWidget);
+    });
+  });
+
+  group('restoring', () {
+    final copyTime = DateTime.utc(2026, 11, 30, 20);
+    late Uint8List copy;
+
+    setUp(() async {
+      copy = await FarmBackup(db, now: () => copyTime).make();
+      await db.delete(db.animals).go();
+      await farm.addAnimal('1');
+      await farm.addAnimal('2');
+      await farm.addAnimal('3');
+    });
+
+    Future<int> animals() async => (await db.select(db.animals).get()).length;
+
+    testWidgets('asks first and then replaces the records', (tester) async {
+      files.chosen = copy;
+      await open(tester);
+      await pressText(tester, l10n.settingsRestore);
+      // At 20:00 UTC it is already the next day at the farm.
+      expect(find.text(l10n.settingsRestoreConfirm), findsOneWidget);
+      expect(
+        find.text(l10n.settingsRestoreDetails('1 декабря 2026', '2', '3')),
+        findsOneWidget,
+      );
+      await pressText(tester, l10n.cancel);
+      expect(await animals(), 0);
+
+      await pressText(tester, l10n.settingsRestore);
+      await pressText(tester, l10n.settingsRestoreAction);
+      expect(await animals(), greaterThan(0));
+      expect(find.text(l10n.doneRestored('2')), findsOneWidget);
+      expect(
+        find.text(l10n.settingsBackupLast('1 декабря 2026')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('does nothing when no file was chosen', (tester) async {
+      await open(tester);
+      await pressText(tester, l10n.settingsRestore);
+      expect(find.text(l10n.settingsRestoreConfirm), findsNothing);
+      expect(find.text(l10n.settingsRestore), findsOneWidget);
+    });
+
+    testWidgets('says why a file does not fit', (tester) async {
+      await open(tester);
+      files.chosen = Uint8List.sublistView(copy, 0, copy.length ~/ 2);
+      await pressText(tester, l10n.settingsRestore);
+      expect(find.text(l10n.errorBackupDamaged), findsOneWidget);
+
+      files.chosen = utf8.encode(
+        utf8.decode(copy).replaceFirst('"version":', '"version":9'),
+      );
+      await pressText(tester, l10n.settingsRestore);
+      expect(find.text(l10n.errorBackupDamaged), findsNothing);
+      expect(find.text(l10n.errorBackupNewer), findsOneWidget);
+      expect(await animals(), 0);
+
+      files.chosen = copy;
+      await pressText(tester, l10n.settingsRestore);
+      await pressText(tester, l10n.settingsRestoreAction);
+      expect(find.text(l10n.errorBackupNewer), findsNothing);
+      expect(await animals(), greaterThan(0));
+    });
+
+    testWidgets('is refused when the farm got to the server meanwhile', (
+      tester,
+    ) async {
+      files.chosen = copy;
+      await open(tester);
+      await pressText(tester, l10n.settingsRestore);
+      await db
+          .update(db.syncStates)
+          .write(const SyncStatesCompanion(userId: Value('me')));
+      await pressText(tester, l10n.settingsRestoreAction);
+      expect(find.text(l10n.settingsRestoreConnected), findsOneWidget);
+      expect(await animals(), 0);
+    });
+
+    testWidgets('is offered only while the farm is on this phone alone', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text(l10n.settingsRestore), findsOneWidget);
+      expect(find.text(l10n.settingsRestoreConnected), findsNothing);
+      expect(find.text(l10n.settingsBackupKeyHint), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, role: MemberRole.owner);
+      expect(find.text(l10n.settingsRestore), findsNothing);
+      expect(find.text(l10n.settingsRestoreConnected), findsOneWidget);
+      expect(find.text(l10n.settingsBackupKeyHint), findsOneWidget);
+    });
+  });
+
+  testWidgets('the herd is shared for Excel and as CSV', (tester) async {
+    await farm.addAnimal('0412', weighed: scale('2026-12-01', 430.5));
+    final sold = await farm.addAnimal('7');
+    await farm.animals.leave(
+      sold,
+      date: day('2026-12-20'),
+      reason: LeftReason.sold,
+    );
+    await open(tester);
+    await pressText(tester, l10n.settingsExport);
+    await pressText(tester, l10n.settingsExportCsv);
+    final [excel, csv] = files.shared;
+    expect(
+      (excel.name, excel.mimeType),
+      (
+        'mal-esebi-2026-12-25.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ),
+    );
+    expect((csv.name, csv.mimeType), ('mal-esebi-2026-12-25.csv', 'text/csv'));
+    final rows = herdTable(
+      l10n,
+      herd: await farm.herd,
+      left: await now(farm.animals.watchLeft()),
+      today: day('2026-12-25'),
+      settings: const FarmSettings(),
+    );
+    expect(rows, hasLength(3));
+    expect(csv.bytes, csvFile(rows));
+    expect(excel.bytes, xlsxFile(rows, sheet: l10n.settingsExportTitle));
+    // A table does not replace a copy.
+    expect(find.text(l10n.doneBackup), findsNothing);
+    expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+  });
+
+  for (final language in ['ru', 'kk']) {
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(360, 640), 2.0),
+      (const Size(1280, 800), 1.0),
+    ]) {
+      testWidgets('$language ${size.width}, text x$scale: fits', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final l10n = texts(language);
+        Future<void> check() async {
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+
+        files
+          ..outcomes = [ShareOutcome.needsTap]
+          ..chosen = utf8.encode('?');
+        await open(tester, language: language, size: size, textScale: scale);
+        await pressText(tester, l10n.settingsBackup);
+        await check();
+        await pressText(tester, l10n.settingsRestore);
+        await check();
+        await pressText(tester, l10n.settingsExport);
+        await check();
+        files.chosen = await FarmBackup(db).make();
+        await pressText(tester, l10n.settingsRestore);
+        await check();
+        semantics.dispose();
+      });
+    }
+  }
+}

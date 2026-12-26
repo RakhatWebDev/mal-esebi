@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'share_file_app.dart'
-    if (dart.library.js_interop) 'share_file_web.dart';
+import 'share_file_app.dart' if (dart.library.js_interop) 'share_file_web.dart';
+
+final phoneFilesProvider = Provider<PhoneFiles>((ref) => const PhoneFiles());
 
 /// Moves files between this app and other apps of the phone.
 class PhoneFiles {

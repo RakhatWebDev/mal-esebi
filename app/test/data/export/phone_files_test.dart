@@ -38,7 +38,9 @@ void main() {
     late String name, content;
     late Object? types;
     phone('dev.fluttercommunity.plus/share', (arguments) {
-      final file = File((arguments['paths']! as List<Object?>).single! as String);
+      final file = File(
+        (arguments['paths']! as List<Object?>).single! as String,
+      );
       name = file.uri.pathSegments.last;
       content = file.readAsStringSync();
       types = arguments['mimeTypes'];
