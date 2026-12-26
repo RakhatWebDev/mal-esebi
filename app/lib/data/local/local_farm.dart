@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/misc.dart';
 
+import '../export/farm_backup.dart';
 import '../providers.dart';
 import '../remote/auth_client.dart';
 import '../repositories/animal_repository.dart';
@@ -55,5 +56,6 @@ class LocalFarm {
     weighingRepositoryProvider.overrideWithValue(weighings),
     hayRepositoryProvider.overrideWithValue(hay),
     farmRepositoryProvider.overrideWithValue(farm),
+    farmBackupProvider.overrideWithValue(FarmBackup(_store.db)),
   ];
 }
