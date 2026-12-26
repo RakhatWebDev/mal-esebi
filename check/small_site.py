@@ -20,7 +20,14 @@ site = pathlib.Path(tempfile.mkdtemp())
 # routes: the browser takes the files from the cache by itself.
 # race: so it does, but the page comes from the network or from the memory of
 # the browser if it is there, else from the service worker.
-kind = remote.NAME
+# open: race, and before the page asks for its files it opens the cache, because
+# iOS 27 finds nothing in a cache that nobody opened since Safari was started.
+# The browser may show the page from its memory while it asks for a new one.
+# apart: old without Cross-Origin-Embedder-Policy, so that on iOS 27 it does not
+# live in the process of the page.
+# With -late the page registers the service worker 3 s after it was loaded, as the
+# app does after its first frame, else at once.
+kind, _, when = remote.NAME.partition("-")
 
 SAY = """
 const me = 'SW-' + Math.random().toString(36).slice(2, 5);
@@ -39,15 +46,15 @@ def change(text, old, new):
 
 
 def service_worker(files):
-    text = change((HERE / f"service_worker_{'old' if kind == 'old' else 'new'}.js").read_text(), "const files = {};", f"const files = {json.dumps(files)};")
-    if kind == "old":
+    text = change((HERE / f"service_worker_{'old' if kind in ('old', 'apart') else 'new'}.js").read_text(), "const files = {};", f"const files = {json.dumps(files)};")
+    if kind in ("old", "apart"):
         text = change(text, "  return (await cache.match(key(path))) ?? fetch(request);", "  const found = await cache.match(key(path));\n  say(path, found ? 'found' : 'NOT FOUND');\n  return found ?? fetch(request);")
         # The orders to the page do not keep it awake.
         return text + SAY + f"self.addEventListener('install', (event) => event.waitUntil(event.addRoutes?.({OWN})));\n"
     text = change(text, "  return (await cache.match(address(path))) ?? fetch(request);", "  const found = await cache.match(address(path));\n  say(path, found ? 'found' : 'NOT FOUND');\n  return found ?? fetch(request);")
     text = change(text, "  await event.addRoutes?.([", f"  await event.addRoutes?.([...{OWN},")
     text = change(text, "event.waitUntil(route(event));", "event.waitUntil(route(event).then(() => say(event.addRoutes ? 'has routes' : 'does not know routes'), (e) => say('NO ROUTES', e)));")
-    if kind == "race":
+    if kind in ("race", "open"):
         text = change(text, "source: {cacheName},", "source: path === 'index.html' ? 'race-network-and-fetch-handler' : {cacheName},")
     return text + SAY
 
@@ -55,12 +62,19 @@ def service_worker(files):
 def publish(version):
     """A version of the site where the real one is after a build."""
     text = (HERE / "plain/index.html").read_text().replace("/* remote.js */", (HERE / "remote.js").read_text())
-    text = change(text, "<title>plain</title>", f"<title>{version}</title><script src=\"version.js\"></script>")
-    text = change(text, "navigator.serviceWorker.register('service_worker.js');", """navigator.serviceWorker.register('service_worker.js').then((registration) => {
+    script = '<script src="version.js"></script>'
+    if kind == "open":
+        script = '''<script>
+const next = () => { const script = document.createElement('script'); script.src = 'version.js'; document.head.append(script); };
+caches.keys().then(next, next);
+</script>'''
+    text = change(text, "<title>plain</title>", f"<title>{version}</title>{script}")
+    text = change(text, "navigator.serviceWorker.register('service_worker.js');", """const time = IS_LATE ? new Promise((ok) => addEventListener('load', () => setTimeout(ok, 3000))) : Promise.resolve();
+time.then(() => navigator.serviceWorker.register('service_worker.js')).then((registration) => {
   const update = () => { if (!document.hidden) registration.update().catch(() => {}); };
-  if (KIND !== 'old') { registration.active?.postMessage('clean'); update(); }
+  if (IS_NEW) { registration.active?.postMessage('clean'); update(); }
   document.addEventListener('visibilitychange', update);
-});""".replace("KIND", json.dumps(kind)))
+});""".replace("IS_NEW", json.dumps(kind not in ("old", "apart"))).replace("IS_LATE", json.dumps(when == "late")))
     content = {"index.html": text, "version.js": f"window.version = '{version}';", "w.js": (HERE / "plain/w.js").read_text(), "a.txt": "a small file\n"}
     for name, text in content.items():
         (site / name).write_text(text)
@@ -70,15 +84,16 @@ def publish(version):
 
 class Handler(remote.Handler):
     def do_GET(self):
-        if self.path not in ("/next", "/service_worker.js"):
+        if self.path != "/next":
             print(f"[{time.time() - watched_site.began:6.1f}] {'asked for' if Handler.has_network else 'refused'} {self.path}", flush=True)
         super().do_GET()
 
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        is_kept = kind == "race" and self.path == "/"
-        self.send_header("Cache-Control", "public, max-age=31536000" if is_kept else "public, max-age=0, must-revalidate")
+        if not (kind == "apart" and self.path == "/service_worker.js"):
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        kept = {"race": "public, max-age=31536000", "open": "public, max-age=0, stale-while-revalidate=31536000"}.get(kind)
+        self.send_header("Cache-Control", kept if kept and self.path == "/" else "public, max-age=0, must-revalidate")
         super(watched_site.Handler, self).end_headers()
 
 
@@ -90,6 +105,23 @@ def serve():
 def processes():
     done = subprocess.run(["ps", "axo", "pid,etime,stat,command"], capture_output=True, text=True).stdout.splitlines() if UDID else []
     return [" ".join(line.split()[:3] + [line.split("com.apple.WebKit.")[1].split()[0].split("/")[0]]) for line in done if "com.apple.WebKit." in line and "simruntime" in line]
+
+
+def process_of_page():
+    """The page keeps its process busy for a while."""
+    js("setTimeout(() => { for (const end = Date.now() + 5000; Date.now() < end;); }, 100); return 1", 10)
+    time.sleep(3.5)
+    done = subprocess.run(["ps", "axo", "pcpu,pid,command"], capture_output=True, text=True).stdout.splitlines() if UDID else []
+    found = sorted(((float(line.split()[0].replace(",", ".")), line.split()[1]) for line in done if "com.apple.WebKit.WebContent" in line and "simruntime" in line), reverse=True)
+    tell("how busy the processes are:", found)
+    time.sleep(3)
+    return found[0][1] if found else None
+
+
+def stop_process(pid):
+    tell("stop the page only", pid)
+    if pid:
+        subprocess.run(["kill", "-9", pid])
 
 
 def stop(name):

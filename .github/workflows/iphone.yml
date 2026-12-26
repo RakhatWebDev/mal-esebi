@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: xcode-27, what: stopped, kinds: old routes race }
-          - { system: xcode-27, what: version, kinds: old routes }
-          - { system: macos-latest, what: both, kinds: routes }
+          - { system: xcode-27, what: stopped, kinds: old-late apart }
+          - { system: xcode-27, what: stopped, kinds: apart-late race-late }
+          - { system: xcode-27, what: stopped, kinds: open-late routes-late }
     runs-on: ${{ matrix.system }}
     timeout-minutes: 75
     steps:
