@@ -67,6 +67,8 @@
 | `todayTagConflict`, `todayTagConflictHint` | `tag` | Одна бирка у двух животных | |
 | `todayExamples` | `count` | Баннер примеров | `exBanner` |
 | `todayExamplesDelete` | | Кнопка в баннере | `exDel` |
+| `homeScreenTitle`, `homeScreenHint` | | iPhone, приложение открыто в браузере, записей ещё нет: сначала поставить его на экран «Домой» | |
+| `homeScreenMoveTitle`, `homeScreenMoveHint` | | То же, но записи уже есть: как забрать их с собой через копию | |
 | `emptyTitle`, `emptyHint` | | Пустое стадо | `emptyT`, `emptyS` |
 | `emptyAddOne`, `emptyAddMany` | | Кнопки в пустом стаде | `addOne`, `addMany` |
 | `emptyAddExamples` | | Там же: заполнить стадо примерами | |
