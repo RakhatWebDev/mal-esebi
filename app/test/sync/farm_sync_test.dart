@@ -428,6 +428,17 @@ void main() {
       phone.lookAtScreen(const Duration(minutes: 1));
       expect(phone.server.requests, ['pull 1']);
     });
+
+    onPhone('gets the farm as soon as they join it again', (phone) {
+      phone.server.isMember = false;
+      phone.tapSend();
+      phone.server
+        ..isMember = true
+        ..requests.clear();
+      phone.joinAgain();
+      expect(phone.server.requests, ['pull 0']);
+      expect(phone.status, 'saved');
+    });
   });
 
   onPhone('a phone that the server does not know any more keeps the '
@@ -566,6 +577,15 @@ class _Phone {
     settle();
   }
 
+  void joinAgain() {
+    unawaited(
+      _db
+          .update(_db.syncStates)
+          .write(const SyncStatesCompanion(serverSeq: Value(0))),
+    );
+    settle();
+  }
+
   void addAnimal(String tag) {
     unawaited(add([tag]));
     settle();
@@ -642,7 +662,7 @@ class _Store extends SyncStore {
 }
 
 /// Takes changes and says how far the farm is. The real server is tested in
-/// `server/`.
+/// `test/server/`.
 class _Server implements SyncApi {
   _Server(this._db);
 

@@ -39,8 +39,9 @@ class FarmSync implements SyncService {
   SyncStatus? _status;
   SyncQueue? _queue;
 
-  /// The farm and the person that have all news. Null when it is time to ask.
-  (String, String?)? _upToDate;
+  /// The farm, the person and the last row they got, when there is no news
+  /// after it. Null when it is time to ask.
+  (String, String?, int)? _upToDate;
 
   Future<void>? _running;
   Timer? _retry;
@@ -156,7 +157,6 @@ class FarmSync implements SyncService {
       // The person can join another farm at any moment.
       final phone = await _store.phone();
       if (phone.userId == null) return;
-      final whose = (phone.farmId, phone.userId);
       final ops = await _store.nextBatch();
       try {
         if (ops.isNotEmpty) {
@@ -165,12 +165,12 @@ class FarmSync implements SyncService {
           );
           await _store.saveResults(ops, answer.results);
           _upToDate = null;
-        } else if (_upToDate != whose) {
+        } else if (_upToDate != (phone.farmId, phone.userId, phone.serverSeq)) {
           final page = await _api.pull(
             PullRequest(farmId: phone.farmId, since: phone.serverSeq),
           );
           if (await _store.savePage(phone, page) && !page.hasMore) {
-            _upToDate = whose;
+            _upToDate = (phone.farmId, phone.userId, page.serverSeq);
           }
         } else {
           return;
@@ -179,7 +179,7 @@ class FarmSync implements SyncService {
       } on NotAMemberException {
         if (await _store.refuseAll(phone)) {
           _forgetFailures(refused: true);
-          _upToDate = whose;
+          _upToDate = (phone.farmId, phone.userId, phone.serverSeq);
           return;
         }
       }
