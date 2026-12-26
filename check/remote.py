@@ -3,10 +3,12 @@ herd after iOS stopped the process that opens its files. The page is told what t
 do by this server, since Safari ends the session of safaridriver with the process."""
 import base64
 import json
+import os
 import pathlib
 import subprocess
 import sys
 import time
+import urllib.request
 
 import watched_site
 from watched_site import lines
@@ -37,8 +39,23 @@ class Handler(watched_site.Handler):
         self.reply()
 
 
+told = 0
+
+
 def tell(*what):
+    """A result is seen at once in a status of the commit, the log only at the end."""
+    global told
     print(f"== {NAME}:", *what, flush=True)
+    if "GITHUB_TOKEN" not in os.environ or not str(what[0]).startswith("RESULT"):
+        return
+    told += 1
+    status = {"state": "success", "context": f"{os.environ.get('SYSTEM')} {NAME} {told:02}", "description": " ".join(map(str, what))[7:146]}
+    request = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/statuses/{os.environ['GITHUB_SHA']}",
+                                     json.dumps(status).encode(), {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]})
+    try:
+        urllib.request.urlopen(request, timeout=20)
+    except OSError as error:
+        print("no status:", error, flush=True)
 
 
 numbers = iter(range(1, 10**6))

@@ -6,6 +6,7 @@ on:
     branches: [check/iphone-home-screen]
 permissions:
   contents: read
+  statuses: write
 jobs:
   home:
     strategy:
@@ -26,8 +27,11 @@ jobs:
         run: |
           brew install -q xcodegen
           (cd check/fingers && xcodegen -q && xcodebuild build-for-testing -quiet -project Fingers.xcodeproj -scheme Fingers -destination "id=$UDID" -derivedDataPath build)
-          python3 -u check/quiet.py 10
+          python3 -u check/quiet.py 5
       - name: The app from the home screen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ matrix.system }}
         run: python3 -u check/home_screen.py "$UDID" home https://mal-esebi.vercel.app 8134 || echo "== the check itself failed"
       - name: What the fingers say
         if: always()
