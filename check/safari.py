@@ -80,7 +80,7 @@ TEXTS = json.load(open("app/lib/l10n/app_ru.arb"))
 CAMERA = """
     const picture = new Image(); picture.src = 'data:image/jpeg;base64,%s'; await picture.decode();
     window.asked = []; window.tracks = [];
-    navigator.mediaDevices.getUserMedia = async (wanted) => {
+    MediaDevices.prototype.getUserMedia = async (wanted) => {
         asked.push(JSON.stringify(wanted));
         const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
         const pen = canvas.getContext('2d');
@@ -138,8 +138,9 @@ shot("5-add")
 press(TEXTS["tabHerd"])
 press(TEXTS["scanTitle"])
 wait(TEXTS["scanNotFound"])
-call("POST", f"{base}/back", {})
-time.sleep(2)
-print("after the back button:", tracks(), js("return location.href", False), " | ".join(texts()).replace("\n", " ")[:300], flush=True)
+for turn in range(2):
+    call("POST", f"{base}/back", {})
+    time.sleep(2)
+    print("after the back button:", tracks(), js("return location.href", False), " | ".join(texts()).replace("\n", " ")[:300], flush=True)
 shot("6-back")
 call("DELETE", base)
