@@ -7,8 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/export/farm_backup.dart';
 import '../../data/export/phone_files.dart';
 import '../../data/export/spreadsheet.dart';
-import '../../data/providers.dart';
-import '../../data/repositories/animal_repository.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
@@ -176,10 +174,6 @@ class _RestoreState extends ConsumerState<_Restore> {
   }
 }
 
-final _leftProvider = StreamProvider<List<HerdEntry>>(
-  (ref) => ref.watch(animalRepositoryProvider).watchLeft(),
-);
-
 /// Sends the herd as a table.
 class HerdTableCard extends ConsumerWidget {
   const HerdTableCard({super.key});
@@ -188,7 +182,7 @@ class HerdTableCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final herd = ref.watch(herdProvider).value;
-    final left = ref.watch(_leftProvider).value;
+    final left = ref.watch(leftHerdProvider).value;
     final settings = ref.watch(farmProvider).value?.settings;
 
     Widget button(

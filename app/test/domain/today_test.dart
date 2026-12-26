@@ -8,8 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
-  List<TodayTask> tasks(List<HerdEntry> herd, {int pending = 0}) {
-    final counts = countHerd(herd, today: today, settings: settings);
+  List<TodayTask> tasks(
+    List<HerdEntry> herd, {
+    List<HerdEntry> left = const [],
+    int pending = 0,
+  }) {
+    final counts = countHerd(
+      herd,
+      left: left,
+      today: today,
+      settings: settings,
+    );
     const config = HayConfig(farmId: 'farm', stockT: 1);
     return todayTasks(
       counts,
@@ -31,6 +40,19 @@ void main() {
   test('a herd in order has only the hay', () {
     final only = tasks([entry('1')]).single as HayTask;
     expect(only.plan.lastsDays, 100);
+  });
+
+  test('examples can be deleted also after they left', () {
+    final left = [
+      entry('2', left: '2026-12-20', example: true),
+      entry('3', left: '2026-12-20'),
+    ];
+    int examples(List<HerdEntry> herd) =>
+        tasks(herd, left: left).whereType<ExamplesTask>().single.count;
+    expect(examples([entry('1')]), 1);
+    expect(examples([entry('1', example: true)]), 2);
+    // The screen invites to add the first animal.
+    expect(tasks([], left: left), isEmpty);
   });
 
   test('all tasks in the order of the screen', () {

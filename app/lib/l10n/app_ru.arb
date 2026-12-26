@@ -1683,7 +1683,7 @@
   "@exportWait": {
     "description": "Вместо названия кнопки, пока файл собирается или копия восстанавливается"
   },
-  "exportColumn": "{column, select, group{Группа} approx{Дата примерная} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
+  "exportColumn": "{column, select, group{Группа} approx{Дата примерная} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} price{Цена, ₸} other{Колонка}}",
   "@exportColumn": {
     "description": "Колонки таблицы для Excel, которых нет в importColumn",
     "placeholders": {

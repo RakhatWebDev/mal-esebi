@@ -10,6 +10,11 @@ final herdProvider = StreamProvider<List<HerdEntry>>(
   (ref) => ref.watch(animalRepositoryProvider).watchHerd(),
 );
 
+/// Animals that left the herd, the last to leave first.
+final leftHerdProvider = StreamProvider<List<HerdEntry>>(
+  (ref) => ref.watch(animalRepositoryProvider).watchLeft(),
+);
+
 final farmProvider = StreamProvider<Farm>(
   (ref) => ref.watch(farmRepositoryProvider).watch(),
 );
@@ -42,13 +47,14 @@ final myRoleProvider = Provider<MemberRole?>((ref) {
       ?.role;
 });
 
-/// Null until the herd is read.
+/// Null until the herd is read. It does not wait for those that left it.
 final herdCountsProvider = Provider<HerdCounts?>((ref) {
   final herd = ref.watch(herdProvider).value;
   final farm = ref.watch(farmProvider).value;
   if (herd == null || farm == null) return null;
   return countHerd(
     herd,
+    left: ref.watch(leftHerdProvider).value ?? const [],
     today: ref.watch(todayProvider),
     settings: farm.settings,
   );

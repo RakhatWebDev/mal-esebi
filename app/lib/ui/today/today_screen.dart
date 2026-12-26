@@ -52,7 +52,11 @@ class TodayScreen extends ConsumerWidget {
           CardList(
             children: [
               if (onlyHere && ref.watch(inIphoneBrowserProvider))
-                HomeScreenHint(hasRecords: counts.total > counts.examples),
+                HomeScreenHint(
+                  hasRecords:
+                      counts.total > counts.examples ||
+                      counts.left > counts.leftExamples,
+                ),
               if (counts.total == 0)
                 const EmptyHerd()
               else ...[

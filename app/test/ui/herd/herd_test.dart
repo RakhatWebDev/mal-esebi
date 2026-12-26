@@ -260,6 +260,99 @@ void main() {
     });
   }
 
+  for (final (language, details) in [
+    (
+      'ru',
+      [
+        'Забито 24.12.2026 · 1 год 9 мес · вес не измерен',
+        'Продано 20.12.2026 · 11 мес · 412\u00a0кг · Цена: 350\u00a0000\u00a0₸',
+        'Продано 01.11.2025 · возраст не указан · вес не измерен',
+      ],
+    ),
+    (
+      'kk',
+      [
+        '24.12.2026 сойылды · 1 жас 9 ай · салмағы өлшенбеген',
+        '20.12.2026 сатылды · 11 ай · 412\u00a0кг · Бағасы: 350\u00a0000\u00a0₸',
+        '01.11.2025 сатылды · жасы көрсетілмеген · салмағы өлшенбеген',
+      ],
+    ),
+  ]) {
+    final l10n = texts(language);
+
+    testWidgets('$language: those that left, the last one on top', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('0412');
+      for (final (tag, born, date, reason, price, kg) in [
+        ('9', null, '2025-11-01', LeftReason.sold, null, null),
+        (
+          '0508',
+          '2025-03-01',
+          '2026-12-24',
+          LeftReason.slaughtered,
+          null,
+          null,
+        ),
+        ('0733', '2026-01-10', '2026-12-20', LeftReason.sold, 350000, 412.0),
+      ]) {
+        final id = await farm.addAnimal(tag, sex: Sex.male, born: born);
+        await farm.animals.leave(
+          id,
+          date: day(date),
+          reason: reason,
+          salePrice: price,
+          kg: kg,
+        );
+      }
+      await pumpHerd(tester, farm: farm, language: language);
+      expect(tags(tester), ['0412']);
+      expect(chip('${l10n.filterAll} 1'), findsOneWidget);
+      expect(find.text(l10n.movementTitle), findsNothing);
+
+      await choose(tester, '${l10n.filterLeft} 3');
+      expect(tags(tester), ['0508', '0733', '9']);
+      expect([
+        for (final row in tester.widgetList<AnimalRow>(find.byType(AnimalRow)))
+          row.details,
+      ], details);
+      expect(find.text(l10n.movementTitle), findsOneWidget);
+      expect(find.text(l10n.markMany), findsOneWidget);
+      expect(find.text(l10n.duePlan), findsNothing);
+      // The group is the one of the day on which it left.
+      expect(find.text('№ 0733 · ${l10n.groupSingle('calf')}'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '07');
+      await tester.pumpAndSettle();
+      expect(tags(tester), ['0733']);
+    });
+
+    testWidgets('$language: everyone has left', (tester) async {
+      final farm = FakeFarm(now: () => noon);
+      final id = await farm.addAnimal('0412');
+      await farm.animals.leave(
+        id,
+        date: day('2026-12-24'),
+        reason: LeftReason.sold,
+      );
+      await pumpHerd(tester, farm: farm, language: language);
+      // The herd is empty, but those that left can still be found.
+      expect(find.text(l10n.emptyAddOne), findsOneWidget);
+      await choose(tester, '${l10n.filterLeft} 1');
+      expect(find.text(l10n.emptyAddOne), findsNothing);
+      expect(tags(tester), ['0412']);
+      await tester.tap(find.byType(AnimalRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.animalReturn));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.animalBackToHerd));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.herdNothing), findsOneWidget);
+      await choose(tester, '${l10n.filterAll} 1');
+      expect(tags(tester), ['0412']);
+    });
+  }
+
   testWidgets('an empty herd invites to add an animal', (tester) async {
     await pumpHerd(tester, farm: FakeFarm(now: () => noon));
     expect(find.text(l10n.emptyTitle), findsOneWidget);

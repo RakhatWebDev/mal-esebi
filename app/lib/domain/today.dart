@@ -70,7 +70,9 @@ class PendingTask extends TodayTask {
 /// [pending] comes from the sync status, everything else from the herd.
 List<TodayTask> todayTasks(HerdCounts herd, HayPlan hay, {int pending = 0}) => [
   if (herd.total > 0) ...[
-    if (herd.examples > 0) ExamplesTask(herd.examples),
+    // Those that left are deleted by the same button.
+    if (herd.examples + herd.leftExamples case final count when count > 0)
+      ExamplesTask(count),
     for (final tag in herd.conflictingTags) TagConflictTask(tag),
     if (herd.tagsDue > 0)
       TagsTask(
