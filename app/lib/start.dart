@@ -10,7 +10,12 @@ import 'data/remote/auth_client.dart';
 import 'data/schema/app_database.dart';
 import 'data/services/local_only_sync_service.dart';
 import 'data/services/no_lidar_weigh_service.dart';
+import 'data/services/sync_service.dart';
 import 'l10n/app_localizations.dart';
+import 'sync/farm_sync.dart';
+import 'sync/sync_api.dart';
+import 'sync/sync_store.dart';
+import 'sync/wake_ups.dart';
 import 'ui/onboarding/first_start.dart';
 import 'ui/shell/language.dart';
 import 'ui/shell/start_problem.dart';
@@ -51,7 +56,10 @@ Future<void> start(
             !await farm.isOnServer() &&
             !await wasStartPostponed(),
       ),
-      syncServiceProvider.overrideWithValue(const LocalOnlySyncService()),
+      if (auth == null)
+        syncServiceProvider.overrideWithValue(const LocalOnlySyncService())
+      else
+        syncServiceProvider.overrideWith((ref) => _syncWith(auth, db, ref)),
       lidarWeighServiceProvider.overrideWithValue(const NoLidarWeighService()),
     ]);
   } on NoStorageException {
@@ -73,6 +81,17 @@ Future<void> start(
       ),
     );
   }
+}
+
+/// Works from the first screen with the badge until the app is closed.
+SyncService _syncWith(AuthClient auth, AppDatabase db, Ref ref) {
+  final sync = FarmSync(
+    SyncStore(db),
+    ServerSyncApi(auth.client),
+    wakeUps: watchWakeUps(),
+  );
+  ref.onDispose(sync.dispose);
+  return sync;
 }
 
 /// The records on the phone must open even if the connection to the server
