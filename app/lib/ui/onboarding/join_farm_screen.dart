@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../data/services/farm_membership.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/confirm_dialog.dart';
 import '../common/toast.dart';
 import '../shell/router.dart';
 import 'first_start.dart';
@@ -35,18 +37,33 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
     super.dispose();
   }
 
-  Future<void> _join() async {
+  Future<void> _join({bool forgetRefused = false}) async {
     // The server counts wrong codes and stops listening after ten.
     if (codeLength(_code.text) != _codeLength) {
       setState(() => _wrong = true);
       return;
     }
-    await ask(
-      (farm) => farm.join(_code.text, displayName: textOrNull(_person)),
-      (farm) => farm == null
-          ? setState(() => _wrong = true)
-          : openJoinedFarm(context, ref, farm),
-    );
+    try {
+      await ask(
+        (farm) => farm.join(
+          _code.text,
+          displayName: textOrNull(_person),
+          forgetRefused: forgetRefused,
+        ),
+        (farm) => farm == null
+            ? setState(() => _wrong = true)
+            : openJoinedFarm(context, ref, farm),
+      );
+    } on RefusedChangesException catch (refused) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      final sure = await confirm(
+        context,
+        question: l10n.joinOtherConfirm(refused.count),
+        action: l10n.joinSubmit,
+      );
+      if (sure && mounted) await _join(forgetRefused: true);
+    }
   }
 
   @override
@@ -79,8 +96,8 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
 
 void openJoinedFarm(BuildContext context, WidgetRef ref, Farm farm) {
   ref.read(firstStartOpenProvider.notifier).done();
-  // The server refused the changes of a worker who had been removed.
-  unawaited(ref.read(syncServiceProvider).retryFailed());
+  // The exchange gives up on a farm that has removed the person.
+  unawaited(ref.read(syncServiceProvider).syncNow());
   showToast(context, AppLocalizations.of(context).doneJoined(farm.name));
   leaveStart(context, Routes.today);
 }

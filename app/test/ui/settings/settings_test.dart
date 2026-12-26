@@ -205,17 +205,62 @@ void main() {
     expect(find.text(l10n.settingsJoinCodeChange), findsNothing);
   });
 
-  testWidgets('a worker who was removed can enter a new code', (tester) async {
+  testWidgets('a worker who was removed is told so and can enter a new code', (
+    tester,
+  ) async {
     final farm = await open(tester, role: MemberRole.worker);
-    farm.sync.failed = [
-      _refused(OpEntity.animals, 'a', {'tag': '1'}, 'forbidden'),
-    ];
+    expect(find.text('TEST22'), findsOneWidget);
+    expect(find.text(l10n.settingsRemoved), findsNothing);
+    farm.sync.status = const SyncStatus(phase: SyncPhase.removed);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsRemoved), findsOneWidget);
+    expect(find.text(l10n.settingsRemovedHint), findsOneWidget);
+    // The server would refuse the rest, and the old code does not work.
+    for (final text in [
+      'TEST22',
+      l10n.settingsMembers,
+      l10n.settingsRecoveryKey,
+      l10n.settingsSyncNow,
+    ]) {
+      expect(find.text(text), findsNothing, reason: text);
+    }
+
     await pressText(tester, l10n.startJoin);
     await type(tester, l10n.fieldJoinCode, 'TEST22');
     await pressText(tester, l10n.joinSubmit);
     expect(find.byType(TodayScreen), findsOneWidget);
     expect((await farmOf(farm)).name, 'Other');
-    // What the server refused in the meantime goes again.
+    // The exchange has given up on the farm and does not try by itself.
+    expect(farm.sync.syncs, 1);
+  });
+
+  testWidgets('a removed worker does not lose refused changes by mistake', (
+    tester,
+  ) async {
+    final farm = await open(tester, role: MemberRole.worker);
+    final name = (await farmOf(farm)).name;
+    farm.sync
+      ..status = const SyncStatus(phase: SyncPhase.removed, failed: 1)
+      ..failed = [
+        _refused(OpEntity.animals, 'a', {'tag': '1'}, 'forbidden'),
+      ];
+    await tester.pumpAndSettle();
+    // «Only the owner can do this» would be a wrong explanation.
+    expect(find.text(l10n.failedTitle), findsNothing);
+
+    await pressText(tester, l10n.startJoin);
+    await type(tester, l10n.fieldJoinCode, 'TEST22');
+    await pressText(tester, l10n.joinSubmit);
+    expect(find.text(l10n.joinOtherConfirm(1)), findsOneWidget);
+    await pressText(tester, l10n.cancel);
+    expect((await farmOf(farm)).name, name);
+    expect(await now(farm.sync.watchFailed()), hasLength(1));
+
+    await pressText(tester, l10n.joinSubmit);
+    await tester.tap(find.text(l10n.joinSubmit).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayScreen), findsOneWidget);
+    expect((await farmOf(farm)).name, 'Other');
     expect(await now(farm.sync.watchFailed()), isEmpty);
   });
 

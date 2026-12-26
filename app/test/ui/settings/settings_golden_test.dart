@@ -41,6 +41,20 @@ void main() {
       );
     });
 
+    testWidgets('settings of a removed worker in $language', (tester) async {
+      final farm = await sampleFarm();
+      await farm.farm.rename('Ақжол');
+      farm
+        ..membership.signIn(MemberRole.worker)
+        ..sync.status = const SyncStatus(phase: SyncPhase.removed, failed: 2);
+      await pumpApp(tester, language: language, farm: farm);
+      await press(tester, find.byTooltip(texts(language).settingsTitle));
+      await expectLater(
+        find.byType(MalEsebiApp),
+        matchesGoldenFile('goldens/removed_$language.png'),
+      );
+    });
+
     testWidgets('the first screen in $language', (tester) async {
       await pumpApp(tester, language: language, firstStart: true);
       await expectLater(

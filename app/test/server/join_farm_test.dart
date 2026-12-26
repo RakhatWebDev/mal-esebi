@@ -1,6 +1,7 @@
 @Tags(['server'])
 library;
 
+import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/today/today_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,9 +13,10 @@ import 'phone.dart';
 void main() {
   final l10n = texts('ru');
   final today = find.byType(TodayScreen);
+  final cow = find.textContaining('${l10n.animalTitle('0412')} · ');
 
-  Phone phone() {
-    final phone = Phone();
+  Phone newPhone(WidgetTester tester) {
+    final phone = Phone(tester);
     addTearDown(phone.dispose);
     return phone;
   }
@@ -28,63 +30,124 @@ void main() {
   String textOf(WidgetTester tester, Finder finder) =>
       tester.widget<Text>(finder).data!;
 
-  Future<void> createFarm(WidgetTester tester, Phone owner) async {
-    await owner.open(tester);
+  /// A message covers the buttons at the bottom for a while.
+  Future<void> waitForNoMessage(WidgetTester tester) => waitUntil(
+    tester,
+    'the message is gone',
+    () => find.byType(SnackBar).evaluate().isEmpty,
+  );
+
+  /// Puts the farm on the server and returns the code for workers.
+  Future<String> createFarm(WidgetTester tester) async {
     await pressText(tester, l10n.startCreate);
     await type(tester, l10n.fieldFarmName, 'Ақжол');
     await type(tester, l10n.fieldMemberName, 'Ерлан');
     await pressText(tester, l10n.startCreate);
     await waitFor(tester, code);
+    return textOf(tester, code);
   }
 
-  testWidgets('a worker joins the farm, is removed and comes back', (
-    tester,
-  ) async {
-    final owner = phone();
-    await createFarm(tester, owner);
-    final firstCode = textOf(tester, code);
+  Future<void> addCow(WidgetTester tester) async {
+    await openTab(tester, l10n.tabAdd);
+    await type(tester, l10n.fieldTag, '0412');
+    await press(tester, bornToday);
+    await waitForNoMessage(tester);
+    await pressText(tester, l10n.save);
+    await waitFor(tester, find.byType(AnimalScreen));
+  }
 
-    final worker = phone();
-    await worker.open(tester);
+  Future<void> openSettings(WidgetTester tester) async {
+    await openTab(tester, l10n.tabToday);
+    await press(tester, find.byTooltip(l10n.settingsTitle));
+  }
+
+  Future<void> enterCode(WidgetTester tester, String code) async {
+    await type(tester, l10n.fieldJoinCode, code);
+    await pressText(tester, l10n.joinSubmit);
+  }
+
+  /// Weighs the cow from its card.
+  Future<void> weigh(WidgetTester tester, String kg) async {
+    await openTab(tester, l10n.tabHerd);
+    await waitFor(tester, cow);
+    await press(tester, cow);
+    await type(tester, l10n.fieldKg, kg);
+    await waitForNoMessage(tester);
+    await pressText(tester, l10n.weighSave);
+    await waitFor(tester, find.text(l10n.valueKg(kg)));
+  }
+
+  /// Waits until the list of the herd has the cow with this weight.
+  Future<void> waitForWeight(WidgetTester tester, String kg) async {
+    await openTab(tester, l10n.tabHerd);
+    await waitFor(tester, find.textContaining(l10n.valueKg(kg)));
+    expect(cow, findsOneWidget);
+  }
+
+  testWidgets('the owner and a worker keep one herd', (tester) async {
+    final owner = newPhone(tester);
+    await owner.open();
+    final firstCode = await createFarm(tester);
+    await addCow(tester);
+    await owner.waitUntilSent();
+
+    final worker = newPhone(tester);
+    await worker.open();
     await pressText(tester, l10n.startJoin);
     await type(tester, l10n.fieldMemberName, 'Азамат');
-    await type(tester, l10n.fieldJoinCode, '000000');
-    await pressText(tester, l10n.joinSubmit);
+    await enterCode(tester, '000000');
     await waitFor(tester, find.text(l10n.errorJoinCode));
-    await type(tester, l10n.fieldJoinCode, firstCode.toLowerCase());
-    await pressText(tester, l10n.joinSubmit);
+    await enterCode(tester, firstCode.toLowerCase());
     await waitFor(tester, today);
-    await press(tester, find.byTooltip(l10n.settingsTitle));
-    expect(find.text('Ақжол'), findsOneWidget);
-    expect(find.text('Азамат'), findsOneWidget);
-    expect(find.text(l10n.settingsJoinCodeChange), findsNothing);
+    await weigh(tester, '410,5');
+    expect(find.text(l10n.animalDelete), findsNothing);
+    await worker.waitUntilSent();
 
-    await owner.open(tester);
-    expect(today, findsOneWidget);
-    final farm = await owner.farm;
-    final secondCode = await owner.auth.removeMember(
-      farm.id,
-      worker.auth.userId!,
+    await owner.open();
+    await waitForWeight(tester, '410,5');
+    await openSettings(tester);
+    await pressText(tester, l10n.memberRemove);
+    expect(find.text(l10n.memberRemoveConfirm('Азамат')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, l10n.memberRemove));
+    await waitUntil(
+      tester,
+      'the worker is out of the farm',
+      () => find.text('Азамат').evaluate().isEmpty,
     );
+    final secondCode = textOf(tester, code);
+    expect(secondCode, isNot(firstCode));
 
-    await worker.open(tester);
-    await press(tester, find.byTooltip(l10n.settingsTitle));
+    // What the worker does now is refused and goes when they are back.
+    await worker.open();
+    await weigh(tester, '415');
+    await openTab(tester, l10n.tabToday);
+    final refused = find.text(l10n.syncFailed(1));
+    await waitFor(tester, refused);
+    await press(tester, refused);
+    expect(find.text(l10n.settingsRemoved), findsOneWidget);
     await pressText(tester, l10n.startJoin);
-    await type(tester, l10n.fieldJoinCode, firstCode);
-    await pressText(tester, l10n.joinSubmit);
+    await enterCode(tester, firstCode);
     await waitFor(tester, find.text(l10n.errorJoinCode));
-    await type(tester, l10n.fieldJoinCode, secondCode);
-    await pressText(tester, l10n.joinSubmit);
+    await enterCode(tester, secondCode);
     await waitFor(tester, today);
-    expect((await worker.farm).id, farm.id);
+    await worker.waitUntilSent();
+
+    await owner.open();
+    await waitForWeight(tester, '415');
   });
 
-  testWidgets('the owner changes the code and moves to a new phone', (
+  testWidgets('a farm that was only on the phone moves to a new phone', (
     tester,
   ) async {
-    final lost = phone();
-    await createFarm(tester, lost);
-    final firstCode = textOf(tester, code);
+    final lost = newPhone(tester);
+    await lost.open();
+    await pressText(tester, l10n.startLater);
+    await addCow(tester);
+    await weigh(tester, '398');
+    await openSettings(tester);
+    final firstCode = await createFarm(tester);
+    await lost.waitUntilSent();
+    await waitForNoMessage(tester);
     await pressText(tester, l10n.settingsJoinCodeChange);
     await tester.tap(find.text(l10n.settingsJoinCodeChange).last);
     await waitUntil(
@@ -97,15 +160,17 @@ void main() {
     await waitFor(tester, key);
     final written = textOf(tester, key);
 
-    final bought = phone();
-    await bought.open(tester);
+    final bought = newPhone(tester);
+    await bought.open();
     await pressText(tester, l10n.startRestore);
     await type(tester, l10n.settingsRecoveryKey, written);
     await pressText(tester, l10n.startRestore);
     await waitFor(tester, today);
-    final farm = await bought.farm;
-    expect((farm.name, farm.joinCode), ('Ақжол', secondCode));
-    // Only the owner can do this.
-    expect(await bought.auth.changeJoinCode(farm.id), isNot(secondCode));
+    await waitForWeight(tester, '398');
+    await openSettings(tester);
+    expect(find.text('Ақжол'), findsOneWidget);
+    expect(textOf(tester, code), secondCode);
+    // Only the owner has this button.
+    expect(find.text(l10n.settingsJoinCodeChange), findsOneWidget);
   });
 }

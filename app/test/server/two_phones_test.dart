@@ -340,7 +340,7 @@ void main() {
     await stranger.addCow('0412', kg: 400);
     await stranger.pretendToBeInFarm();
     await stranger.exchange();
-    expect(stranger.status, 'localOnly, failed 2');
+    expect(stranger.status, 'removed, failed 2');
     expect(await stranger.farm.animals.watchHerd().first, hasLength(1));
   });
 

@@ -17,6 +17,11 @@ void main() {
         AppColors.warnSoft,
       ),
       (
+        const SyncStatus(phase: SyncPhase.removed),
+        l10n.syncLocalOnly,
+        AppColors.warnSoft,
+      ),
+      (
         const SyncStatus(phase: SyncPhase.saved),
         l10n.syncSaved,
         AppColors.accentSoft,
@@ -37,7 +42,7 @@ void main() {
         AppColors.dangerSoft,
       ),
     ]) {
-      testWidgets('$language: "$text"', (tester) async {
+      testWidgets('$language, ${status.phase.name}: "$text"', (tester) async {
         final farm = await pumpApp(tester, language: language);
         farm.sync.status = status;
         await tester.pumpAndSettle();

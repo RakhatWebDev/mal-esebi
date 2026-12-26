@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/models/models.dart';
+import '../../sync/sync_store.dart';
 import '../remote/auth_client.dart';
 import '../schema/app_database.dart';
 import '../services/farm_membership.dart';
@@ -42,11 +43,15 @@ class LocalFarmMembership implements FarmMembership {
   }
 
   @override
-  Future<Farm?> join(String code, {String? displayName}) async {
+  Future<Farm?> join(
+    String code, {
+    String? displayName,
+    bool forgetRefused = false,
+  }) async {
     final farm = await _auth.joinFarm(code, displayName: displayName);
     if (farm != null) {
       await _db.transaction(() async {
-        await _moveTo(farm);
+        await _moveTo(farm, forgetRefused: forgetRefused);
         await _signedIn(farm, MemberRole.worker, displayName);
       });
     }
@@ -125,14 +130,20 @@ class LocalFarmMembership implements FarmMembership {
 
   /// Opens [farm] on this phone. Its name, settings and hay stay as the owner
   /// has set them.
-  Future<void> _moveTo(Farm farm) async {
+  Future<void> _moveTo(Farm farm, {bool forgetRefused = false}) async {
     final phone = await _db.select(_db.syncStates).getSingle();
-    if (phone.farmId == farm.id) return _saveCode(farm.joinCode);
+    if (phone.farmId == farm.id) {
+      await _saveCode(farm.joinCode);
+      // The server refuses everything from a person who was removed, and takes
+      // it when they are back.
+      await SyncStore(_db).queueFailedAgain();
+      return;
+    }
 
     if (phone.userId == null) {
       await _takeAnimalsTo(farm);
     } else {
-      await _forgetAnimals();
+      await _forgetAnimals(evenRefused: forgetRefused);
     }
     await _db.delete(_db.farms).go();
     await _db.into(_db.farms).insert(farm.toRow());
@@ -156,16 +167,17 @@ class LocalFarmMembership implements FarmMembership {
   }
 
   /// The animals belong to another farm of the server and stay there.
-  Future<void> _forgetAnimals() async {
-    final waiting = await (_db.select(
-      _db.ops,
-    )..where((op) => op.status.equalsValue(OpStatus.failed).not())).get();
-    if (waiting.isNotEmpty) {
+  Future<void> _forgetAnimals({required bool evenRefused}) async {
+    final unsent = await _db.select(_db.ops).get();
+    if (unsent.any((op) => op.status != OpStatus.failed)) {
       // They go to the server by themselves in a minute, then this will work.
       throw const AuthFailure(
         AuthFailureKind.unknown,
         'Changes of the previous farm are not sent yet',
       );
+    }
+    if (unsent.isNotEmpty && !evenRefused) {
+      throw RefusedChangesException(unsent.length);
     }
     await _db.delete(_db.ops).go();
     await _db.delete(_db.animals).go();

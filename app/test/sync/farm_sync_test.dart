@@ -389,7 +389,7 @@ void main() {
         ..requests.clear();
       phone.wait(const Duration(seconds: 5));
       expect(phone.server.requests, hasLength(3)); // Two parts and a pull.
-      expect(phone.status, 'localOnly, failed 250');
+      expect(phone.status, 'removed, failed 250');
       expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
       expect(phone.animals, 250);
       phone.lookAtScreen(const Duration(hours: 1));
@@ -404,7 +404,7 @@ void main() {
         ..requests.clear();
       phone.lookAtScreen(const Duration(hours: 1));
       expect(phone.server.requests, ['pull 1']);
-      expect(phone.status, 'localOnly');
+      expect(phone.status, 'removed');
       expect(phone.animals, 1);
     });
 
@@ -413,7 +413,7 @@ void main() {
       phone
         ..tapSend()
         ..addAnimal('0412');
-      expect(phone.status, 'localOnly, failed 1');
+      expect(phone.status, 'removed, failed 1');
     });
 
     onPhone('can come back', (phone) {
@@ -447,7 +447,7 @@ void main() {
     phone
       ..addAnimals(250)
       ..addAnimal('0412');
-    expect(phone.status, 'localOnly, failed 251');
+    expect(phone.status, 'removed, failed 251');
     expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
     expect(phone.animals, 251);
     phone.server.requests.clear();

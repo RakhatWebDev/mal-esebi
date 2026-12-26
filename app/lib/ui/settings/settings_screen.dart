@@ -12,6 +12,7 @@ import 'language_card.dart';
 import 'members_card.dart';
 import 'photos_card.dart';
 import 'recovery_card.dart';
+import 'removed_card.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -20,7 +21,9 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final farm = ref.watch(farmProvider).value;
-    final account = ref.watch(accountProvider).value;
+    final isRemoved = ref.watch(isRemovedProvider);
+    // The server refuses everything from someone who is not in the farm.
+    final account = isRemoved ? null : ref.watch(accountProvider).value;
     final failed = ref.watch(failedProvider).value ?? const [];
     final takesPhotos = ref.watch(takesPhotosProvider).value ?? false;
     return AppPage(
@@ -35,7 +38,10 @@ class SettingsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                if (failed.isNotEmpty) FailedCard(failed),
+                if (isRemoved)
+                  const RemovedCard()
+                else if (failed.isNotEmpty)
+                  FailedCard(failed),
                 FarmCard(farm),
                 if (account != null) MembersCard(me: account),
                 // A new key when another phone changes them, to show its values.

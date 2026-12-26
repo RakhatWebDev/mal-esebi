@@ -21,13 +21,12 @@ mixin ServerRequest<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     setState(() => busy = true);
     try {
       final answer = await request(ref.read(farmMembershipProvider)!);
-      if (!mounted) return;
-      setState(() => busy = false);
-      onDone(answer);
+      if (mounted) onDone(answer);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      setState(() => busy = false);
       showToast(context, _explain(AppLocalizations.of(context), failure.kind));
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
