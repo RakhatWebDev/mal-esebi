@@ -25,12 +25,24 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 3;
 
+  /// Whether a newer version of the app has saved these records. This one does
+  /// not open them: it would mark them with its own version, and the newer app
+  /// would change the tables once more, over what is already in them.
+  ///
+  /// In a browser an error of a migration arrives as text, without its type.
+  bool get savedByNewerApp => _savedByNewerApp;
+  bool _savedByNewerApp = false;
+
   // Each step makes the latest tables, so when a table changes again, the
   // columns that its older steps do not know must be added to them.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => _atOnce(m.createAll),
     onUpgrade: (m, from, to) => _atOnce(() async {
+      if (from > to) {
+        _savedByNewerApp = true;
+        throw StateError('The records have version $from, the app has $to');
+      }
       if (from < 2) {
         await m.alterTable(
           TableMigration(

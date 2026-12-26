@@ -84,6 +84,9 @@ Future<void> start(
   } on NoStorageException {
     show(const MalEsebiApp(problem: StartProblem.noStorage()));
   } catch (error, stack) {
+    if (db.savedByNewerApp) {
+      return show(const MalEsebiApp(problem: StartProblem.oldApp()));
+    }
     FlutterError.reportError(
       FlutterErrorDetails(exception: error, stack: stack),
     );

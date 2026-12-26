@@ -33,6 +33,8 @@ migrate_working_dir/
 /build/
 /coverage/
 /test_web/node_modules/
+# Pictures of a golden test that failed
+/test/**/failures/
 
 # Symbolication related
 app.*.symbols

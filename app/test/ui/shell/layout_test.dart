@@ -48,6 +48,7 @@ void main() {
       );
       for (final (name, problem) in [
         ('no storage', const StartProblem.noStorage()),
+        ('an old app', const StartProblem.oldApp()),
         ('a slow database', StartProblem.slow(onRetry: () {})),
         (
           'no database',
