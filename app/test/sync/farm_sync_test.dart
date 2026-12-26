@@ -107,6 +107,22 @@ void main() {
       expect(phone.status, 'saved');
     });
 
+    onPhone('sends a change made after the last look at the queue', (phone) {
+      var looks = 0;
+      phone.store.afterLook = () async {
+        // The first look comes before the request, the second one after it.
+        if (++looks != 2) return;
+        await phone.add(['0412']);
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      };
+      phone
+        ..tapSend()
+        ..wait(const Duration(seconds: 1));
+      expect(looks, greaterThan(1));
+      expect(phone.server.taken, ['0412']);
+      expect(phone.status, 'saved');
+    });
+
     onPhone('one request at a time', (phone) {
       phone.server
         ..requests.clear()
@@ -479,12 +495,9 @@ class _Phone {
   final _db = AppDatabase(NativeDatabase.memory());
   late final LocalFarm _farm;
   late final server = _Server(_db);
+  late final store = _Store(_db);
   final wakeUps = StreamController<WakeUp>();
-  late final FarmSync sync = FarmSync(
-    SyncStore(_db),
-    server,
-    wakeUps: wakeUps.stream,
-  );
+  late final FarmSync sync = FarmSync(store, server, wakeUps: wakeUps.stream);
 
   /// What the badge has shown.
   final statuses = <String>[];
@@ -553,21 +566,24 @@ class _Phone {
     settle();
   }
 
-  void addAnimal(String tag) => _add([tag]);
+  void addAnimal(String tag) {
+    unawaited(add([tag]));
+    settle();
+  }
 
-  void addAnimals(int count) => _add([for (var i = 1; i <= count; i++) '$i']);
+  void addAnimals(int count) {
+    unawaited(add([for (var i = 1; i <= count; i++) '$i']));
+    settle();
+  }
 
-  void _add(List<String> tags) {
+  Future<void> add(List<String> tags) async {
     const size = AnimalRepository.maxBatch;
     for (var from = 0; from < tags.length; from += size) {
-      unawaited(
-        _farm.animals.addBatch([
-          for (final tag in tags.skip(from).take(size))
-            AnimalDraft(tag: tag, species: Species.cattle, sex: Sex.female),
-        ]),
-      );
+      await _farm.animals.addBatch([
+        for (final tag in tags.skip(from).take(size))
+          AnimalDraft(tag: tag, species: Species.cattle, sex: Sex.female),
+      ]);
     }
-    settle();
   }
 
   void emptyQueue() {
@@ -608,6 +624,20 @@ class _Phone {
     );
     settle();
     return name;
+  }
+}
+
+class _Store extends SyncStore {
+  _Store(super._db);
+
+  /// Happens before the exchange learns what the queue looked like.
+  Future<void> Function()? afterLook;
+
+  @override
+  Future<List<Op>> nextBatch() async {
+    final ops = await super.nextBatch();
+    await afterLook?.call();
+    return ops;
   }
 }
 

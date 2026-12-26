@@ -494,6 +494,22 @@ void main() {
       expect((await ops()).last.clientTs.isAfter(after), isTrue);
     });
 
+    test('the same for a norm', () async {
+      await farm.hay.setNorm(AnimalGroup.cow, 12);
+      final ownTime = (await ops()).single.clientTs;
+      await save(
+        await page(
+          hayConfig: HayConfig(
+            farmId: farmId,
+            fieldTs: {'norms.cow': ownTime.subtract(const Duration(hours: 1))},
+          ),
+        ),
+      );
+      now = now.subtract(const Duration(days: 1)); // The clock was corrected.
+      await farm.hay.setNorm(AnimalGroup.cow, 13);
+      expect((await ops()).last.clientTs.isAfter(ownTime), isTrue);
+    });
+
     test(
       'a norm changed again is later than the one from the server',
       () async {
