@@ -1,5 +1,6 @@
 import '../data/repositories/animal_repository.dart';
 import 'groups.dart';
+import 'inzh.dart';
 import 'models/models.dart';
 import 'tagging.dart';
 import 'tags.dart';
@@ -26,8 +27,9 @@ enum HerdFilter {
   final AnimalGroup? group;
 }
 
-/// Animals that pass [filter] and have [query] in the tag, in an old tag or in
-/// the number of the state register, sorted by tag.
+/// Animals that pass [filter] and have [query] in the tag or in an old tag,
+/// sorted by tag. A number of the state register is found by its beginning or
+/// its last digits, at least four characters.
 List<HerdEntry> filterHerd(
   Iterable<HerdEntry> herd, {
   required CalendarDate today,
@@ -43,8 +45,15 @@ List<HerdEntry> filterHerd(
     _ => groupOf(entry, today, settings) == filter.group,
   };
   bool has(String number) => number.toLowerCase().contains(text);
+  // On one farm these numbers begin alike, so a few digits from the middle
+  // would find the whole herd.
+  final number = withoutSpaces(text);
+  bool isInzh(String inzh) =>
+      number.length >= 4 && (inzh.startsWith(number) || inzh.endsWith(number));
   bool matches(HerdEntry entry) =>
-      has(entry.tag) || has(entry.inzh ?? '') || entry.oldTags.any(has);
+      has(entry.tag) ||
+      entry.oldTags.any(has) ||
+      isInzh((entry.inzh ?? '').toLowerCase());
   return sortedByTag(
     herd.where((entry) => matches(entry) && passes(entry)),
     (entry) => entry.tag,

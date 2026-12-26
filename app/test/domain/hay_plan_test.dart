@@ -98,6 +98,8 @@ void main() {
     expect((plan.hasStock, plan.stockT), (true, 0));
     expect((plan.lastsDays, plan.lastsUntil), (0, today));
     expect(plan.shortT, 126);
+    final none = _plan(_winter.copyWith(stockT: 0));
+    expect(none.hasStock, isTrue, reason: 'a new norm saves what is left');
   });
 
   test('when nothing is eaten the hay does not end', () {
@@ -273,6 +275,17 @@ void main() {
       expect(odd.stockT, 99.97, reason: '99.97048');
     });
 
+    test('is from the end of a winter that is over', () {
+      final config = withStockOfToday(
+        _winter.copyWith(stockT: 200),
+        herd: _cows,
+        left: const [],
+        settings: settings,
+        today: day('2027-08-01'),
+      );
+      expect((config.stockT, config.stockDate), (50, day('2027-04-30')));
+    });
+
     test('changes nothing while nothing was eaten', () {
       for (final config in [
         _winter.copyWith(feedingFrom: null),
@@ -305,13 +318,6 @@ void main() {
         expect(saved(none, on: summer), isTrue);
       });
 
-      test('the days of the next winter', () {
-        for (final days in [170, 210]) {
-          final next = _winter.copyWith(daysOnHay: days);
-          expect(saved(next, on: summer), isTrue, reason: '$days');
-        }
-      });
-
       test('but not when this winter is corrected', () {
         for (final after in [
           _winter.copyWith(feedingFrom: day('2026-11-20')),
@@ -322,19 +328,17 @@ void main() {
         ]) {
           expect(saved(after), isFalse, reason: '$after');
         }
-        final longer = _winter.copyWith(daysOnHay: 210);
-        expect(
-          saved(longer, on: day('2027-05-05')),
-          isFalse,
-          reason: 'they are still on hay',
-        );
         final later = _winter.copyWith(feedingFrom: day('2026-11-20'));
         expect(saved(later, on: summer), isFalse);
       });
 
       test('but not when something else changes', () {
-        final other = _winter.copyWith(baleKg: 250);
-        expect(saved(other, on: summer), isFalse);
+        for (final other in [
+          _winter.copyWith(baleKg: 250),
+          _winter.copyWith(daysOnHay: 210),
+        ]) {
+          expect(saved(other, on: summer), isFalse, reason: '$other');
+        }
         final notSet = _winter.copyWith(feedingFrom: null);
         expect(actsFromToday(notSet, _winter, summer), isFalse);
       });

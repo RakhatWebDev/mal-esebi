@@ -61,9 +61,31 @@ void main() {
         e.tag,
     ];
     expect(found('kzl1'), ['1']);
-    expect(found('345'), ['1']);
+    expect(found('kzl1 1234 5678'), ['1']);
+    expect(found('12345678'), ['1']);
+    expect(found('5678'), ['1']);
     expect(found('777'), ['2']);
     expect(found(''), ['1', '2', '3']);
+  });
+
+  // The state numbers of one farm begin alike and follow one another.
+  test('search by a short tag does not find every state number', () {
+    final animals = [
+      for (var i = 1; i <= 300; i++) entry('$i', inzh: 'KZL1123${10000 + i}'),
+    ];
+    List<String> found(String query) => [
+      for (final e in filterHerd(
+        animals,
+        today: today,
+        settings: settings,
+        query: query,
+      ))
+        e.tag,
+    ];
+    expect(found('123'), ['123']);
+    expect(found('231'), ['231']);
+    expect(found('kz'), isEmpty);
+    expect(found('0123'), ['123']);
   });
 
   test('search works together with a filter', () {

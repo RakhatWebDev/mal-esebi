@@ -495,7 +495,7 @@ void _tests(
 
       // In 20 days one cow ate 200 kg, the other one 30.
       group('in a winter that is over', () {
-        final nextDay = CalendarDate(2027, 7, 20);
+        final lastDay = CalendarDate(2027, 1, 14);
         setUp(() async {
           await farm.hay.setDaysOnHay(60);
           wait(days: 200);
@@ -504,23 +504,23 @@ void _tests(
 
         test('does not come back with the next one', () async {
           await farm.hay.setFeedingFrom(CalendarDate(2027, 11, 15));
-          expect(
-            ((await hay()).stockT, (await hay()).stockDate),
-            (0.77, nextDay),
-          );
+          final after = await hay();
+          expect((after.stockT, after.stockDate), (0.77, lastDay));
           expect((await plan()).stockT, 0.77);
         });
 
-        test('is not counted anew by the days of the next one', () async {
-          await farm.hay.setDaysOnHay(180);
-          expect(
-            ((await hay()).stockT, (await hay()).stockDate),
-            (0.77, nextDay),
-          );
-          expect((await plan()).stockT, 0.77);
+        test('nor when it has already begun', () async {
+          await farm.hay.setFeedingFrom(CalendarDate(2027, 7, 10));
+          expect((await plan()).stockT, 0.67, reason: '10 days of one cow');
         });
 
-        test('stays taken off when a new stock is entered', () async {
+        test('does not come back with a new norm', () async {
+          await farm.hay.setNorm(AnimalGroup.cow, 20);
+          await farm.hay.setFeedingFrom(CalendarDate(2027, 7, 10));
+          expect((await plan()).stockT, 0.57);
+        });
+
+        test('is not taken off a new stock', () async {
           await farm.hay.setBaleKg(250);
           expect((await hay()).stockDate, today);
           await farm.hay.setStock(5);
@@ -529,10 +529,21 @@ void _tests(
         });
       });
 
-      test('is counted anew when the days of this winter change', () async {
+      test('is counted anew when the first day is corrected', () async {
         await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 30));
         expect((await hay()).stockDate, today);
         expect((await plan()).stockT, 0.98);
+      });
+
+      // With the first digits of 150 the winter looks as if it was over.
+      test('is the same after days on hay typed digit by digit', () async {
+        await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 10));
+        for (final days in [18, 1, 15, 150]) {
+          await farm.hay.setDaysOnHay(days);
+        }
+        final after = await hay();
+        expect((after.stockT, after.stockDate), (1, today));
+        expect((await plan()).stockT, 0.9);
       });
     });
 

@@ -136,27 +136,24 @@ HayPlan hayCalc(Map<AnimalGroup, int> heads, HayConfig config) => _plan(
 /// Whether what was eaten before [today] must stay as it was counted by
 /// [before]. Then [after] has to be put into [withStockOfToday].
 ///
-/// That is so for a norm, for the addition for frost and for the days of the
-/// next winter. New days of the same winter correct it, so the hay that was
-/// eaten is counted anew.
+/// That is so for a norm, for the addition for frost and for the first day of
+/// the next winter. Any other day corrects the same winter, so the hay that
+/// was eaten is counted anew. So does the number of days on hay: it is saved
+/// digit by digit, and with the first digits of it a winter looks finished.
 bool actsFromToday(HayConfig before, HayConfig after, CalendarDate today) {
   if (before.norms != after.norms ||
       before.frostPercent != after.frostPercent) {
     return true;
   }
-  final first = before.feedingFrom;
-  if (first == null) return false;
-  final end = first.addDays(before.daysOnHay);
-  return switch (after.feedingFrom) {
-    null => today >= end,
-    final next when next != first => next >= end,
-    _ when before.daysOnHay == after.daysOnHay => false,
-    // Cattle can be on hay longer than was expected.
-    _ => today >= end && today >= first.addDays(after.daysOnHay),
-  };
+  final (first, next) = (before.feedingFrom, after.feedingFrom);
+  if (first == null || first == next) return false;
+  return (next ?? today) >= first.addDays(before.daysOnHay);
 }
 
 /// [config] with the stock that there is [today] in place of an earlier one.
+///
+/// After the winter it has the day on which the winter ended. The stock is the
+/// same since then, and the next winter can be entered after it has begun.
 HayConfig withStockOfToday(
   HayConfig config, {
   required Iterable<HerdEntry> herd,
@@ -164,7 +161,8 @@ HayConfig withStockOfToday(
   required FarmSettings settings,
   required CalendarDate today,
 }) {
-  if (eatenDays(config, today) == null) return config;
+  final days = eatenDays(config, today);
+  if (days == null) return config;
   final plan = hayPlan(
     config,
     herd: herd,
@@ -175,7 +173,7 @@ HayConfig withStockOfToday(
   return config.copyWith(
     // The server keeps kilograms.
     stockT: (plan.stockT * 1000).round() / 1000,
-    stockDate: today,
+    stockDate: days.until,
   );
 }
 
@@ -246,7 +244,10 @@ HayPlan _plan(
 
   return HayPlan(
     season: season,
-    hasStock: config.stockDate != null || entered > 0,
+    // Without the first day on hay the stock does not run out, so a zero is a
+    // number that was erased.
+    hasStock:
+        entered > 0 || (config.stockDate != null && season != HaySeason.notSet),
     stockT: stock / _inTonne,
     stockBales: baleKg == null ? null : stock / (baleKg * (_inTonne ~/ 1000)),
     dailyByGroupT: byGroup.map((g, amount) => MapEntry(g, amount / _inTonne)),

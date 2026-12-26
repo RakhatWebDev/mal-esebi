@@ -44,7 +44,8 @@ void main() {
   test('knows whether the stock was entered', () {
     expect(hayCalc({}, _config()).hasStock, isFalse);
     expect(hayCalc({}, _config(stock: 1)).hasStock, isTrue);
-    final empty = _config().copyWith(stockDate: day('2026-12-25'));
-    expect(hayCalc({}, empty).hasStock, isTrue, reason: 'there is none left');
+    // A digit was typed and erased.
+    final erased = _config().copyWith(stockDate: day('2026-12-25'));
+    expect(hayCalc({}, erased).hasStock, isFalse);
   });
 }
