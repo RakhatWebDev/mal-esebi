@@ -266,7 +266,11 @@ class _WeighFormState extends ConsumerState<WeighForm>
                 decoration: InputDecoration(
                   errorText: _tagError(l10n, herd, found),
                 ),
-                onChanged: (_) => setState(() => _checkTag = false),
+                onChanged: (_) {
+                  setState(() => _checkTag = false);
+                  // The message about the last one lies over the button.
+                  hideToast(context);
+                },
                 onSubmitted: (_) => _kgFocus.requestFocus(),
               ),
             ),

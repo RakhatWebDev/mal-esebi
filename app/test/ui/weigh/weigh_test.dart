@@ -220,6 +220,25 @@ void main() {
         await tester.pumpAndSettle();
         expectSeen(tester);
       });
+
+      testWidgets('the message about the last one does not catch the press', (
+        tester,
+      ) async {
+        final farm = await pumpWeigh(tester);
+        await tester.showKeyboard(field(tag));
+        openKeyboard(tester);
+        for (final number in ['0412', '0413']) {
+          tester.testTextInput.enterText(number);
+          await tester.testTextInput.receiveAction(TextInputAction.next);
+          await tester.pumpAndSettle();
+          tester.testTextInput.enterText('530');
+          await tester.pumpAndSettle();
+          expectSeen(tester);
+          await tester.tap(find.text(l10n.weighSave));
+          await tester.pumpAndSettle();
+          expect((await farm.history(number)).first.kg, 530, reason: number);
+        }
+      });
     });
 
     testWidgets('asks for what is missing', (tester) async {

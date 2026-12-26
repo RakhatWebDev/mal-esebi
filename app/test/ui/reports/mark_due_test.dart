@@ -157,24 +157,63 @@ void main() {
     expect(find.textContaining(' · Бык · '), findsOneWidget);
   });
 
-  testWidgets('the button is seen above the keyboard of an iPhone', (
-    tester,
-  ) async {
-    await openMarking(tester);
-    await chooseMonth(tester, 'март 2027');
-    tester.view.viewInsets = const FakeViewPadding(bottom: 420 * 2);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pumpAndSettle();
-    void expectSeen() => expect(
-      tester.getRect(find.widgetWithText(FilledButton, l10n.save)).bottom,
-      lessThanOrEqualTo(iPhonePro.height - 420),
+  group('on an iPhone', () {
+    const keyboard = 420.0;
+    final button = find.widgetWithText(FilledButton, l10n.save);
+
+    void openKeyboard(WidgetTester tester) =>
+        tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 2);
+
+    void expectSeen(WidgetTester tester) => expect(
+      tester.getRect(button).bottom,
+      lessThanOrEqualTo(iPhonePro.height - keyboard),
     );
-    expectSeen();
-    // Also when the text about the animal has moved it down.
-    tester.testTextInput.enterText('0412');
-    await tester.pumpAndSettle();
-    expectSeen();
-    expect(tester.testTextInput.isVisible, isTrue);
+
+    testWidgets('the button is seen above the keyboard', (tester) async {
+      final farm = await openMarking(tester);
+      await chooseMonth(tester, 'март 2027');
+      openKeyboard(tester);
+      await tester.pumpAndSettle();
+      expectSeen(tester);
+      // Also when the text about the animal has moved it down.
+      for (final tag in ['0412', '0413']) {
+        tester.testTextInput.enterText(tag);
+        await tester.pumpAndSettle();
+        expectSeen(tester);
+        expect(tester.testTextInput.isVisible, isTrue);
+        // The message about the last one does not catch the press.
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.doneDue(tag, 'март 2027')), findsOneWidget);
+        expect((await farm.animal(tag)).dueDate, day('2027-03-01'));
+      }
+    });
+
+    testWidgets('the button is seen after the page was loaded again', (
+      tester,
+    ) async {
+      final farm = FakeFarm(now: () => noon);
+      // The text about it takes a second line as soon as it has the group.
+      await farm.addAnimal(
+        '0412',
+        born: '2021-12-01',
+        approx: true,
+        weighed: scale('2026-12-01', 415),
+      );
+      await pumpApp(
+        tester,
+        farm: farm,
+        address: Routes.markDue,
+        overrides: [lateFarm],
+      );
+      await tester.showKeyboard(field(l10n.fieldTag));
+      openKeyboard(tester);
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('0412');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('№ 0412 · Корова · '), findsOneWidget);
+      expectSeen(tester);
+    });
   });
 
   testWidgets('one of several with this number is chosen', (tester) async {
