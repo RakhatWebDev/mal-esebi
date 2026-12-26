@@ -142,6 +142,7 @@
   "dueLabel": "{species, select, cattle{Бұзаулайтын айы} sheep{Қоздайтын айы} other{Төлдейтін айы}}",
   "dueChoose": "Айды таңдау",
   "dueNone": "Күтілмейді",
+  "dueAddYoung": "{species, select, cattle{Бұзау қосу} sheep{Қозы қосу} other{Төл қосу}}",
   "doneDue": "№ {tag}: {month}",
   "duePlan": "Төлдеу графигі",
   "duePlanHint": "Әр айда неше бас төлдейтіні. Графикті ветдәрігерге жіберіңіз: төлге сырға соған қарай тағылады.",

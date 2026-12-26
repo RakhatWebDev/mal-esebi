@@ -161,6 +161,7 @@
 | `dueLabel` | `species` select | Месяц отёла | |
 | `dueChoose` | | Кнопка | |
 | `dueNone` | | Кнопка: убрать отметку | |
+| `dueAddYoung` | `species` select | Кнопка на карточке матери | |
 | `doneDue` | `tag`, `month` | Сообщение | |
 | `duePlan` | | Число голов по месяцам | |
 | `duePlanHint` | | Пояснение | |

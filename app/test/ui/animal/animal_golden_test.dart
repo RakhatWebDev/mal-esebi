@@ -41,7 +41,7 @@ void main() {
         language: language,
         farm: farm,
         // The whole card without scrolling.
-        size: const Size(393, 1880),
+        size: const Size(393, 1980),
       );
       await openTab(tester, texts(language).tabHerd);
       await press(tester, find.textContaining('№ 0412 · '));

@@ -2,24 +2,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/inzh.dart';
+import '../common/handover.dart';
 
 /// A number that is not in the herd, on its way from the scanner to the form
 /// for a new animal.
-final newNumberProvider = NotifierProvider<NewNumber, String?>(NewNumber.new);
-
-class NewNumber extends Notifier<String?> {
-  @override
-  String? build() => null;
-
-  void send(String number) => state = number;
-
-  /// Gives the number only once.
-  String? take() {
-    final number = state;
-    state = null;
-    return number;
-  }
-}
+final newNumberProvider = NotifierProvider<Handover<String>, String?>(
+  Handover.new,
+);
 
 /// Puts the numbers from the scanner into the fields of a form.
 ///
