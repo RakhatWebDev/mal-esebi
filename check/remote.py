@@ -187,8 +187,9 @@ def why(began):
     done = subprocess.run(["xcrun", "simctl", "spawn", UDID, "log", "show", "--start", began, "--style", "compact", "--info", "--predicate",
                            'process CONTAINS "Safari" OR process CONTAINS "WebKit"'], capture_output=True, text=True, timeout=120)
     words = ("invalid message", "terminat", "crash", "didclose", "exited", "requesttermination", "message_check", "connection is lost", "unresponsive")
-    told = [line for line in done.stdout.splitlines() if any(word in line.lower() for word in words)]
-    for line in told[-25:]:
+    noise = ("backgroundtask", "suddentermination", "canterminate", "webbookmarks")
+    told = [line for line in done.stdout.splitlines() if any(word in line.lower() for word in words) and not any(word in line.lower() for word in noise)]
+    for line in told[-40:]:
         print("   ", line[:420], flush=True)
 
 
@@ -213,47 +214,87 @@ def reports():
 watched_site.serve(FOLDER, PORT, Handler)
 
 
-def app():
-    tell("open", f"http://localhost:{PORT}/?n={NAME}")
-    simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
-    ready(240)
+def mark():
+    js("window.mark = 1; return 1")
 
+
+def is_same():
+    """The mark is gone when the page was loaded again, there is no answer when it is down."""
+    answer = js("return window.mark ?? 'loaded again'", 12)
+    return "the same page" if answer == 1 else f"NOT the same page: {answer}"
+
+
+def add_or_delete(title):
+    """Whatever is possible now. Tells how long it takes."""
+    add = is_there(EXAMPLES, 3)
+    began = time.time()
+    if add:
+        press(EXAMPLES)
+        done = is_there(DELETE, 25)
+    else:
+        press(DELETE)
+        is_there("Отмена", 5)
+        press(DELETE)
+        done = is_there(EXAMPLES, 25)
+    tell("RESULT", title, "| examples", "added:" if add else "deleted:", done, f"in {time.time() - began:.1f} s |", is_same())
+    shot(title.replace(" ", "-"))
+    time.sleep(3)
+    return done
+
+
+def before_the_fix():
+    """The page goes down. Here is why."""
     began = time.strftime("%Y-%m-%d %H:%M:%S")
-    # As on a phone: the process is stopped while the person is in another app.
-    add_examples()
-    probe("start")
-    locks()
-    born = page()
-    leave()
+    add_or_delete("0 at first")
+    mark()
     stop_files()
     time.sleep(3)
-    come_back()
-    tell("RESULT back in the app | loaded again by itself:", abs(page() - born) > 1000)
-    ready()
-    locks()
-    shot("1-back")
-    if not delete_examples("2-first-save-after-return"):
-        delete_examples("3-second-save-after-return")
+    add_or_delete("1 files lost while open")
+    time.sleep(12)
+    why(began)
+    reports()
 
-    # The same while the app is open.
+
+def after_the_fix():
+    add_or_delete("0 at first")
+    mark()
+    tell("ms for a look at the files:", js("""const root = await navigator.storage.getDirectory();
+        const began = performance.now(); for (let i = 0; i < 50; i++) await root.getDirectoryHandle('drift_db');
+        return (performance.now() - began) / 50;"""))
+    for n in range(1, 4):
+        leave()
+        stop_files()
+        time.sleep(3)
+        come_back()
+        tell("back in the app:", is_same())
+        add_or_delete(f"{n} files lost in the background")
+        add_or_delete(f"{n} once more")
+    for n in range(4, 7):
+        stop_files()
+        time.sleep(2)
+        add_or_delete(f"{n} files lost while open")
+        add_or_delete(f"{n} once more")
+    locks()
+    # What was saved is there in a new page, too.
+    before = is_there(EXAMPLES, 3)
     js("setTimeout(() => location.reload(), 300)")
     time.sleep(5)
     ready()
-    add_examples()
-    probe("start")
-    born = page()
-    stop_files()
-    time.sleep(3)
-    probe("after the process was stopped")
-    if not delete_examples("4-first-save"):
-        if not delete_examples("5-second-save"):
-            leave()
-            come_back()
-            tell("RESULT back in the app | loaded again by itself:", abs(page() - born) > 1000)
-            ready()
-            delete_examples("6-save-after-return")
-    why(began)
-    reports()
+    tell("RESULT the same herd after the page is loaded again:", is_there(EXAMPLES if before else DELETE, 10))
+
+
+def app():
+    began = time.strftime("%Y-%m-%d %H:%M:%S")
+    tell("open", f"http://localhost:{PORT}/?n={NAME}")
+    simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
+    ready(240)
+    try:
+        before_the_fix() if NAME == "old" else after_the_fix()
+    except Exception as error:  # What is known by now must be seen.
+        tell("the check itself failed:", repr(error))
+    if NAME != "old":
+        why(began)
+        reports()
 
 
 if __name__ == "__main__":
