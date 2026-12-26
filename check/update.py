@@ -29,14 +29,22 @@ def version():
     return js("return window.version", 15)
 
 
-def waits(limit=180):
-    """After how long the next version is saved. The app looks for it when it is opened."""
+def saved():
+    """The first pages that are saved, the next version has its own."""
+    return js("""const cache = await caches.open('app');
+        return (await cache.keys()).map((r) => r.url).filter((url) => url.includes('index.html')).join(' ');""", 10)
+
+
+def comes(before, limit=180):
+    """After how long the next version is saved. The app looks for it when it is opened.
+    It waits until the page is closed, but not for the very first page: that one was
+    loaded without a service worker."""
     began = time.time()
     while time.time() - began < limit:
-        if js("const r = await navigator.serviceWorker.getRegistration(); return !!r.waiting && !r.installing", 10) is True:
-            return f"after {time.time() - began:.1f} s"
+        if saved() != before and js("return !(await navigator.serviceWorker.getRegistration()).installing", 10) is True:
+            return f"after {time.time() - began:.1f} s, {js('return await window.states()', 10)}"
         time.sleep(0.5)
-    return f"NOT in {limit} s: {js('return await window.states()', 10)}"
+    return f"NOT in {limit} s, {js('return await window.states()', 10)}"
 
 
 def opened(title, *lost):
@@ -58,10 +66,11 @@ def main():
     mark()
 
     # The app is open, a person leaves it for a moment and comes back.
+    before = saved()
     Site.folder = new
     leave()
     open_app()
-    tell("RESULT 1 the app is opened again, the new version is saved", waits(), "| the version:", version(), "|", is_same())
+    tell("RESULT 1 the app is opened again, the new version is saved", comes(before), "| the version:", version(), "|", is_same())
     add_or_delete("1 a save while it waits")
     add_or_delete("1 one more")
     opened("2 closed and opened", APP)
@@ -70,12 +79,13 @@ def main():
     Handler.has_network = True
 
     # The app is closed when the next version comes.
+    before = saved()
     leave()
     stop(APP)
     time.sleep(3)
     Site.folder = newer
     open_app()
-    tell("RESULT 4 opened after the next version came:", shows_itself(60), "| the version:", version(), "| the next one is saved", waits())
+    tell("RESULT 4 opened after the next version came:", shows_itself(60), "| the version:", version(), "| the next one is saved", comes(before))
     ready(30)
     mark()
     opened("5 the phone stopped the page", PAGE)
