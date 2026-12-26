@@ -124,6 +124,43 @@ void main() {
       });
     });
 
+    test('numbers and dates that are shown in a shorter way', () async {
+      final sheet = (await readHerdList(
+        _workbook(
+          sheets: '<x:sheet name="1" r:id="a"/>',
+          parts: {
+            'a':
+                '<x:worksheet><x:sheetData><x:row>'
+                // `0000`, as Java programs write numbers.
+                '<x:c s="3"><x:v>412.0</x:v></x:c>'
+                '<x:c s="3"><x:v>3.9807110000005E13</x:v></x:c>'
+                // `mmm-yy`, `mm.yyyy`, `yyyy` and `d mmm` for the first of
+                // March, then the fifth of March as a month.
+                '<x:c s="4"><x:v>46082</x:v></x:c>'
+                '<x:c s="5"><x:v>46082</x:v></x:c>'
+                '<x:c s="6"><x:v>46082</x:v></x:c>'
+                '<x:c s="7"><x:v>46082</x:v></x:c>'
+                '<x:c s="5"><x:v>46086</x:v></x:c>'
+                // The first of January as a year and as a month.
+                '<x:c s="6"><x:v>46023</x:v></x:c>'
+                '<x:c s="5"><x:v>46023</x:v></x:c>'
+                '</x:row></x:sheetData></x:worksheet>',
+          },
+        ),
+      )).single;
+      expect(table(sheet)[1], {
+        'A': '0412',
+        'B': '39807110000005',
+        'C': '03.2026',
+        'D': '03.2026',
+        'E': '03.2026',
+        'F': day('2026-03-01'),
+        'G': day('2026-03-05'),
+        'H': '2026',
+        'I': '01.2026',
+      });
+    });
+
     test('other files are refused', () async {
       final zip = ZipEncoder().encodeBytes(
         Archive()..add(ArchiveFile.string('word/document.xml', '<a/>')),
@@ -252,9 +289,14 @@ Uint8List _workbook({
         '<x:rPh><x:t>вслух</x:t></x:rPh></x:si><x:si/></x:sst>',
     'book/formats.xml':
         '<x:styleSheet $main><x:numFmts>'
-        '<x:numFmt numFmtId="170" formatCode="0&quot; дд&quot;\\д"/></x:numFmts>'
+        '<x:numFmt numFmtId="170" formatCode="0&quot; дд&quot;\\д"/>'
+        '<x:numFmt numFmtId="171" formatCode="0000"/>'
+        '<x:numFmt numFmtId="172" formatCode="[\$-419]mm.yyyy;@"/>'
+        '<x:numFmt numFmtId="173" formatCode="yyyy"/></x:numFmts>'
         '<x:cellStyleXfs><x:xf numFmtId="14"/></x:cellStyleXfs>'
-        '<x:cellXfs><x:xf/><x:xf numFmtId="14"/><x:xf numFmtId="170"/></x:cellXfs>'
+        '<x:cellXfs><x:xf/><x:xf numFmtId="14"/><x:xf numFmtId="170"/>'
+        '<x:xf numFmtId="171"/><x:xf numFmtId="17"/><x:xf numFmtId="172"/>'
+        '<x:xf numFmtId="173"/><x:xf numFmtId="16"/></x:cellXfs>'
         '</x:styleSheet>',
     for (final MapEntry(:key, :value) in parts.entries)
       'book/pages/$key.xml': value,

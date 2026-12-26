@@ -70,13 +70,18 @@ HerdListPlan planHerdList(
   required CalendarDate today,
 }) {
   final rows = _rowsOf(columns).toList();
+  final isMonthFirst = areMonthFirst(rows.expand((row) => row.dates));
   for (final row in rows) {
-    row.read(chosen: species, today: today);
+    row.read(chosen: species, today: today, isMonthFirst: isMonthFirst);
   }
   _refuseRepeated(rows);
 
   final real = [...herd.where((animal) => !animal.isExample)];
-  _findCards(rows, _Cards(real), _Cards(left));
+  _findCards(
+    rows,
+    herd: _Cards(real, isLeft: false),
+    left: _Cards(left, isLeft: true),
+  );
 
   final parents = _ParentTags(rows, herd: real, left: left);
   final added = <AnimalDraft>[];
@@ -85,7 +90,7 @@ HerdListPlan planHerdList(
   var gone = 0;
   for (final row in rows) {
     if (row.error != null) continue;
-    if (row.hasLeft || row.card?.leftDate != null) {
+    if (row.isGone) {
       gone++;
       continue;
     }
@@ -119,16 +124,18 @@ HerdListPlan planHerdList(
 /// The rows about animals. A table often goes on with empty ones, where only
 /// the species is filled in.
 Iterable<_Row> _rowsOf(ListColumns columns) => columns.animals
-    .map((row) => _Row(row, columns.fields))
+    .map((row) => _Row(row, columns))
     .where((row) => row.isAnimal);
 
 /// A row of the list and what was found out about its animal.
 class _Row {
-  _Row(ListRow row, Map<ListField, int> fields)
+  _Row(ListRow row, ListColumns columns)
     : number = row.number,
-      _hasSpecies = fields.containsKey(ListField.species),
+      _hasSpecies = columns.fields.containsKey(ListField.species),
+      _isBirthApprox = columns.isBirthApprox,
       _cells = {
-        for (final MapEntry(key: field, value: column) in fields.entries)
+        for (final MapEntry(key: field, value: column)
+            in columns.fields.entries)
           if (numberOf(row.cells[column]) != null) field: row.cells[column]!,
       } {
     final tag = numberOf(_cells[ListField.tag]);
@@ -150,6 +157,7 @@ class _Row {
   /// As in Excel.
   final int number;
   final bool _hasSpecies;
+  final bool _isBirthApprox;
 
   /// What is written, without the cells that say that there is nothing.
   final Map<ListField, Object> _cells;
@@ -173,12 +181,33 @@ class _Row {
     (field) => field != ListField.species && field != ListField.birthApprox,
   );
 
+  Iterable<Object> get dates => [
+    ?_cells[ListField.birthDate],
+    ?_cells[ListField.registered],
+    ?_cells[ListField.purchase],
+  ];
+
   bool get hasLeft => _cells.containsKey(ListField.left);
 
-  void read({required Species? chosen, required CalendarDate today}) {
+  bool get isGone => hasLeft || card?.leftDate != null;
+
+  /// The mother in the number of a calf that has no tag yet, as the app itself
+  /// numbers them.
+  String? get motherInTag {
+    if (inzh != null || !_cells.containsKey(ListField.mother)) return null;
+    return _temporary.firstMatch(tag)?[1];
+  }
+
+  void read({
+    required Species? chosen,
+    required CalendarDate today,
+    required bool isMonthFirst,
+  }) {
     final fromInzh = inzh == null ? null : inzhParts(inzh!)!.species;
-    final written = speciesOf(_cells[ListField.species]);
-    species = written ?? fromInzh ?? (_hasSpecies ? null : chosen);
+    final written = _cells[ListField.species];
+    species = isOtherSpecies(written)
+        ? null
+        : speciesOf(written) ?? fromInzh ?? (_hasSpecies ? null : chosen);
     sex = sexOf(_cells[ListField.sex]);
     if (hasLeft) return;
 
@@ -186,7 +215,7 @@ class _Row {
     ListDate? date(ListField field, {bool exact = false}) {
       final cell = _cells[field];
       if (cell == null) return null;
-      final date = dateOf(cell, today);
+      final date = dateOf(cell, today, isMonthFirst: isMonthFirst);
       if (date == null || exact && date.approx) isBadDate = true;
       return date;
     }
@@ -195,7 +224,8 @@ class _Row {
     registered = date(ListField.registered, exact: true)?.day;
     purchase = date(ListField.purchase, exact: true)?.day;
     if (birth case (:final day, :final approx)) {
-      final isApprox = approx || isYes(_cells[ListField.birthApprox]);
+      final isApprox =
+          approx || _isBirthApprox || isYes(_cells[ListField.birthApprox]);
       birth = (day: day, approx: isApprox);
       if (!isApprox && [?registered, ?purchase].any((date) => date < day)) {
         isBadDate = true;
@@ -216,22 +246,24 @@ class _Row {
 
   AnimalDraft draft(_ParentTags parents) {
     final mother = numberOf(_cells[ListField.mother]);
+    final motherTag = mother == null
+        ? null
+        : parents.tagOf(mother, Sex.female, species!);
     final sire = numberOf(_cells[ListField.sire]);
     return AnimalDraft(
       tag: tag,
-      // As the app itself numbers a calf without a tag.
-      tagTemp:
-          inzh == null &&
-          mother != null &&
-          _withoutZeros(_temporary.firstMatch(tag)?[1] ?? '') ==
-              _withoutZeros(mother),
+      tagTemp: switch (motherInTag) {
+        null => false,
+        final inTag => [
+          mother!,
+          motherTag!,
+        ].map(_withoutZeros).contains(_withoutZeros(inTag)),
+      },
       species: species!,
       sex: sex!,
       birthDate: birth?.day,
       birthApprox: birth?.approx ?? false,
-      motherTag: mother == null
-          ? null
-          : parents.tagOf(mother, Sex.female, species!),
+      motherTag: motherTag,
       sireTag: sire == null ? null : parents.tagOf(sire, Sex.male, species!),
       inzh: inzh,
       registeredDate: registered,
@@ -263,37 +295,46 @@ void _refuseRepeated(List<_Row> rows) {
 }
 
 /// Finds the animals of the rows on this phone, the surest matches first.
-void _findCards(List<_Row> rows, _Cards herd, _Cards left) {
+void _findCards(List<_Row> rows, {required _Cards herd, required _Cards left}) {
   final tags = {for (final row in rows) _key(row.tag)};
   final found = <String>{};
-  void match(HerdEntry? Function(_Row row) find) {
+  void match(Iterable<HerdEntry> Function(_Row row) find) {
     for (final row in rows) {
       if (row.error != null || row.hasLeft || row.card != null) continue;
-      final card = find(row);
-      if (card != null && found.add(card.id)) row.card = card;
+      row.card = find(row).where((card) => found.add(card.id)).firstOrNull;
     }
   }
 
   match(herd.withInzh);
   match(left.withInzh);
   match(herd.withSerial);
+  // The tag was given again, and the list is older than that.
+  match(
+    (row) => herd.hasTag(row.tag) && herd.withTagOfSame(row).isEmpty
+        ? left.withTagOfSame(row)
+        : const [],
+  );
   match((row) {
-    if (!herd.hasTag(row.tag)) return null;
-    final card = herd.withTag(row);
-    if (card == null) row.error = RowError.tagTaken;
-    if (found.contains(card?.id)) row.error = RowError.repeated;
-    return card;
+    if (!herd.hasTag(row.tag)) return const [];
+    final cards = herd.withTag(row);
+    if (cards.isEmpty) row.error = RowError.tagTaken;
+    if (cards.any((card) => found.contains(card.id))) {
+      row.error = RowError.repeated;
+    }
+    return cards;
   });
   match((row) => herd.withOtherTag(row, exceptTags: tags));
+  match((row) => herd.withBirthOf(row, exceptTags: tags));
   match(left.withSerial);
   match(left.withTagOfSame);
   match((row) => left.withOtherTag(row, exceptTags: const {}));
+  match((row) => left.withBirthOf(row, exceptTags: const {}));
 }
 
 /// Cards of animals by their numbers.
 class _Cards {
-  _Cards(Iterable<HerdEntry> cards) {
-    for (final card in cards) {
+  _Cards(this._all, {required this.isLeft}) {
+    for (final card in _all) {
       _add(_tags, _key(card.tag), card);
       if (card.inzh case final inzh?) _add(_inzh, inzh, card);
       for (final tag in {
@@ -311,6 +352,12 @@ class _Cards {
     HerdEntry card,
   ) => to.putIfAbsent(number, () => []).add(card);
 
+  final List<HerdEntry> _all;
+
+  /// Whether they are not in the herd any more. Then it does not matter which
+  /// of several cards is the right one: none of them comes back.
+  final bool isLeft;
+
   final _inzh = <String, List<HerdEntry>>{};
   final _tags = <String, List<HerdEntry>>{};
 
@@ -320,17 +367,17 @@ class _Cards {
 
   bool hasTag(String tag) => _tags.containsKey(_key(tag));
 
-  HerdEntry? withInzh(_Row row) {
+  Iterable<HerdEntry> withInzh(_Row row) {
     final cards = _inzh[row.inzh] ?? const [];
-    return cards.where((card) => _key(card.tag) == _key(row.tag)).firstOrNull ??
-        cards.firstOrNull;
+    final withTag = cards.where((card) => _key(card.tag) == _key(row.tag));
+    return (withTag.isEmpty ? cards : withTag).take(1);
   }
 
   /// The one that has only the serial number written down, as its tag.
-  HerdEntry? withSerial(_Row row) {
+  Iterable<HerdEntry> withSerial(_Row row) {
     final inzh = row.inzh;
-    if (inzh == null) return null;
-    return _only([
+    if (inzh == null) return const [];
+    return _sure([
       for (final tag in [..._endsOf(inzh), inzh])
         for (final card in _tags[tag] ?? const <HerdEntry>[])
           if (card.inzh == null && _isSame(card, row)) card,
@@ -339,28 +386,50 @@ class _Cards {
 
   /// The one with the tag of this [row]. What else is on the card can be more
   /// right than the list, but not the species and the state number.
-  HerdEntry? withTag(_Row row) {
+  Iterable<HerdEntry> withTag(_Row row) {
     final cards = [
       for (final card in _tags[_key(row.tag)] ?? const <HerdEntry>[])
         if (card.species == row.species && _canHaveInzh(card, row)) card,
     ];
-    return _only(cards) ?? _only([...cards.where((c) => c.sex == row.sex)]);
+    return cards.length == 1
+        ? cards
+        : _sure([...cards.where((card) => card.sex == row.sex)]);
   }
 
-  HerdEntry? withTagOfSame(_Row row) => _only([
+  Iterable<HerdEntry> withTagOfSame(_Row row) => _sure([
     for (final card in _tags[_key(row.tag)] ?? const <HerdEntry>[])
       if (_isSame(card, row)) card,
   ]);
 
-  HerdEntry? withOtherTag(_Row row, {required Set<String> exceptTags}) =>
-      _only([
-        for (final card
-            in _otherTags[_withoutZeros(row.tag)] ?? const <HerdEntry>[])
-          if (!exceptTags.contains(_key(card.tag)) && _isSame(card, row)) card,
-      ]);
+  Iterable<HerdEntry> withOtherTag(
+    _Row row, {
+    required Set<String> exceptTags,
+  }) => _sure([
+    for (final card
+        in _otherTags[_withoutZeros(row.tag)] ?? const <HerdEntry>[])
+      if (!exceptTags.contains(_key(card.tag)) && _isSame(card, row)) card,
+  ]);
 
-  static HerdEntry? _only(List<HerdEntry> cards) =>
-      cards.length == 1 ? cards.single : null;
+  /// Those that could have the temporary number of this [row] before they got
+  /// a tag: the card does not keep it. Twins do not differ in anything else, so
+  /// any of them will do.
+  Iterable<HerdEntry> withBirthOf(_Row row, {required Set<String> exceptTags}) {
+    final mother = row.motherInTag;
+    final birth = row.birth;
+    if (mother == null || birth == null) return const [];
+    return _all.where(
+      (card) =>
+          !card.tagTemp &&
+          card.birthDate == birth.day &&
+          card.motherTag != null &&
+          _withoutZeros(card.motherTag!) == _withoutZeros(mother) &&
+          !exceptTags.contains(_key(card.tag)) &&
+          _isSame(card, row),
+    );
+  }
+
+  List<HerdEntry> _sure(List<HerdEntry> cards) =>
+      isLeft || cards.length == 1 ? cards : const [];
 
   /// Tags are given again, so the rest has to agree as well.
   static bool _isSame(HerdEntry card, _Row row) =>
@@ -373,13 +442,21 @@ class _Cards {
       card.inzh == null || row.inzh == null || card.inzh == row.inzh;
 
   static bool _canBeBorn(HerdEntry card, ListDate? birth) {
+    if (birth == null) return true;
+    if (card.leftDate case final left?) {
+      final earliest = birth.approx ? birth.day.addDays(-_halfYear) : birth.day;
+      if (earliest > left) return false;
+    }
     final date = card.birthDate;
-    if (date == null || birth == null) return true;
+    if (date == null) return true;
     return card.birthApprox || birth.approx
         // People are often a year wrong about it.
         ? date.daysSince(birth.day).abs() <= 2 * 365
         : date == birth.day;
   }
+
+  /// When only the year is known, the date is the middle of it.
+  static const _halfYear = 183;
 }
 
 /// Finds the tags of the mothers and the fathers that the rows have.
@@ -388,16 +465,47 @@ class _ParentTags {
     Iterable<_Row> rows, {
     required List<HerdEntry> herd,
     required List<HerdEntry> left,
-  }) : _places = {
-         for (final sex in Sex.values)
-           sex: [
-             Parents(sex, herd: _inList(rows), left: const []),
-             Parents(sex, herd: herd.map(_onCard), left: left.map(_onCard)),
-           ],
-       };
+  }) {
+    for (final row in rows) {
+      if (row.error != null || row.isGone) continue;
+      _addOwner(row.card?.tag ?? row.tag, row.sex!, row.inzh);
+    }
+    for (final card in herd) {
+      for (final tag in [card.tag, ...card.oldTags]) {
+        _addOwner(tag, card.sex, card.inzh);
+      }
+    }
+    final inList = _inList(rows);
+    final here = [for (final card in herd) _onCard(card, card.tag)];
+    final gone = [
+      for (final card in left)
+        _onCard(card, _nameOfGone(card.tag, card.sex, card.inzh)),
+    ];
+    _places = {
+      for (final sex in Sex.values)
+        sex: [
+          Parents(sex, herd: inList, left: const []),
+          Parents(sex, herd: here, left: gone),
+        ],
+    };
+  }
+
+  /// The state numbers of the animals in the herd by the tags that they have or
+  /// had. Null is one without a state number.
+  final _owners = <(Sex, String), Set<String?>>{};
 
   /// The rows of the list first: a number there is of an animal there.
-  final Map<Sex, List<Parents>> _places;
+  late final Map<Sex, List<Parents>> _places;
+
+  void _addOwner(String tag, Sex sex, String? inzh) =>
+      _owners.putIfAbsent((sex, _key(tag)), () => {}).add(inzh);
+
+  /// The tag would mean another animal if it was given again.
+  String _nameOfGone(String tag, Sex sex, String? inzh) =>
+      inzh != null &&
+          (_owners[(sex, _key(tag))]?.any((other) => other != inzh) ?? false)
+      ? inzh
+      : tag;
 
   /// The tag of the only animal with this [number], or the [number] itself.
   String tagOf(String number, Sex sex, Species species) {
@@ -423,16 +531,22 @@ class _ParentTags {
     return inzh ?? number;
   }
 
-  static List<HerdEntry> _inList(Iterable<_Row> rows) => [
+  List<HerdEntry> _inList(Iterable<_Row> rows) => [
     for (final row in rows)
       if (row
           case _Row(hasNumber: true, :final species?, :final sex?, :final error)
           when error != RowError.repeated)
         _parent(
-          error == null
-              ? row.card?.tag ?? row.tag
-              // Not loaded now, and another animal can have this tag.
-              : row.inzh ?? row.tag,
+          switch (row) {
+            // Not loaded now, and another animal can have this tag.
+            _Row(error: _?) => row.inzh ?? row.tag,
+            _Row(isGone: true) => _nameOfGone(
+              row.card?.tag ?? row.tag,
+              sex,
+              row.inzh,
+            ),
+            _ => row.card?.tag ?? row.tag,
+          },
           tag: row.tag,
           inzh: row.inzh,
           species: species,
@@ -440,8 +554,8 @@ class _ParentTags {
         ),
   ];
 
-  static HerdEntry _onCard(HerdEntry card) => _parent(
-    card.tag,
+  static HerdEntry _onCard(HerdEntry card, String name) => _parent(
+    name,
     tag: card.tag,
     inzh: card.inzh,
     oldTags: card.oldTags,

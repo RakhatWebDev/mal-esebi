@@ -227,7 +227,16 @@ class _FakeAnimals implements AnimalRepository {
           ? _freeTag(to.tag, except: to.id)
           : _trimmedTag(to.tag);
     }
-    _save(Animal.fromJson({...current.toJson(), ...changed}));
+    final at = _f._now().toUtc();
+    _save(
+      Animal.fromJson({...current.toJson(), ...changed}).copyWith(
+        // Enough to see that a field was erased.
+        fieldTs: {
+          ...current.fieldTs,
+          for (final field in changed.keys) field: at,
+        },
+      ),
+    );
   }
 
   @override

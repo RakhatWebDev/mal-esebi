@@ -131,6 +131,37 @@ void main() {
     });
   }
 
+  test('what a person has erased stays empty', () {
+    final now = DateTime.utc(2026, 12, 26);
+    final erased = Animal(
+      id: 'a',
+      farmId: 'f',
+      tag: '0412',
+      species: Species.cattle,
+      sex: Sex.female,
+      fieldTs: {
+        for (final field in [
+          'inzh', 'birth_date', 'birth_approx', 'mother_tag', 'sire_tag', //
+          'registered_date', 'purchase_date',
+        ])
+          field: now,
+      },
+      updatedAt: now,
+    );
+    final found = AnimalDraft(
+      tag: '0412',
+      species: Species.cattle,
+      sex: Sex.female,
+      inzh: 'KZL110000001',
+      birthDate: day('2020-04-01'),
+      motherTag: '7',
+      sireTag: 'Батыр',
+      registeredDate: day('2020-04-20'),
+      purchaseDate: day('2021-05-01'),
+    );
+    expect(completed(erased, found), erased);
+  });
+
   test('a father that is known by his number in the studbook stays', () {
     final animal = Animal(
       id: 'a',

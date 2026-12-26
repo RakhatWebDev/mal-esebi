@@ -35,6 +35,12 @@ final _leftProvider = StreamProvider<List<HerdEntry>>(
   (ref) => ref.watch(animalRepositoryProvider).watchLeft(),
 );
 
+/// The columns that a person has corrected, by how the table looks in the file.
+///
+/// The same file is loaded again after its errors are corrected. If its tags
+/// came from another column then, the whole herd would be added once more.
+final _correctedProvider = Provider((_) => <String, Map<ListField, int>>{});
+
 /// Loads the herd from a file: the file, its columns, what will be done, and
 /// the loading itself, all on one page.
 class HerdListScreen extends ConsumerStatefulWidget {
@@ -45,7 +51,7 @@ class HerdListScreen extends ConsumerStatefulWidget {
 }
 
 /// Not a ready text: the language can be changed while it is shown.
-typedef _Problem = String Function(AppLocalizations l10n);
+typedef _Message = String Function(AppLocalizations l10n);
 
 typedef _Sheet = ({String name, ListColumns table});
 
@@ -53,7 +59,7 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
   bool _isReading = false;
 
   /// Why there is no list to show.
-  _Problem? _problem;
+  _Message? _problem;
 
   /// Empty until a file is read.
   List<_Sheet> _sheets = const [];
@@ -114,10 +120,32 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
     final sheets = [
       for (final ListSheet(:name, :rows) in await readHerdList(file))
         if (findColumns(rows) case final table when table.animals.isNotEmpty)
-          (name: name, table: table),
+          (name: name, table: _asCorrected(table)),
     ];
     if (sheets.isEmpty) throw const UnreadableListException('no animals');
     return sheets;
+  }
+
+  static String _lookOf(ListColumns table) => '${table.names} ${table.columns}';
+
+  ListColumns _asCorrected(ListColumns table) =>
+      switch (ref.read(_correctedProvider)[_lookOf(table)]) {
+        final fields? => ListColumns(
+          names: table.names,
+          fields: fields,
+          animals: table.animals,
+        ),
+        null => table,
+      };
+
+  void _correct(ListColumns table) {
+    ref.read(_correctedProvider)[_lookOf(table)] = table.fields;
+    setState(() {
+      _sheets = [
+        for (final (index, sheet) in _sheets.indexed)
+          index == _sheet ? (name: sheet.name, table: table) : sheet,
+      ];
+    });
   }
 
   Future<void> _chooseSheet() async {
@@ -140,37 +168,48 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
   Future<void> _load(HerdListPlan plan) async {
     if (_progress != null) return;
     final animals = ref.read(animalRepositoryProvider);
+    // It stays when the person leaves this screen, but the loading goes on.
+    final outside = Navigator.of(context).context;
+    void tell(_Message message) {
+      if (!outside.mounted) return;
+      showToast(outside, message(AppLocalizations.of(outside)));
+    }
+
     final total = plan.completed.length + plan.added.length;
     void show(int done) {
       if (mounted) setState(() => _progress = (done: done, total: total));
     }
 
+    _problem = null;
     show(0);
     try {
-      final result = await loadHerdList(animals, plan, onProgress: show);
-      if (mounted) _finish(result.added, result.updated);
+      final (:added, :updated) = await loadHerdList(
+        animals,
+        plan,
+        onProgress: show,
+      );
+      tell((l10n) => l10n.doneImported(added, updated));
+      if (mounted) _close();
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack),
       );
+      if (!mounted || !_isSeen) tell((l10n) => l10n.importStopped);
       if (!mounted) return;
+      // The table stays, so the next try has the same columns.
       setState(() {
         _progress = null;
-        _sheets = const [];
         _problem = (l10n) => l10n.importStopped;
       });
     }
   }
 
-  void _finish(int added, int updated) {
-    showToast(
-      context,
-      AppLocalizations.of(context).doneImported(added, updated),
-    );
-    // Someone who went on to another section stays there.
-    final isSeen = TickerMode.valuesOf(context).enabled;
+  /// False when the person went on to another section.
+  bool get _isSeen => TickerMode.valuesOf(context).enabled;
+
+  void _close() {
     final router = GoRouter.of(context);
-    if (isSeen) {
+    if (_isSeen) {
       ref.read(herdViewProvider.notifier).show();
       Router.neglect(context, () => router.go(Routes.herd));
     }
@@ -275,14 +314,7 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
               HerdListTable(
                 key: ValueKey(_sheet),
                 table: table,
-                onChanged: (table) => setState(() {
-                  _sheets = [
-                    for (final (index, sheet) in _sheets.indexed)
-                      index == _sheet
-                          ? (name: sheet.name, table: table)
-                          : sheet,
-                  ];
-                }),
+                onChanged: _correct,
               ),
               if (missing != null)
                 Semantics(

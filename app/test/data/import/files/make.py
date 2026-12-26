@@ -81,6 +81,22 @@ def two_sheets():
         )
 
 
+def weights_first():
+    """The herd is not on the first sheet, and the sheep have no species."""
+    book = openpyxl.Workbook()
+    weights = book.active
+    weights.title = "Взвешивания"
+    for row in [["Бирка", "Вес, кг"], ["0412", 480], ["0413", 390]]:
+        weights.append(row)
+    cattle = book.create_sheet("Коровы")
+    for row in [["Бирка", "Пол", "Вид"], ["0412", "корова", "КРС"]]:
+        cattle.append(row)
+    sheep = book.create_sheet("Овцы")
+    for row in [["Бирка", "Пол"], ["77", "баран"], ["78", "матка"]]:
+        sheep.append(row)
+    book.save(here / "weights_first.xlsx")
+
+
 def numbers():
     """Typed in Excel: tags are numbers, some with a format that shows zeros,
     and the calendar begins in 1904 like in the old Excel for Mac."""
@@ -121,5 +137,6 @@ def windows():
 
 extract()
 two_sheets()
+weights_first()
 numbers()
 windows()

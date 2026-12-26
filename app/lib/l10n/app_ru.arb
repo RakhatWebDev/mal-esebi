@@ -1091,7 +1091,7 @@
       }
     }
   },
-  "importStopped": "Загрузка прервалась. Выберите этот же файл ещё раз: повторов не будет.",
+  "importStopped": "Загрузка прервалась. Загрузите этот же файл ещё раз: повторов не будет.",
   "@importStopped": {
     "description": "What to do when the loading did not finish"
   },

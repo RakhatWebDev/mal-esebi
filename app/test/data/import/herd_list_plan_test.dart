@@ -110,6 +110,12 @@ void main() {
       row(tag: '0412/3'),
     ]).added;
     expect(added.map((a) => a.tagTemp), [true, false, false, false]);
+
+    final byInzh = plan([
+      row(tag: '0412', inzh: inzh1),
+      row(tag: '0412/1', mother: inzh1),
+    ]).added.last;
+    expect((byInzh.motherTag, byInzh.tagTemp), ('0412', true));
   });
 
   test('rows without an animal are not errors', () {
@@ -215,12 +221,18 @@ void main() {
       final rows = [
         row(tag: '1', species: null),
         row(tag: '2', species: 'коза'),
+        // The number of a goat begins like that of a sheep.
+        row(tag: '3', species: 'коза', inzh: 'KZL287654321'),
+        row(tag: '4', species: 'белая', inzh: 'KZL287654322'),
       ];
       expect(needsSpecies(findColumns(rowsOf([_names, ...rows]))), isFalse);
-      expect(errors(plan(rows, species: Species.cattle)), {
+      final p = plan(rows, species: Species.cattle);
+      expect(errors(p), {
         2: RowError.noSpecies,
         3: RowError.noSpecies,
+        4: RowError.noSpecies,
       });
+      expect(p.added.single.species, Species.sheep);
     });
   });
 
@@ -266,6 +278,31 @@ void main() {
         (null, false),
         (null, false),
       ]);
+    });
+
+    test('with the month first', () {
+      final p = plan([
+        // The other dates of a file are written in the same way.
+        row(tag: '1', born: '3/5/2026', registered: '05/04/2026'),
+        row(tag: '2', born: '12/25/2025', registered: '06/04/2026'),
+      ]);
+      expect(p.added.map((a) => (a.birthDate, a.registeredDate)), [
+        (day('2026-03-05'), day('2026-05-04')),
+        (day('2025-12-25'), day('2026-06-04')),
+      ]);
+    });
+
+    test('that are approximate by the name of the column', () {
+      final a = plan(
+        [
+          ['1', 'КРС', 'самка', '01.04.2020'],
+        ],
+        names: ['Бирка', 'Вид', 'Пол', 'Дата рождения (примерно)'],
+      ).added;
+      expect(
+        (a.single.birthDate, a.single.birthApprox),
+        (day('2020-04-01'), true),
+      );
     });
 
     test('that are wrong', () {
@@ -326,6 +363,29 @@ void main() {
     test('can have left the herd', () {
       final left = [entry('0412', inzh: inzh1, left: '2026-01-01')];
       expect(calf([], left: left).motherTag, '0412');
+    });
+
+    // Otherwise the calf would belong to the animal that has the tag now.
+    test('that left is written by the number if its tag was given again', () {
+      final sold = row(tag: '0412', inzh: inzh1, left: '01.10.2026');
+      expect(calf([sold, row(tag: '0412', inzh: inzh2)]).motherTag, inzh1);
+      expect(calf([sold], herd: [entry('0412', inzh: inzh2)]).motherTag, inzh1);
+      final left = [entry('0412', inzh: inzh1, left: '2026-10-01')];
+      for (final now in [
+        entry('0412', inzh: inzh2),
+        entry('0500', oldTags: ['0412']),
+      ]) {
+        expect(calf([], herd: [now], left: left).motherTag, inzh1);
+      }
+      expect(
+        calf([row(tag: '0412', inzh: inzh2)], left: left).motherTag,
+        inzh1,
+      );
+      expect(
+        calf([sold, row(tag: '0412', sex: 'самец')]).motherTag,
+        '0412',
+        reason: 'a bull is nobody to confuse a mother with',
+      );
     });
 
     test('can be written by the serial number alone', () {
@@ -476,6 +536,39 @@ void main() {
       );
     });
 
+    test('is not the one that had its tag before', () {
+      final herd = [entry('0412', born: '2026-03-01')];
+      final left = [entry('0412', born: '2020-04-01', left: '2026-01-01')];
+      final old = row(tag: '0412', born: '01.04.2020', mother: '7');
+      expect(fate(old, herd: herd, left: left), 'left');
+      // Someone corrected the date on the card.
+      expect(fate(old, herd: herd), '0412');
+      expect(
+        fate(
+          row(tag: '0412', born: '2020', mother: '7'),
+          herd: herd,
+          left: left,
+        ),
+        'left',
+      );
+      expect(
+        fate(
+          row(tag: '0412', born: '01.03.2026', mother: '7'),
+          herd: herd,
+          left: left,
+        ),
+        '0412',
+      );
+      expect(
+        fate(
+          row(tag: '0412', mother: '7'),
+          herd: herd,
+          left: left,
+        ),
+        '0412',
+      );
+    });
+
     test('is one of two with the same tag', () {
       HerdEntry card(String id, Sex sex) =>
           HerdEntry(id: id, tag: '0412', species: Species.cattle, sex: sex);
@@ -596,14 +689,108 @@ void main() {
       );
     });
 
+    test('was one of several with the same tag', () {
+      expect(fate(row(tag: '0412'), left: [...sold, ...sold]), 'left');
+      final p = plan(
+        [row(tag: 412)],
+        left: [
+          entry('0412', left: '2026-01-01'),
+          entry('00412', left: '2025-01-01'),
+        ],
+      );
+      expect((p.left, p.added.length), (1, 0));
+    });
+
+    test('is not one that was born later', () {
+      final left = [
+        entry('0412', born: '2025-06-15', approx: true, left: '2025-09-01'),
+      ];
+      for (final other in [
+        row(tag: '0412', born: '01.02.2026'),
+        row(tag: '0412', born: '2026'),
+      ]) {
+        expect(fate(other, left: left), 'new');
+      }
+      // In the first months of that year.
+      expect(
+        fate(
+          row(tag: '0412', born: '2025'),
+          left: left,
+        ),
+        'left',
+      );
+    });
+
     test('can be told by the file', () {
       final p = plan([
         row(tag: '0412', left: '01.01.2026', born: 'x'),
         row(tag: '0412'),
         row(tag: '0413', left: '-'),
+        row(tag: '0414', left: 'ЛОЖЬ'),
+        row(tag: '0415', left: '0'),
       ]);
-      expect((p.left, p.added.length), (1, 2));
+      expect((p.left, p.added.length), (1, 4));
       expect(p.errors, isEmpty);
+    });
+  });
+
+  group('a calf that had a temporary number', () {
+    final calf = row(
+      tag: '0412/1',
+      born: '15.12.2026',
+      mother: '0412',
+      sex: 'самец',
+    );
+    HerdEntry card(
+      String tag, {
+      String born = '2026-12-15',
+      String? mother = '0412',
+      Sex sex = Sex.male,
+      CalendarDate? left,
+    }) => HerdEntry(
+      id: tag,
+      tag: tag,
+      motherTag: mother,
+      species: Species.cattle,
+      sex: sex,
+      birthDate: day(born),
+      leftDate: left,
+      leftReason: left == null ? null : LeftReason.sold,
+    );
+
+    test('is known by its birth', () {
+      final sold = card('0777', left: day('2026-12-20'));
+      expect(fate(calf, herd: [card('0777')]), 'same');
+      expect(fate(calf, left: [sold]), 'left');
+      for (final other in [
+        card('0777', born: '2026-12-16'),
+        card('0777', mother: '0413'),
+        card('0777', mother: null),
+        card('0777', sex: Sex.female),
+      ]) {
+        expect(fate(calf, herd: [other]), 'new');
+      }
+    });
+
+    test('can be one of twins', () {
+      final twin = [...calf]..[0] = '0412/2';
+      final both = plan([calf, twin], herd: [card('0777'), card('0778')]);
+      expect((both.same, both.added.length), (2, 0));
+      final one = plan([calf, twin], herd: [card('0777'), card('0412/2')]);
+      expect((one.same, one.added.length), (2, 0));
+      final second = plan([calf, twin], herd: [card('0777')]);
+      expect((second.same, second.added.single.tag), (1, '0412/2'));
+    });
+
+    test('is not another calf of the same list', () {
+      final tagged = [...calf]..[0] = '0777';
+      final p = plan([calf, tagged], herd: [card('0777')]);
+      expect((p.same, p.added.single.tag), (1, '0412/1'));
+    });
+
+    test('is not known when only a tag looks like that', () {
+      final other = [...calf]..[0] = '0413/1';
+      expect(fate(other, herd: [card('0777')]), 'new');
     });
   });
 

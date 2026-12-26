@@ -9,12 +9,15 @@ import 'herd_list_words.dart';
 /// The number or the name of an animal. Null when the cell only says that
 /// there is none.
 String? numberOf(Object? cell) {
-  final text = textOf(cell).replaceFirst(_numberSign, '');
+  final written = textOf(cell);
+  if (_formulaError.hasMatch(written)) return null;
+  final text = written.replaceFirst(_numberSign, '');
   final words = wordsOf(text);
   final isNothing =
       words.every((word) => word == '?') ||
       _nothing.hasMatch(words.first) ||
-      words.join(' ') == 'н д';
+      const {'н д', 'б н'}.contains(words.join(' ')) ||
+      _onlyZeros.hasMatch(text);
   return isNothing ? null : text;
 }
 
@@ -29,8 +32,13 @@ String textOf(Object? cell) => switch (cell) {
   _ => '$cell',
 };
 
-final _numberSign = RegExp(r'^№\s*');
-final _nothing = anyWord(r'нет$ жоқ$ неизвестн белгісіз');
+final _numberSign = RegExp(r'^[№#]\s*');
+final _nothing = anyWord(
+  r'нет$ нету$ не$ без$ неизв отсутств жоқ$ белгісіз ложь$ false$',
+);
+// A formula in Excel gives it when there is no value.
+final _onlyZeros = RegExp(r'^0+$');
+final _formulaError = RegExp(r'^#(?:[\p{L}/0]+[!?]|Н/Д|N/A)$', unicode: true);
 
 /// The number in the state register that [text] is, also when it was typed with
 /// Russian letters or read from the barcode of a tag. Null when it is not one.
@@ -99,6 +107,10 @@ final _species = {
   null: anyWord(r'коз ешкі лошад жылқы верблюд түйе'),
 };
 
+/// Whether the cell tells a species that the app does not keep.
+bool isOtherSpecies(Object? cell) =>
+    wordsOf(textOf(cell)).any(_species[null]!.hasMatch);
+
 /// Whether the cell says yes, e.g. in the column «Дата примерная».
 bool isYes(Object? cell) =>
     cell == '+' || wordsOf(textOf(cell)).any(_yes.hasMatch);
@@ -109,9 +121,17 @@ final _yes = anyWord(r'да$ иә$ 1$ yes$ true$ пример шамамен');
 /// true and [day] is the middle of that time.
 typedef ListDate = ({CalendarDate day, bool approx});
 
+/// Whether the dates in [cells] are written like in America, with the month
+/// before the day. It is so only when one of them can not be read otherwise.
+bool areMonthFirst(Iterable<Object> cells) {
+  final dates = [for (final cell in cells) ?_slashDay.firstMatch(textOf(cell))];
+  return dates.any((date) => int.parse(date[2]!) > 12) &&
+      dates.every((date) => int.parse(date[1]!) <= 12);
+}
+
 /// Null when the cell is not a date, or an animal in the herd [today] could not
-/// have it.
-ListDate? dateOf(Object cell, CalendarDate today) {
+/// have it. For [isMonthFirst] see [areMonthFirst].
+ListDate? dateOf(Object cell, CalendarDate today, {bool isMonthFirst = false}) {
   final date = switch (cell) {
     CalendarDate() => (day: cell, approx: false),
     // Of a cell without a format: otherwise it would be a CalendarDate.
@@ -119,15 +139,20 @@ ListDate? dateOf(Object cell, CalendarDate today) {
       day: CalendarDate(1899, 12, 30).addDays(cell.floor()),
       approx: false,
     ),
-    _ => _readDate(textOf(cell), today),
+    _ => _readDate(textOf(cell), today, isMonthFirst: isMonthFirst),
   };
   if (date == null) return null;
   final first = CalendarDate(today.year - maxAgeYears, 1, 1);
   return date.day > today || date.day < first ? null : date;
 }
 
-ListDate? _readDate(String text, CalendarDate today) {
+ListDate? _readDate(
+  String text,
+  CalendarDate today, {
+  required bool isMonthFirst,
+}) {
   if (_day.firstMatch(text) case final match?) {
+    final isMonth = isMonthFirst && _slashDay.hasMatch(text);
     final year = int.parse(match[3]!);
     return _exact(
       switch (match[3]!.length) {
@@ -136,8 +161,8 @@ ListDate? _readDate(String text, CalendarDate today) {
         _ =>
           today.year ~/ 100 * 100 + year - (year > today.year % 100 ? 100 : 0),
       },
-      int.parse(match[2]!),
-      int.parse(match[1]!),
+      int.parse(match[isMonth ? 1 : 2]!),
+      int.parse(match[isMonth ? 2 : 1]!),
     );
   }
   if (_isoDay.firstMatch(text) case final match?) {
@@ -184,6 +209,7 @@ ListDate _middle(CalendarDate first, CalendarDate last, CalendarDate today) {
 final _day = RegExp(
   r'^(\d{1,2})[./,-](\d{1,2})[./,-](\d{4}|\d{2})(?:[\sг].*)?$',
 );
+final _slashDay = RegExp(r'^(\d{1,2})/(\d{1,2})/\d');
 final _isoDay = RegExp(r'^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:[\sT].*)?$');
 final _month = RegExp(r'^(?:(\d{1,2})[./-](\d{4})|(\d{4})[./-](\d{1,2}))$');
 final _year = RegExp(r'^(\d{4})(?:\s?[гж].*)?$');

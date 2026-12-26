@@ -6,6 +6,7 @@ import 'package:xml/xml_events.dart';
 
 import '../../domain/models/models.dart';
 import 'herd_list_file.dart';
+import 'herd_list_values.dart';
 
 // The parts of a workbook and what is in them:
 // https://ecma-international.org/publications-and-standards/standards/ecma-376/
@@ -161,28 +162,51 @@ Future<List<String>> _sharedTexts(
 
 /// What the format of a cell tells about the number in it.
 class _Format {
-  const _Format({this.isDate = false}) : digits = 0;
+  const _Format({
+    this.isDate = false,
+    this.hasDay = true,
+    this.hasMonth = true,
+    this.digits = 0,
+  });
 
-  /// `0000` shows the tag 412 as 0412.
-  _Format.ofCode(String code)
-    : isDate = code.replaceAll(_quoted, '').contains(_dateLetter),
-      digits = _onlyZeros.hasMatch(code) ? code.length : 0;
+  factory _Format.ofCode(String code) {
+    final letters = code.replaceAll(_quoted, '');
+    return _Format(
+      isDate: letters.contains(_dateLetter),
+      hasDay: letters.contains(_dayLetter),
+      hasMonth: letters.contains(_monthLetter),
+      digits: _onlyZeros.hasMatch(code) ? code.length : 0,
+    );
+  }
+
+  /// One of the formats that have no code in the file.
+  factory _Format.ofId(int id) =>
+      _Format(isDate: _isDateId(id), hasDay: id != _monthId);
 
   final bool isDate;
 
-  /// Shorter numbers are shown with zeros in front.
+  /// Whether the cell shows the day and the month of its date.
+  final bool hasDay;
+  final bool hasMonth;
+
+  /// Shorter numbers are shown with zeros in front: `0000` shows the tag 412 as
+  /// 0412.
   final int digits;
 
   static const number = _Format();
 
-  /// The formats of dates that have no code in the file. The others between
-  /// them are times.
-  static bool isDateId(int id) =>
+  /// Some of those between them are times.
+  static bool _isDateId(int id) =>
       id >= 14 && id <= 22 || id >= 27 && id <= 36 || id >= 50 && id <= 58;
+
+  /// `mmm-yy`
+  static const _monthId = 17;
 
   static final _quoted = RegExp(r'"[^"]*"|\\.|\[[^\]]*\]');
   // Some programs write the Russian letters that Excel shows.
   static final _dateLetter = RegExp('[dyдг]', caseSensitive: false);
+  static final _dayLetter = RegExp('[dд]', caseSensitive: false);
+  static final _monthLetter = RegExp('[mм]', caseSensitive: false);
   static final _onlyZeros = RegExp(r'^0+$');
 }
 
@@ -199,9 +223,7 @@ List<_Format> _formats(Iterable<XmlStartElementEvent> tags) {
         isForCells = tag.localName == 'cellXfs';
       case 'xf' when isForCells:
         final id = tag['numFmtId'] ?? '0';
-        formats.add(
-          codes[id] ?? _Format(isDate: _Format.isDateId(int.parse(id))),
-        );
+        formats.add(codes[id] ?? _Format.ofId(int.parse(id)));
     }
   }
   return formats;
@@ -275,12 +297,24 @@ class _Sheet {
         final number = num.tryParse(value);
         if (number == null) return cellText(value);
         if (format.isDate && number >= 1 && number < _daysInExcel) {
-          return dayZero.addDays(number.floor());
+          return _date(dayZero.addDays(number.floor()), format);
         }
-        return format.digits > 0 ? value.padLeft(format.digits, '0') : number;
+        return format.digits > 0
+            ? textOf(number).padLeft(format.digits, '0')
+            : number;
       default:
         return cellText(value);
     }
+  }
+
+  /// Excel keeps the first day when only a month or a year was typed. Then the
+  /// cell is what it shows, otherwise that day would look like an exact one.
+  static Object _date(CalendarDate date, _Format format) {
+    if (format.hasDay || date.day != 1) return date;
+    final CalendarDate(:year, :month) = date;
+    return format.hasMonth || month != 1
+        ? '${'$month'.padLeft(2, '0')}.$year'
+        : '$year';
   }
 
   /// Excel has no dates after the year 9999.

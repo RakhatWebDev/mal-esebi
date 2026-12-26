@@ -66,6 +66,22 @@ class LocalWrite {
     return time;
   }
 
+  /// The time for [fields] that no person entered on this phone, but a list.
+  ///
+  /// Just after the values that it replaces, or after the row was made when
+  /// there were none. So whatever a person has entered meanwhile on another
+  /// phone wins, in whatever order the phones exchange their records.
+  DateTime timeBeforePeople(
+    Iterable<String> fields,
+    Map<String, DateTime> fieldTs,
+  ) {
+    final replaced = [for (final field in fields) ?fieldTs[field]];
+    final last = replaced.isNotEmpty
+        ? replaced.reduce((a, b) => a.isAfter(b) ? a : b)
+        : fieldTs.values.fold(now, (a, b) => a.isBefore(b) ? a : b);
+    return last.add(const Duration(milliseconds: 1));
+  }
+
   /// Whether this animal is an example. Examples stay on this phone, so
   /// nothing is queued for them or their weighings.
   Future<bool> isExample(String animalId) async {

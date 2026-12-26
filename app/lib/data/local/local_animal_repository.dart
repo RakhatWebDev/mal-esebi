@@ -114,25 +114,43 @@ class LocalAnimalRepository implements AnimalRepository {
               .get();
       var changed = 0;
       for (final card in cards) {
-        final isChanged = await _save(
-          write,
+        final patch = _patch(
           card,
           completed(card, found[card.id]!),
-          // Otherwise an exact date could stay marked as approximate by an
-          // older change from another phone.
-          together: const {'birth_date', 'birth_approx'},
+          together: _birth,
         );
-        if (isChanged) changed++;
+        // A date takes the place of another one, and the rest goes to empty
+        // fields, so they have different times.
+        final birth = {
+          for (final MapEntry(:key, :value) in patch.entries)
+            if (_birth.contains(key)) key: value,
+        };
+        patch.removeWhere((field, _) => birth.containsKey(field));
+        var current = card;
+        for (final part in [birth, patch]) {
+          if (part.isEmpty) continue;
+          current = await _change(
+            write,
+            current,
+            part,
+            at: write.timeBeforePeople(part.keys, card.fieldTs),
+          );
+        }
+        if (current != card) changed++;
       }
       return changed;
     });
   }
 
+  /// They win or lose at the same time. Otherwise an exact date could stay
+  /// marked as approximate by a change from another phone.
+  static const _birth = {'birth_date', 'birth_approx'};
+
   @override
   Future<void> edit({required Animal from, required Animal to}) async {
     if (from.id != to.id) throw ArgumentError.value(to.id, 'to.id', from.id);
     final trimmed = to.copyWith(tag: _trimmedTag(to.tag));
-    final patch = changedFields(from.toJson(), trimmed.toJson())
+    final patch = _patch(from, trimmed, together: _birth)
       ..removeWhere((field, _) => !_editable.contains(field));
     if (patch.isEmpty) return;
     await _store.write((write) async {
@@ -329,43 +347,45 @@ class LocalAnimalRepository implements AnimalRepository {
     Set<String> together = const {},
   }) async {
     final current = await (_kept()..where((a) => a.id.equals(id))).getSingle();
-    await _save(write, current, change(current), together: together);
+    final patch = _patch(current, change(current), together: together);
+    if (patch.isNotEmpty) await _change(write, current, patch);
   }
 
-  /// Saves the difference between [current] and [changed]. False when there is
-  /// none.
+  /// The difference between [before] and [after].
   ///
   /// When one of the fields [together] changes, all of them are sent: their
   /// values must win or lose at the same time.
-  Future<bool> _save(
-    LocalWrite write,
-    Animal current,
-    Animal changed, {
+  Map<String, dynamic> _patch(
+    Animal before,
+    Animal after, {
     required Set<String> together,
-  }) async {
-    final after = changed.toJson();
-    final patch = changedFields(current.toJson(), after);
-    if (patch.isEmpty) return false;
+  }) {
+    final fields = after.toJson();
+    final patch = changedFields(before.toJson(), fields);
     if (patch.keys.any(together.contains)) {
-      patch.addAll({for (final field in together) field: after[field]});
+      patch.addAll({for (final field in together) field: fields[field]});
     }
-    await _change(write, current, patch);
-    return true;
+    return patch;
   }
 
-  Future<void> _change(
+  /// Returns the animal with this [patch]. The time of the change is now,
+  /// unless it is given.
+  Future<Animal> _change(
     LocalWrite write,
     Animal current,
-    Map<String, dynamic> patch,
-  ) async {
-    final at = write.timeFor(patch.keys, current.fieldTs);
+    Map<String, dynamic> patch, {
+    DateTime? at,
+  }) async {
+    at ??= write.timeFor(patch.keys, current.fieldTs);
     final changed = Animal.fromJson({...current.toJson(), ...patch}).copyWith(
       fieldTs: {...current.fieldTs, for (final field in patch.keys) field: at},
       updatedAt: write.now,
       updatedBy: write.userId,
     );
     await _db.update(_db.animals).replace(changed.toRow());
-    if (changed.isExample) return;
-    await write.queue(OpEntity.animals, changed.id, patch, at: at);
+    if (!changed.isExample) {
+      await write.queue(OpEntity.animals, changed.id, patch, at: at);
+    }
+    return changed;
   }
 }

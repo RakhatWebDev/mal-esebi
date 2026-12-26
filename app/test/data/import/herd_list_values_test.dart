@@ -19,8 +19,16 @@ void main() {
       (CalendarDate(2026, 5, 12), '12.05.2026'),
       for (final nothing in ['-', '—', '№', '?', 'нет', 'Нет', 'жоқ', 'н/д'])
         (nothing, null),
-      ('неизвестно', null),
-      ('белгісіз', null),
+      ('#412', '412'),
+      ('Незабудка', 'Незабудка'),
+      ('Нелли', 'Нелли'),
+      ('10', '10'),
+      for (final nothing in [
+        'неизвестно', 'неизв.', 'белгісіз', 'не указан', 'Не известен', //
+        'отсутствует', 'нету', 'б/н', 'без номера', '#Н/Д', '#N/A', '#ССЫЛКА!',
+        '#ДЕЛ/0!', '#VALUE!', '0', '000', 0, 0.0, 'ЛОЖЬ', 'FALSE',
+      ])
+        (nothing, null),
       (null, null),
     ]) {
       expect(numberOf(cell), number, reason: '$cell');
@@ -90,6 +98,15 @@ void main() {
       }
     }
 
+    test('a species that the app does not keep', () {
+      for (final text in ['Коза', 'ешкі', 'МРС (козы)', 'лошадь', 'түйе']) {
+        expect(isOtherSpecies(text), isTrue, reason: text);
+      }
+      for (final text in ['КРС', 'Казахская белоголовая', 'КРС, овцы', null]) {
+        expect(isOtherSpecies(text), isFalse, reason: text);
+      }
+    });
+
     test('yes', () {
       for (final text in ['да', 'Да', 'иә', 'и?', '+', '1', 'примерно']) {
         expect(isYes(text), isTrue, reason: text);
@@ -127,6 +144,34 @@ void main() {
       }
       expect(read('31.12.98')?.day, CalendarDate(1998, 12, 31));
       expect(read('25.12.2026')?.day, today);
+    });
+
+    test('with the month first', () {
+      for (final (cell, date) in <(Object, CalendarDate?)>[
+        ('3/5/2026', CalendarDate(2026, 3, 5)),
+        ('12/25/2026', CalendarDate(2026, 12, 25)),
+        ('25/12/2026', null),
+        // Only with this sign dates are written so.
+        ('05.03.2026', CalendarDate(2026, 3, 5)),
+        (CalendarDate(2026, 3, 5), CalendarDate(2026, 3, 5)),
+      ]) {
+        expect(
+          dateOf(cell, today, isMonthFirst: true)?.day,
+          date,
+          reason: '$cell',
+        );
+      }
+      for (final (cells, isMonthFirst) in <(List<Object>, bool)>[
+        (['3/5/2026', '12/25/2026'], true),
+        (['12/25/26'], true),
+        (['3/5/2026', '4/5/2026'], false),
+        (['25/12/2026', '12/25/2026'], false),
+        (['12.25.2026'], false),
+        ([CalendarDate(2026, 3, 5), 5], false),
+        ([], false),
+      ]) {
+        expect(areMonthFirst(cells), isMonthFirst, reason: '$cells');
+      }
     });
 
     test('of a month or a year is the middle of it, approximately', () {

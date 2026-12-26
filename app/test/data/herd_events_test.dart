@@ -179,6 +179,27 @@ void _tests(
       expect((a.birthDate, a.birthApprox), (CalendarDate(2020, 4, 1), false));
     });
 
+    test('does not come back when a person has erased it', () async {
+      final id = await farm.animals.add(
+        AnimalDraft(
+          tag: '0412',
+          species: Species.cattle,
+          sex: Sex.female,
+          birthDate: CalendarDate(2020, 4, 1),
+          motherTag: '0399',
+        ),
+      );
+      final a = await animal(id);
+      await farm.animals.edit(
+        from: a,
+        to: a.copyWith(birthDate: null, motherTag: null),
+      );
+      expect(await farm.animals.completeBatch({id: found(mother: '0399')}), 1);
+      final after = await animal(id);
+      expect((after.birthDate, after.motherTag), (null, null));
+      expect(after.inzh, 'KZL112345678');
+    });
+
     test('does not change examples and animals that left', () async {
       final example = await farm.animals.add(
         const AnimalDraft(

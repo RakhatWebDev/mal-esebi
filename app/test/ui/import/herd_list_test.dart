@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:app/data/export/spreadsheet.dart';
 import 'package:app/data/fakes/fake_farm.dart';
@@ -222,10 +223,41 @@ void main() {
 
   testWidgets('a sheet of the workbook can be chosen', (tester) async {
     await tester.openImport(files, farm: farm);
-    // «Овцы» and «Коровы», the second is recognized better.
-    final book = File('test/data/import/files/two_sheets.xlsx');
+    final book = File('test/data/import/files/weights_first.xlsx');
     await tester.chooseList(files, book.readAsBytesSync());
-    expect(find.text(l10n.importSheet), findsOneWidget);
+    // The first sheet has no herd.
+    final sheet = find.widgetWithText(OutlinedButton, 'Коровы');
+    expect(sheet, findsOneWidget);
+    expect(find.text(l10n.importNew(1)), findsOneWidget);
+
+    Future<void> choose(String from, String name) async {
+      await press(tester, find.widgetWithText(OutlinedButton, from));
+      await press(
+        tester,
+        find.descendant(of: find.byType(Dialog), matching: find.text(name)),
+      );
+    }
+
+    await choose('Коровы', 'Овцы');
+    expect(sheet, findsNothing);
+    expect(inColumn(2, l10n.importColumn('species')), findsNothing);
+    expect(submit, findsNothing);
+    await pressText(tester, l10n.species('sheep'));
+    expect(find.text(l10n.importNew(2)), findsOneWidget);
+
+    // The species was only about that sheet.
+    await choose('Овцы', 'Коровы');
+    expect(find.text(l10n.importNew(1)), findsOneWidget);
+    await choose('Коровы', 'Овцы');
+    expect(submit, findsNothing);
+    await pressText(tester, l10n.species('sheep'));
+    await press(tester, submit);
+    await tester.settleWork();
+    final herd = await farm.herd;
+    expect(
+      {for (final a in herd) a.tag: a.species},
+      {'77': Species.sheep, '78': Species.sheep},
+    );
   });
 
   testWidgets('a file that is not a list', (tester) async {
@@ -255,15 +287,18 @@ void main() {
     expect(find.text(l10n.errorImportFile), findsOneWidget);
   });
 
+  final long = csvFile([
+    ['Номер', 'Ушной №', 'Пол', 'Вид'],
+    for (var i = 1; i <= 1000; i++) ['$i', 'A-${5000 + i}', 'корова', 'КРС'],
+  ]);
+
   testWidgets('shows the progress and goes on after a failure', (tester) async {
     final slow = _SlowFarm(now: () => noon);
     await tester.openImport(files, farm: slow);
-    final long = csvFile([
-      ['Бирка', 'Пол', 'Вид'],
-      for (var i = 1; i <= 1000; i++) ['$i', 'корова', 'КРС'],
-    ]);
     await tester.chooseList(files, long);
     expect(find.text(l10n.importNew(1000)), findsOneWidget);
+    // «Номер» only counts the rows.
+    await setColumn(tester, 1, l10n.importColumn('tag'));
     await press(tester, submit);
     expect(find.text(l10n.importProgress(0, 1000)), findsOneWidget);
     expect(find.text(l10n.importColumns), findsNothing);
@@ -276,28 +311,98 @@ void main() {
     await tester.settleWork();
     expect(tester.takeException(), isStateError);
     expect(find.text(l10n.importStopped), findsOneWidget);
-    expect(submit, findsNothing);
 
-    slow.animals.isSlow = false;
-    await tester.chooseList(files, long);
-    expect(find.text(l10n.importStopped), findsNothing);
+    // What the person said about the columns is not lost.
+    expect(inColumn(1, l10n.importColumn('tag')), findsOneWidget);
     expect(find.text(l10n.importNew(700)), findsOneWidget);
     expect(find.text(l10n.importSame(300)), findsOneWidget);
+    slow.animals.isSlow = false;
     await press(tester, submit);
+    expect(find.text(l10n.importStopped), findsNothing);
     await tester.settleWork();
     expect(find.text(l10n.doneImported(700, 0)), findsOneWidget);
-    expect(await slow.herd, hasLength(1000));
+    final herd = await slow.herd;
+    expect(herd, hasLength(1000));
+    expect(herd.every((animal) => animal.tag.startsWith('A-')), isTrue);
   });
 
-  testWidgets('goes on when the screen is closed', (tester) async {
+  testWidgets('remembers the columns of a file that is loaded again', (
+    tester,
+  ) async {
+    Uint8List file(String sex) => csvFile([
+      ['Номер', 'Ушной №', 'Пол', 'Вид'],
+      ['1', 'A-5001', 'корова', 'КРС'],
+      ['2', 'A-5002', sex, 'КРС'],
+    ]);
+    await tester.openImport(files, farm: farm);
+    await tester.chooseList(files, file('?'));
+    await setColumn(tester, 1, l10n.importColumn('tag'));
+    await press(tester, submit);
+    await tester.settleWork();
+    expect(find.text(l10n.doneImported(1, 0)), findsOneWidget);
+
+    // The row with an error is corrected in the file, as the screen advises.
+    await openTab(tester, l10n.tabAdd);
+    await pressText(tester, l10n.importTitle);
+    await tester.chooseList(files, file('корова'));
+    expect(inColumn(1, l10n.importColumn('tag')), findsOneWidget);
+    expect(find.text(l10n.importNew(1)), findsOneWidget);
+    expect(find.text(l10n.importSame(1)), findsOneWidget);
+
+    // Another file has columns of its own.
+    await tester.chooseList(
+      files,
+      csvFile([
+        ['Номер', 'Чип', 'Пол', 'Вид'],
+        ['1', '2', 'корова', 'КРС'],
+      ]),
+    );
+    expect(inColumn(0, l10n.importColumn('tag')), findsOneWidget);
+  });
+
+  group('when the screen is closed', () {
+    late _SlowFarm slow;
+
+    Future<void> start(WidgetTester tester) async {
+      slow = _SlowFarm(now: () => noon);
+      await tester.openImport(files, farm: slow);
+      await tester.chooseList(files, long);
+      await press(tester, submit);
+      slow.animals.next();
+      await tester.settleWork();
+      await pressText(tester, l10n.back);
+      expect(find.text(l10n.importTitle), findsOneWidget);
+    }
+
+    testWidgets('the loading goes on and tells about its end', (tester) async {
+      await start(tester);
+      slow.animals.isSlow = false;
+      slow.animals.next();
+      await tester.settleWork();
+      expect(find.text(l10n.doneImported(1000, 0)), findsOneWidget);
+      expect(await slow.herd, hasLength(1000));
+    });
+
+    testWidgets('a failure is not kept secret', (tester) async {
+      await start(tester);
+      slow.animals.next(error: StateError('no space'));
+      await tester.settleWork();
+      expect(tester.takeException(), isStateError);
+      expect(find.text(l10n.importStopped), findsOneWidget);
+      expect(await slow.herd, hasLength(300));
+    });
+  });
+
+  testWidgets('a failure is told on another section too', (tester) async {
     final slow = _SlowFarm(now: () => noon);
     await tester.openImport(files, farm: slow);
     await tester.chooseList(files, list);
     await press(tester, submit);
-    await pressText(tester, l10n.back);
-    slow.animals.next();
+    await openTab(tester, l10n.tabHay);
+    slow.animals.next(error: StateError('no space'));
     await tester.settleWork();
-    expect(await slow.herd, hasLength(5));
+    expect(tester.takeException(), isStateError);
+    expect(find.text(l10n.importStopped), findsOneWidget);
   });
 
   testWidgets('an empty herd offers to load a list', (tester) async {

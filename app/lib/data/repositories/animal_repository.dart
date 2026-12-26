@@ -43,6 +43,7 @@ abstract interface class AnimalRepository {
   /// tag, the species and the sex there do not matter.
   ///
   /// What the cards have by now is never changed, see `completed` in `domain/`.
+  /// Neither is what people enter on other phones before they get this.
   /// Skips the examples and the animals that are not in the herd. Returns how
   /// many cards were changed.
   Future<int> completeBatch(Map<String, AnimalDraft> found);
