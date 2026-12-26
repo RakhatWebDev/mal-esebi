@@ -29,6 +29,13 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // Packs the native libraries. The file is half as large, and people
+        // download it where the connection is poor. The installed app takes
+        // more space instead.
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
