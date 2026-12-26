@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -13,9 +14,15 @@ const _openedKey = 'herd_opened';
 
 /// `web/sqlite3.wasm` and `web/drift_worker.js` come from the releases of the
 /// sqlite3 and drift packages, see `test/data/local/web_files_test.dart`.
-QueryExecutor openConnection() => DatabaseConnection.delayed(Future(_open));
+QueryExecutor openConnection() => DatabaseConnection.delayed(
+  Future(() async {
+    final (connection, files) = await _open();
+    return connection.withExecutor(_Herd(connection.executor, files));
+  }),
+);
 
-Future<DatabaseConnection> _open() async {
+/// Opens the herd with a new worker.
+Future<(DatabaseConnection, _Files?)> _open() async {
   await _untilSeen();
 
   // Drift asks a shared worker first and waits for its answer without an end.
@@ -38,12 +45,11 @@ Future<DatabaseConnection> _open() async {
   final connection = await probe.open(storage, databaseName);
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
-  return connection.withExecutor(
-    connection.executor
-        .interceptWith(_EndsFailedTransactions())
-        // Not sticky, so that a transaction never waits: whoever has saved a
-        // weight may lock the phone at once.
-        .interceptWith(_ReadWhenSeen(), sticky: false),
+  return (
+    connection.withExecutor(
+      connection.executor.interceptWith(_EndsFailedTransactions()),
+    ),
+    storage.storageApi == WebStorageApi.opfs ? await _Files.find() : null,
   );
 }
 
@@ -70,32 +76,115 @@ class _EndsFailedTransactions extends QueryInterceptor {
   }
 }
 
-/// Keeps a tab that nobody sees away from the herd.
+/// The herd while the app is open.
 ///
 /// One tab at a time may use the files, and the others wait for its lock. iOS
 /// puts a hidden tab to sleep, and if that tab has the lock, nothing is read or
-/// saved in the others until somebody opens it again. Without this a hidden tab
-/// would read the herd after every change in another one.
-class _ReadWhenSeen extends QueryInterceptor {
-  bool _isOpen = false;
+/// saved in the others until somebody opens it again. So a tab that nobody sees
+/// does not read, it would do that after every change in another one. Saving
+/// never waits: whoever has saved a weight may lock the phone at once.
+///
+/// When the files are lost, the herd is opened again, and what a person has
+/// typed stays on the screen.
+class _Herd extends QueryExecutor {
+  _Herd(this._executor, this._files);
 
-  /// Drift asks for this before everything it does, and takes the lock again
-  /// even if the database is open.
+  QueryExecutor _executor;
+  _Files? _files;
+  bool _isOpen = false;
+  Future<void>? _checking;
+  late QueryExecutorUser _user;
+
   @override
-  Future<bool> ensureOpen(
-    QueryExecutor executor,
-    QueryExecutorUser user,
-  ) async => _isOpen = _isOpen || await executor.ensureOpen(user);
+  SqlDialect get dialect => _executor.dialect;
+
+  /// Drift asks for this before everything it does. The executor would take the
+  /// lock every time, even if the database is open.
+  @override
+  Future<bool> ensureOpen(QueryExecutorUser user) async {
+    _user = user;
+    // Drift cancels a reading that is out of date, by its zone. Others may wait
+    // for the same check, so it runs outside of that zone.
+    await (_checking ??= Zone.root
+        .run(_check)
+        .whenComplete(() => _checking = null));
+    return true;
+  }
+
+  Future<void> _check() async {
+    if (await _files?.areLost ?? false) {
+      final (connection, files) = await _open();
+      // Its worker may never answer.
+      _executor.close().ignore();
+      _executor = connection.executor;
+      _files = files;
+      _isOpen = false;
+    }
+    _isOpen = _isOpen || await _executor.ensureOpen(_user);
+  }
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
-    QueryExecutor executor,
     String statement,
     List<Object?> args,
   ) async {
-    await _untilSeen();
-    return executor.runSelect(statement, args);
+    if (document.hidden) {
+      await _untilSeen();
+      await ensureOpen(_user);
+    }
+    return _executor.runSelect(statement, args);
   }
+
+  @override
+  Future<int> runInsert(String statement, List<Object?> args) =>
+      _executor.runInsert(statement, args);
+
+  @override
+  Future<int> runUpdate(String statement, List<Object?> args) =>
+      _executor.runUpdate(statement, args);
+
+  @override
+  Future<int> runDelete(String statement, List<Object?> args) =>
+      _executor.runDelete(statement, args);
+
+  @override
+  Future<void> runCustom(String statement, [List<Object?>? args]) =>
+      _executor.runCustom(statement, args);
+
+  @override
+  Future<void> runBatched(BatchedStatements statements) =>
+      _executor.runBatched(statements);
+
+  @override
+  TransactionExecutor beginTransaction() => _executor.beginTransaction();
+
+  @override
+  QueryExecutor beginExclusive() => _executor.beginExclusive();
+
+  @override
+  Future<void> close() => _executor.close();
+}
+
+/// Tells whether the browser still has the files that it opened for this page.
+///
+/// When an iPhone is short of memory, it stops the process that opens files,
+/// mostly while nobody looks at the app. The page goes on without it, but its
+/// files are of no use then, and Safari takes the page down when it reads them.
+/// A new process opens them for whoever asks again:
+/// https://bugs.webkit.org/show_bug.cgi?id=230805
+class _Files {
+  _Files._(this._root);
+
+  /// It is lost together with the files.
+  final FileSystemDirectoryHandle _root;
+
+  static Future<_Files> find() async =>
+      _Files._(await window.navigator.storage.getDirectory().toDart);
+
+  Future<bool> get areLost => _root
+      .getDirectoryHandle('drift_db')
+      .toDart
+      .then((_) => false, onError: (_) => true);
 }
 
 // `document.onVisibilityChange` listens to the name from before the standard.

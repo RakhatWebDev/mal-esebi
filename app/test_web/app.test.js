@@ -240,6 +240,72 @@ test('saving goes on in a hidden tab', async (t) => {
   await allExamples(await open()).waitFor();
 });
 
+/**
+ * When an iPhone is short of memory, it stops the process that opens the files of
+ * a page. The files that the page has are of no use after that, but it can ask for
+ * them again. `loseFiles` does the same.
+ */
+const canLoseFiles = () => {
+  const workers = [];
+  const Real = Worker;
+  window.Worker = class extends Real {
+    constructor(...args) {
+      super(...args);
+      workers.push(this);
+    }
+  };
+  const {getDirectory} = StorageManager.prototype;
+  const {getDirectoryHandle} = FileSystemDirectoryHandle.prototype;
+  const roots = new Map();
+  StorageManager.prototype.getDirectory = async function () {
+    const root = await getDirectory.call(this);
+    roots.set(root, 'there');
+    return root;
+  };
+  FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (...args) {
+    if (roots.get(this) === 'lost') throw new DOMException('Connection is lost', 'UnknownError');
+    return getDirectoryHandle.apply(this, args);
+  };
+  window.loseFiles = () => {
+    for (const worker of workers.splice(0)) worker.terminate();
+    for (const root of roots.keys()) roots.set(root, 'lost');
+  };
+};
+
+test('the herd is opened again when the browser has lost its files', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => {
+    window.isSame = true;
+    loseFiles();
+  });
+
+  await button(page, texts.emptyAddExamples).click();
+  await allExamples(page).waitFor();
+  assert.ok(await page.evaluate(() => window.isSame), 'what is typed on the page must stay');
+  await allExamples(await open()).waitFor();
+});
+
+test('a tab that lost its files while nobody saw it reads the herd again', async (t) => {
+  const {open} = await start(t);
+  const left = await open(canLoseFiles);
+  await button(left, texts.emptyAddExamples).waitFor();
+  const setHidden = (hidden) =>
+    left.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', {value, configurable: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+
+  const page = await open();
+  await addExamples(page);
+  await allExamples(page).waitFor();
+  await left.evaluate(() => loseFiles());
+  await setHidden(false);
+  await allExamples(left).waitFor();
+});
+
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
 // true in an app from the Home Screen.
 test('only the browser of an iPhone sends to the Home Screen', async (t) => {
