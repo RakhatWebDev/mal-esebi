@@ -357,24 +357,36 @@ test('a tab that lost its files while nobody saw it reads the herd again', async
   assert.ok(await left.evaluate(() => window.isSame), 'the page must stay');
 });
 
-test('a save that lost the files says so when the app is seen again', async (t) => {
-  const {open} = await start(t);
-  const page = await open(canLoseFiles);
-  await button(page, texts.emptyAddExamples).waitFor();
-  await page.evaluate(() => {
-    window.isSame = true;
-    window.loseAt = 'INSERT';
-  });
-  await button(page, texts.emptyAddExamples).click();
-  await page.waitForFunction(() => !window.loseAt);
+for (const [when, wait] of [
+  [
+    'when the app is seen again',
+    () => {
+      // The app also looks at the files from time to time, but not in this test.
+      for (let timer = setInterval(() => {}); timer > 0; timer--) clearInterval(timer);
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+  ],
+  ['while the app is open', () => {}],
+]) {
+  test(`a save that lost the files says so ${when}`, async (t) => {
+    const {open} = await start(t);
+    const page = await open(canLoseFiles);
+    await button(page, texts.emptyAddExamples).waitFor();
+    await page.evaluate(() => {
+      window.isSame = true;
+      window.loseAt = 'INSERT';
+    });
+    await button(page, texts.emptyAddExamples).click();
+    await page.waitForFunction(() => !window.loseAt);
 
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.getByText(texts.errorUnknown).first().waitFor();
-  // Chrome needs a moment to take the file from the worker that was saving.
-  await (await takeFile(page)).evaluate((worker) => worker.terminate());
-  await addExamples(page);
-  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
-});
+    await page.evaluate(wait);
+    await page.getByText(texts.errorUnknown).first().waitFor({timeout: 5000});
+    // Chrome needs a moment to take the file from the worker that was saving.
+    await (await takeFile(page)).evaluate((worker) => worker.terminate());
+    await addExamples(page);
+    assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+  });
+}
 
 test('a herd that could not be opened again is opened at the next try', async (t) => {
   const {open} = await start(t);

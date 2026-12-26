@@ -102,9 +102,13 @@ class _Herd extends QueryExecutor {
 
   _Herd(this._executor, this._link) {
     // Whoever still waits for an answer has to know that it will not come.
-    _visibilityChange.forTarget(document).listen((_) {
+    void check(Object _) {
       if (!document.hidden) ensureOpen(_user).ignore();
-    });
+    }
+
+    _visibilityChange.forTarget(document).listen(check);
+    // The files may be lost while somebody is saving, with the app open.
+    Timer.periodic(const Duration(seconds: 2), check);
   }
 
   QueryExecutor _executor;
