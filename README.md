@@ -16,6 +16,7 @@ make test-db    # тесты базы на локальном Supabase, нуже
 make test-server  # сценарии на локальном сервере Supabase, нужен Docker
 make run-web    # приложение в Chrome
 make build-web  # веб-сборка в app/build/web
+make test-web   # веб-сборка в Chrome, в том числе без сети
 ```
 
 Android APK собирает GitHub Actions (`.github/workflows/ci.yml`).
@@ -29,7 +30,7 @@ flutter run -d chrome --no-web-resources-cdn \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
 ```
 
-Веб-версия пока не открывается без сети: нужен service worker, который сохранит файлы приложения на телефоне. Его надо сделать до установки на ферме.
+Веб-версию собирает Vercel из ветки `main` (`vercel.json`). После первого запуска она открывается без сети: файлы приложения хранит `app/web/service_worker.js`. Новую версию он скачивает в фоне, она появится, когда приложение закроют и откроют снова.
 
 ## С чего начать
 
