@@ -1,5 +1,4 @@
 import 'package:app/data/fakes/fake_farm.dart';
-import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/herd/herd_screen.dart';
@@ -9,24 +8,9 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../form_actions.dart';
+import '../full_phone.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
-
-/// Has no space left, so nothing can be saved.
-class _FullPhone extends FakeFarm {
-  _FullPhone() : super(now: () => noon);
-
-  @override
-  AnimalRepository get animals => _FullAnimals();
-}
-
-class _FullAnimals implements AnimalRepository {
-  @override
-  Stream<List<HerdEntry>> watchHerd() => Stream.value(const []);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw StateError('Disk full');
-}
 
 void main() {
   final l10n = texts('ru');
@@ -215,7 +199,7 @@ void main() {
     });
 
     testWidgets('a failure of the phone is not silent', (tester) async {
-      await pumpAdd(tester, farm: _FullPhone());
+      await pumpAdd(tester, farm: FullPhone());
       await type(tester, l10n.fieldTag, '0801');
       await pressText(tester, l10n.save);
       expect(tester.takeException(), isStateError);

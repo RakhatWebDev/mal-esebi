@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../animal/choice.dart';
-import '../animal/saving.dart';
 import '../common/app_card.dart';
 import '../common/numbers.dart';
+import '../common/saving.dart';
 import 'large_text.dart';
 
 /// The addition for frost. It is saved at once and acts from today until 0 is

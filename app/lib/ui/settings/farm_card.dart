@@ -7,6 +7,7 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/confirm_dialog.dart';
 import '../common/farm_data.dart';
+import '../common/saving.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
 import '../onboarding/server_request.dart';
@@ -53,7 +54,7 @@ class _Name extends ConsumerStatefulWidget {
   ConsumerState<_Name> createState() => _NameState();
 }
 
-class _NameState extends ConsumerState<_Name> {
+class _NameState extends ConsumerState<_Name> with Saving {
   late final _name = TextEditingController(text: widget.name);
   bool _empty = false;
 
@@ -86,9 +87,9 @@ class _NameState extends ConsumerState<_Name> {
           label: l10n.fieldFarmName,
           controller: _name,
           error: _empty ? l10n.errorFarmName : null,
-          onSubmitted: _save,
+          onSubmitted: () => save(_save),
         ),
-        OutlinedButton(onPressed: _save, child: Text(l10n.save)),
+        OutlinedButton(onPressed: () => save(_save), child: Text(l10n.save)),
       ],
     );
   }

@@ -1,10 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
-import '../common/toast.dart';
+import '../common/saving.dart';
 
 /// A number that is saved while it is typed. An emptied field gets back the
 /// number from before.
@@ -51,18 +50,10 @@ class _SavedNumberFieldState extends State<SavedNumberField> {
 
   /// Saves every number, not only when the one before is saved: they are typed
   /// faster.
-  Future<void> _save(double number) async {
-    try {
-      await widget.onSave(number.clamp(0, widget.max).toDouble());
-    } catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(exception: error, stack: stack),
-      );
-      if (mounted) {
-        showToast(context, AppLocalizations.of(context).errorUnknown);
-      }
-    }
-  }
+  Future<void> _save(double number) => saveOrTell(
+    context,
+    () => widget.onSave(number.clamp(0, widget.max).toDouble()),
+  );
 
   @override
   void didUpdateWidget(SavedNumberField old) {

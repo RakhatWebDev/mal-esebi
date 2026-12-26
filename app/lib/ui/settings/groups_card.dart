@@ -6,6 +6,7 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
+import '../common/saving.dart';
 import '../common/toast.dart';
 import 'section_card.dart';
 
@@ -19,7 +20,7 @@ class GroupsCard extends ConsumerStatefulWidget {
   ConsumerState<GroupsCard> createState() => _GroupsCardState();
 }
 
-class _GroupsCardState extends ConsumerState<GroupsCard> {
+class _GroupsCardState extends ConsumerState<GroupsCard> with Saving {
   static const _maxMonths = 120;
 
   late final _calf = _field(widget.settings.calfUntilMonths);
@@ -86,7 +87,7 @@ class _GroupsCardState extends ConsumerState<GroupsCard> {
             error: _checked && _months(field) == null ? l10n.errorMonths : null,
             onChanged: (_) => setState(() {}),
           ),
-        OutlinedButton(onPressed: _save, child: Text(l10n.save)),
+        OutlinedButton(onPressed: () => save(_save), child: Text(l10n.save)),
       ],
     );
   }

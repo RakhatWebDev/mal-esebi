@@ -12,31 +12,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
+import '../full_phone.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
-
-/// Has no space left, so nothing can be saved.
-class _FullPhone extends FakeFarm {
-  _FullPhone() : super(now: () => noon);
-
-  @override
-  late final AnimalRepository animals = _ReadOnly(super.animals);
-}
-
-class _ReadOnly implements AnimalRepository {
-  _ReadOnly(this._animals);
-
-  final AnimalRepository _animals;
-
-  @override
-  Stream<List<HerdEntry>> watchHerd() => _animals.watchHerd();
-
-  @override
-  Stream<List<HerdEntry>> watchLeft() => _animals.watchLeft();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw StateError('Disk full');
-}
 
 /// «Отметить подряд» of those that left.
 void main() {
@@ -417,7 +395,7 @@ void main() {
   testWidgets('numbers that were not saved are typed again by themselves', (
     tester,
   ) async {
-    await openMarking(tester, farm: _FullPhone());
+    await openMarking(tester, farm: FullPhone());
     await chooseReason(tester, 'sold');
     await type(tester, l10n.fieldTag, '0412');
     await type(tester, l10n.fieldFirstWeight, '405');

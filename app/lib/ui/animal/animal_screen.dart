@@ -13,6 +13,7 @@ import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/confirm_dialog.dart';
 import '../common/farm_data.dart';
+import '../common/saving.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
 import '../shell/app_page.dart';
@@ -126,11 +127,13 @@ class AnimalScreen extends ConsumerWidget {
       action: l10n.animalDelete,
     );
     if (!sure || !context.mounted) return;
-    await ref.read(animalRepositoryProvider).delete(id);
-    if (!context.mounted) return;
-    showToast(context, l10n.doneDeleted);
-    // Back in the browser must not return to the deleted animal.
-    Router.neglect(context, () => context.go(Routes.herd));
+    await saveOrTell(context, () async {
+      await ref.read(animalRepositoryProvider).delete(id);
+      if (!context.mounted) return;
+      showToast(context, l10n.doneDeleted);
+      // Back in the browser must not return to the deleted animal.
+      Router.neglect(context, () => context.go(Routes.herd));
+    });
   }
 }
 

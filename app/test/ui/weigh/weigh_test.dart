@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:app/data/fakes/fake_farm.dart';
-import 'package:app/data/repositories/weighing_repository.dart';
 import 'package:app/data/services/lidar_weigh_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
@@ -13,30 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
+import '../full_phone.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
-
-/// A phone without space for one more weighing.
-class _FullPhone extends FakeFarm {
-  _FullPhone() : super(now: () => noon);
-
-  late final _full = _FullWeighings(super.weighings);
-
-  @override
-  WeighingRepository get weighings => _full;
-}
-
-class _FullWeighings implements WeighingRepository {
-  _FullWeighings(this._saved);
-
-  final WeighingRepository _saved;
-
-  @override
-  Stream<List<Weighing>> watchDay(CalendarDate day) => _saved.watchDay(day);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw StateError('Disk full');
-}
 
 /// An iPhone Pro whose camera stays open until [close] is completed.
 class _CameraPhone extends FakeFarm {
@@ -279,7 +257,7 @@ void main() {
     });
 
     testWidgets('that failed gives the numbers back', (tester) async {
-      final farm = _FullPhone();
+      final farm = FullPhone();
       await farm.addAnimal('1');
       await pumpWeigh(tester, farm: farm);
       await type(tester, tag, '1');

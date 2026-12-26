@@ -6,11 +6,11 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/above_keyboard.dart';
 import '../common/clock.dart';
+import '../common/saving.dart';
 import '../common/toast.dart';
 import '../shell/app_page.dart';
 import 'dates.dart';
 import 'leave_form.dart';
-import 'saving.dart';
 
 /// Gives true when it was saved.
 Future<bool> openLeaveScreen(BuildContext context, Animal animal) async =>

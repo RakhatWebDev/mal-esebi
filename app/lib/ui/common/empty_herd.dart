@@ -9,6 +9,7 @@ import '../import/herd_list_screen.dart';
 import '../shell/router.dart';
 import 'app_card.dart';
 import 'clock.dart';
+import 'saving.dart';
 
 /// Shown instead of the lists until the first animal is added.
 class EmptyHerd extends ConsumerStatefulWidget {
@@ -18,28 +19,17 @@ class EmptyHerd extends ConsumerStatefulWidget {
   ConsumerState<EmptyHerd> createState() => _EmptyHerdState();
 }
 
-class _EmptyHerdState extends ConsumerState<EmptyHerd> {
-  var _adding = false;
-
+class _EmptyHerdState extends ConsumerState<EmptyHerd> with Saving {
   Future<void> _addExamples() async {
-    if (_adding) return;
-    setState(() => _adding = true);
     // This card is gone after the first animal, and [ref] with it.
     final animals = ref.read(animalRepositoryProvider);
     final weighings = ref.read(weighingRepositoryProvider);
     final herd = exampleHerd(ref.read(todayProvider));
-    try {
-      for (final (:animal, weighings: history) in herd) {
-        final id = await animals.add(
-          animal,
-          firstWeighing: history.firstOrNull,
-        );
-        for (final weighing in history.skip(1)) {
-          await weighings.add(id, weighing);
-        }
+    for (final (:animal, weighings: history) in herd) {
+      final id = await animals.add(animal, firstWeighing: history.firstOrNull);
+      for (final weighing in history.skip(1)) {
+        await weighings.add(id, weighing);
       }
-    } finally {
-      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -77,7 +67,7 @@ class _EmptyHerdState extends ConsumerState<EmptyHerd> {
             child: Text(l10n.importTitle, textAlign: TextAlign.center),
           ),
           TextButton(
-            onPressed: _addExamples,
+            onPressed: () => save(_addExamples),
             child: Text(l10n.emptyAddExamples, textAlign: TextAlign.center),
           ),
         ],

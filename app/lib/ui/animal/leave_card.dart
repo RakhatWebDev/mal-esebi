@@ -7,11 +7,11 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/app_card.dart';
 import '../common/farm_data.dart';
+import '../common/saving.dart';
 import '../common/toast.dart';
 import 'inzh_field.dart';
 import 'leave_screen.dart';
 import 'leave_texts.dart';
-import 'saving.dart';
 import 'tag_field.dart';
 
 /// Says why and when an animal left the herd and who changed its card last.
