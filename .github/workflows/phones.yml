@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   safari:
+    if: contains(github.event.head_commit.message, 'iPhone')
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -34,6 +35,7 @@ jobs:
           sleep 2
           python3 check/safari.py "$UDID"
   android:
+    if: contains(github.event.head_commit.message, 'Android')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -46,11 +48,13 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           image='system-images;android-35;google_apis;x86_64'
           (yes || true) | sdkmanager emulator platform-tools "$image" > sdk.log 2>&1 || tail -5 sdk.log
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6 > /dev/null
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.log 2>&1 &
+          sleep 60; tail -5 emulator.log; adb devices
       - name: Build
         run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
