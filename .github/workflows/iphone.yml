@@ -1,6 +1,5 @@
 # Temporary, not for main: what happens to the herd in Safari of an iPhone
-# simulator when iOS stops the process that opens its files. The site is taken
-# before and after pull request 39.
+# simulator when iOS stops the process that opens its files.
 name: iPhone lost files
 on:
   push:
@@ -18,9 +17,8 @@ jobs:
       - run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          git worktree add -q "$RUNNER_TEMP/old" 0064194dfd8c4bb2f95beca5bc71534a19fdb6ee
-          git worktree add -q "$RUNNER_TEMP/new" ffe821c14e1463fdc4f12385d83084a8dbaef445
-          for site in old new; do
+          git worktree add -q "$RUNNER_TEMP/new" aaf89f3
+          for site in new; do
             cd "$RUNNER_TEMP/$site"
             (cd app && flutter pub get) | tail -1
             make gen | tail -1
@@ -54,8 +52,7 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
           xcrun simctl list devices booted
+      - name: Files without the app
+        run: python3 -u check/raw.py "$UDID" sites/new 8125 || echo "== the check itself failed"
       - name: Check in Safari
-        run: |
-          for site in old new; do
-            python3 -u check/remote.py "$UDID" "$site" "sites/$site" "$([ $site = old ] && echo 8123 || echo 8124)" || echo "== $site: the check itself failed"
-          done
+        run: python3 -u check/remote.py "$UDID" new sites/new 8124 || echo "== the check itself failed"

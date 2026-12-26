@@ -182,41 +182,79 @@ def come_back():
     time.sleep(8)
 
 
+def why(began):
+    """What the system says about pages that were taken down."""
+    done = subprocess.run(["xcrun", "simctl", "spawn", UDID, "log", "show", "--start", began, "--style", "compact", "--info", "--predicate",
+                           'process CONTAINS "Safari" OR process CONTAINS "WebKit"'], capture_output=True, text=True, timeout=120)
+    words = ("invalid message", "terminat", "crash", "didclose", "exited", "requesttermination", "message_check", "connection is lost", "unresponsive")
+    told = [line for line in done.stdout.splitlines() if any(word in line.lower() for word in words)]
+    for line in told[-25:]:
+        print("   ", line[:420], flush=True)
+
+
+def reports():
+    """The crash reports of the pages, the thread that crashed."""
+    for path in sorted(pathlib.Path.home().glob("Library/Logs/DiagnosticReports/*WebContent*"))[-4:]:
+        try:
+            text = path.read_text()
+            body = json.loads(text.split("\n", 1)[1])
+            tell("crash report", path.name, json.dumps(body.get("exception")), json.dumps(body.get("termination")), json.dumps(body.get("asi")))
+            thread = body["threads"][body.get("faultingThread", 0)]
+            print("    thread", thread.get("name"), thread.get("queue"))
+            for frame in thread["frames"][:30]:
+                image = body["usedImages"][frame["imageIndex"]].get("name")
+                print("   ", image, frame.get("symbol"), frame.get("symbolLocation"), flush=True)
+        except Exception as error:
+            tell("crash report", path.name, error)
+    names = [path.name for path in pathlib.Path.home().glob("Library/Logs/DiagnosticReports/*")]
+    tell("all reports:", names[-20:])
+
+
 watched_site.serve(FOLDER, PORT, Handler)
-tell("open", f"http://localhost:{PORT}/?n={NAME}")
-simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
-ready(240)
 
-# As on a phone: the process is stopped while the person is in another app.
-add_examples()
-probe("start")
-locks()
-born = page()
-leave()
-stop_files()
-time.sleep(3)
-come_back()
-tell("RESULT back in the app | loaded again by itself:", page() != born)
-ready()
-locks()
-shot("1-back")
-if not delete_examples("2-first-save-after-return"):
-    delete_examples("3-second-save-after-return")
 
-# The same while the app is open.
-js("setTimeout(() => location.reload(), 300)")
-time.sleep(5)
-ready()
-add_examples()
-probe("start")
-born = page()
-stop_files()
-time.sleep(3)
-probe("after the process was stopped")
-if not delete_examples("4-first-save"):
-    if not delete_examples("5-second-save"):
-        leave()
-        come_back()
-        tell("RESULT back in the app | loaded again by itself:", page() != born)
-        ready()
-        delete_examples("6-save-after-return")
+def app():
+    tell("open", f"http://localhost:{PORT}/?n={NAME}")
+    simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
+    ready(240)
+
+    began = time.strftime("%Y-%m-%d %H:%M:%S")
+    # As on a phone: the process is stopped while the person is in another app.
+    add_examples()
+    probe("start")
+    locks()
+    born = page()
+    leave()
+    stop_files()
+    time.sleep(3)
+    come_back()
+    tell("RESULT back in the app | loaded again by itself:", abs(page() - born) > 1000)
+    ready()
+    locks()
+    shot("1-back")
+    if not delete_examples("2-first-save-after-return"):
+        delete_examples("3-second-save-after-return")
+
+    # The same while the app is open.
+    js("setTimeout(() => location.reload(), 300)")
+    time.sleep(5)
+    ready()
+    add_examples()
+    probe("start")
+    born = page()
+    stop_files()
+    time.sleep(3)
+    probe("after the process was stopped")
+    if not delete_examples("4-first-save"):
+        if not delete_examples("5-second-save"):
+            leave()
+            come_back()
+            tell("RESULT back in the app | loaded again by itself:", abs(page() - born) > 1000)
+            ready()
+            delete_examples("6-save-after-return")
+    why(began)
+    reports()
+
+
+if __name__ == "__main__":
+    app()

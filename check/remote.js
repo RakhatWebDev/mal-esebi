@@ -3,6 +3,7 @@
 (async () => {
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   for (;;) {
+    if (document.hidden) { await pause(150); continue; }  // Another tab is being checked.
     try {
       const order = await (await fetch('/next', { cache: 'no-store' })).json();
       if (order.code) {

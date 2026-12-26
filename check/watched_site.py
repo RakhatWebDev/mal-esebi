@@ -42,7 +42,7 @@ def copy_site(source):
         # The home screen shows an icon, it is not needed without a network.
         icons = json.loads((site / "manifest.json").read_text())["icons"]
         list(pool.map(copy, [icon["src"] for icon in icons]))
-    for name in ("spy.js", "plain.html"):
+    for name in ("spy.js", "plain.html", "raw.html"):
         shutil.copy(pathlib.Path(__file__).with_name(name), site / name)
     with open(site / "spy.js", "a") as spy:
         spy.write(pathlib.Path(__file__).with_name("remote.js").read_text())
