@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:app/data/schema/app_database.dart';
-import 'package:drift/drift.dart';
+import 'package:app/domain/models/models.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,19 +12,23 @@ import 'package:flutter_test/flutter_test.dart';
 /// Without its file the test fails and prints what to put there.
 File _file(int version) => File('test/data/schemas/v$version.sql');
 
-/// Opens the database of a phone that has version [from], or a new one, and
-/// returns its schema and version after that.
+/// The database of a phone that has version [from] with these [rows], or a new
+/// one.
+AppDatabase _phone({int? from, String rows = ''}) => AppDatabase(
+  NativeDatabase.memory(
+    setup: (raw) {
+      if (from == null) return;
+      raw
+        ..execute(_file(from).readAsStringSync())
+        ..execute(rows)
+        ..userVersion = from;
+    },
+  ),
+);
+
+/// The schema and its version after the app has opened the database.
 Future<(String, int)> _open({int? from}) async {
-  final db = AppDatabase(
-    NativeDatabase.memory(
-      setup: (raw) {
-        if (from == null) return;
-        raw
-          ..execute(_file(from).readAsStringSync())
-          ..userVersion = from;
-      },
-    ),
-  );
+  final db = _phone(from: from);
   final rows = await db
       .customSelect(
         'SELECT sql FROM sqlite_master WHERE sql IS NOT NULL '
@@ -53,5 +58,51 @@ void main() {
       final (upgraded, _) = await _open(from: version);
       expect(upgraded, schema, reason: 'from version $version');
     }
+  });
+
+  test('what was saved in version 1 stays', () async {
+    final db = _phone(
+      from: 1,
+      rows: '''
+INSERT INTO animals (id, farm_id, tag, species, sex, birth_date, birth_approx, mother_tag, inzh, notes, is_example, tag_conflict, field_ts, updated_at)
+  VALUES ('a1', 'f1', '0412', 'cattle', 'f', '2021-10-25', 1, '0007', 'KZL110000412', 'x', 0, 1, '{"tag":"2026-12-25T03:10:00.000Z"}', '2026-12-25T03:14:02.500Z');
+INSERT INTO weighings (id, farm_id, animal_id, date, kg, source, created_at)
+  VALUES ('w1', 'f1', 'a1', '2026-12-25', 412.5, 'scale', '2026-12-25T03:10:00.000Z');
+INSERT INTO hay_config (farm_id, days_on_hay, stock_t, norms, field_ts)
+  VALUES ('f1', 200, 900.5, '{"cow":11,"bull":16,"heifer":7,"steer":6,"calf":3,"sheep":1.8}', '{}');
+INSERT INTO ops (op_id, entity, entity_id, patch, client_ts, device_id, status)
+  VALUES ('o1', 'animals', 'a1', '{"notes":"x"}', '2026-12-25T03:14:00.000Z', 'd1', 'pending');
+''',
+    );
+    addTearDown(db.close);
+    expect(
+      await db.select(db.animals).getSingle(),
+      Animal(
+        id: 'a1',
+        farmId: 'f1',
+        tag: '0412',
+        species: Species.cattle,
+        sex: Sex.female,
+        birthDate: CalendarDate(2021, 10, 25),
+        birthApprox: true,
+        motherTag: '0007',
+        inzh: 'KZL110000412',
+        notes: 'x',
+        tagConflict: true,
+        fieldTs: {'tag': DateTime.utc(2026, 12, 25, 3, 10)},
+        updatedAt: DateTime.utc(2026, 12, 25, 3, 14, 2, 500),
+      ),
+    );
+    expect((await db.select(db.weighings).getSingle()).kg, 412.5);
+    expect(
+      await db.select(db.hayConfigs).getSingle(),
+      const HayConfig(
+        farmId: 'f1',
+        daysOnHay: 200,
+        stockT: 900.5,
+        norms: HayNorms(cow: 11, sheep: 1.8),
+      ),
+    );
+    expect((await db.select(db.ops).getSingle()).patch, {'notes': 'x'});
   });
 }

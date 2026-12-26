@@ -61,8 +61,10 @@ class FakeFarm {
     _changes.add(null);
   }
 
-  Iterable<Animal> get _live =>
+  Iterable<Animal> get _kept =>
       _animals.values.where((a) => a.deletedAt == null);
+
+  Iterable<Animal> get _herd => _animals.values.where((a) => a.isInHerd);
 
   List<Weighing> _history(String animalId) =>
       _weighings.values
@@ -86,27 +88,45 @@ class _FakeAnimals implements AnimalRepository {
   final FakeFarm _f;
 
   @override
-  Stream<List<HerdEntry>> watchHerd() => _f._watch(
-    () => [
-      for (final a in _f._live)
-        HerdEntry(
-          id: a.id,
-          tag: a.tag,
-          species: a.species,
-          sex: a.sex,
-          birthDate: a.birthDate,
-          birthApprox: a.birthApprox,
-          hasAvatar: a.avatar != null,
-          isExample: a.isExample,
-          tagConflict: a.tagConflict,
-          lastWeighing: _f._history(a.id).firstOrNull,
-        ),
-    ],
+  Stream<List<HerdEntry>> watchHerd() =>
+      _f._watch(() => [for (final a in _f._herd) _entry(a)]);
+
+  @override
+  Stream<List<HerdEntry>> watchLeft() => _f._watch(() {
+    final left = _f._kept.where((a) => !a.isInHerd).toList()
+      ..sort((a, b) {
+        final byDate = b.leftDate!.compareTo(a.leftDate!);
+        return byDate != 0 ? byDate : b.updatedAt.compareTo(a.updatedAt);
+      });
+    return [for (final a in left) _entry(a)];
+  });
+
+  HerdEntry _entry(Animal a) => HerdEntry(
+    id: a.id,
+    tag: a.tag,
+    tagTemp: a.tagTemp,
+    oldTags: a.oldTags,
+    species: a.species,
+    sex: a.sex,
+    birthDate: a.birthDate,
+    birthApprox: a.birthApprox,
+    sireTag: a.sireTag,
+    sireNo: a.sireNo,
+    inzh: a.inzh,
+    dueDate: a.dueDate,
+    purchaseDate: a.purchaseDate,
+    leftDate: a.leftDate,
+    leftReason: a.leftReason,
+    salePrice: a.salePrice,
+    hasAvatar: a.avatar != null,
+    isExample: a.isExample,
+    tagConflict: a.tagConflict,
+    lastWeighing: _f._history(a.id).firstOrNull,
   );
 
   @override
   Stream<Animal?> watchAnimal(String id) =>
-      _f._watch(() => _f._live.where((a) => a.id == id).firstOrNull);
+      _f._watch(() => _f._kept.where((a) => a.id == id).firstOrNull);
 
   @override
   Future<Animal?> findByTag(String tag) async => _byTag(tag.trim());
@@ -151,12 +171,74 @@ class _FakeAnimals implements AnimalRepository {
       for (final field in after.keys)
         if ('${before[field]}' != '${after[field]}') field: after[field],
     };
-    if (changed.containsKey('tag')) {
-      changed['tag'] = _freeTag(to.tag, except: to.id);
-    }
     final current = _f._animals[to.id]!;
-    _f._animals[to.id] = Animal.fromJson({...current.toJson(), ...changed})
-        .copyWith(updatedAt: _f._now().toUtc());
+    if (changed.containsKey('tag')) {
+      changed['tag'] = current.isInHerd
+          ? _freeTag(to.tag, except: to.id)
+          : _trimmedTag(to.tag);
+    }
+    _save(Animal.fromJson({...current.toJson(), ...changed}));
+  }
+
+  @override
+  Future<void> setTag(
+    String id,
+    String tag, {
+    String? inzh,
+    CalendarDate? registeredDate,
+  }) async {
+    final newTag = _freeTag(tag, except: id);
+    final animal = _f._animals[id]!;
+    _save(
+      animal
+          .withTag(newTag, isTemporary: false)
+          .copyWith(
+            inzh: inzh ?? animal.inzh,
+            registeredDate: registeredDate ?? animal.registeredDate,
+          ),
+    );
+  }
+
+  @override
+  Future<void> setDueDate(String id, CalendarDate? day) async =>
+      _save(_f._animals[id]!.copyWith(dueDate: day?.firstOfMonth));
+
+  @override
+  Future<void> leave(
+    String id, {
+    required CalendarDate date,
+    required LeftReason reason,
+    int? salePrice,
+    double? kg,
+  }) async {
+    if (salePrice != null) RangeError.checkNotNegative(salePrice, 'salePrice');
+    if (kg != null) {
+      await _f.weighings.add(id, WeighingDraft(date: date, kg: kg));
+    }
+    _save(
+      _f._animals[id]!.copyWith(
+        leftDate: date,
+        leftReason: reason,
+        salePrice: reason == LeftReason.sold ? salePrice : null,
+      ),
+    );
+  }
+
+  @override
+  Future<void> returnToHerd(String id, {String? tag}) async {
+    final animal = _f._animals[id]!;
+    _save(
+      animal
+          .withTag(
+            _freeTag(tag ?? animal.tag, except: id),
+            isTemporary: animal.tagTemp,
+          )
+          .copyWith(leftDate: null, leftReason: null, salePrice: null),
+    );
+  }
+
+  void _save(Animal animal) {
+    _f._animals[animal.id] = animal.copyWith(updatedAt: _f._now().toUtc());
     _f._changes.add(null);
   }
 
@@ -168,7 +250,7 @@ class _FakeAnimals implements AnimalRepository {
 
   @override
   Future<int> deleteExamples() async {
-    final examples = _f._live.where((a) => a.isExample).toList();
+    final examples = _f._kept.where((a) => a.isExample).toList();
     for (final a in examples) {
       _f._animals[a.id] = a.copyWith(deletedAt: _f._now().toUtc());
     }
@@ -176,11 +258,16 @@ class _FakeAnimals implements AnimalRepository {
     return examples.length;
   }
 
-  Animal? _byTag(String tag) => _f._live.where((a) => a.tag == tag).firstOrNull;
+  Animal? _byTag(String tag) => _f._herd.where((a) => a.tag == tag).firstOrNull;
 
-  String _freeTag(String raw, {String? except}) {
+  String _trimmedTag(String raw) {
     final tag = raw.trim();
     if (tag.isEmpty) throw const EmptyTagException();
+    return tag;
+  }
+
+  String _freeTag(String raw, {String? except}) {
+    final tag = _trimmedTag(raw);
     final taken = _byTag(tag);
     if (taken != null && taken.id != except) throw TagTakenException(tag);
     return tag;
@@ -192,12 +279,21 @@ class _FakeAnimals implements AnimalRepository {
       id: id,
       farmId: _f._farmId,
       tag: tag,
+      tagTemp: draft.tagTemp,
       species: draft.species,
       sex: draft.sex,
       breed: draft.breed,
       birthDate: draft.birthDate,
       birthApprox: draft.birthApprox,
       motherTag: draft.motherTag,
+      sireTag: draft.sireTag,
+      sireNo: draft.sireNo,
+      inzh: draft.inzh,
+      registeredDate: draft.registeredDate,
+      ibsprNo: draft.ibsprNo,
+      dueDate: draft.dueDate?.firstOfMonth,
+      purchaseDate: draft.purchaseDate,
+      notes: draft.notes,
       isExample: draft.isExample,
       updatedAt: _f._now().toUtc(),
     );
@@ -217,7 +313,7 @@ class _FakeWeighings implements WeighingRepository {
   @override
   Stream<List<Weighing>> watchDay(CalendarDate day) => _f._watch(
     () => [
-      for (final a in _f._live)
+      for (final a in _f._herd)
         ..._f._history(a.id).where((w) => w.date == day),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
   );
@@ -269,8 +365,30 @@ class _FakeHay implements HayRepository {
   );
 
   @override
-  Future<void> setStock(double tonnes) =>
-      _save(_f._hay.copyWith(stockT: _notNegative(tonnes)));
+  Future<void> setFeedingFrom(CalendarDate? day) =>
+      _save(_f._hay.copyWith(feedingFrom: day));
+
+  @override
+  Future<void> setStock(double tonnes) => _save(
+    _f._hay.copyWith(
+      stockT: (_notNegative(tonnes) * 1000).round() / 1000,
+      stockDate: CalendarDate.onFarm(_f._now()),
+    ),
+  );
+
+  @override
+  Future<void> setBaleKg(int? kg) => _save(
+    _f._hay.copyWith(
+      baleKg: kg == null ? null : RangeError.checkValueInInterval(kg, 1, 2000),
+    ),
+  );
+
+  @override
+  Future<void> setFrostPercent(int percent) => _save(
+    _f._hay.copyWith(
+      frostPercent: RangeError.checkValueInInterval(percent, 0, 100),
+    ),
+  );
 
   @override
   Future<void> setNorm(AnimalGroup group, double kg) => _save(

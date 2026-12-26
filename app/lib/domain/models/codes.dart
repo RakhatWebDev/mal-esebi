@@ -25,6 +25,19 @@ enum Sex implements Coded {
   final String code;
 }
 
+/// Why an animal is no longer in the herd.
+@JsonEnum(valueField: 'code')
+enum LeftReason implements Coded {
+  sold('sold'),
+  slaughtered('slaughtered'),
+  died('died'),
+  lost('lost');
+
+  const LeftReason(this.code);
+  @override
+  final String code;
+}
+
 @JsonEnum(valueField: 'code')
 enum WeighingSource implements Coded {
   /// Farm scales.

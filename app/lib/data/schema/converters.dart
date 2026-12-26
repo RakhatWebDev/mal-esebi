@@ -42,6 +42,18 @@ class FieldTsConverter extends TypeConverter<Map<String, DateTime>, String> {
   );
 }
 
+/// Stores texts as a JSON array.
+class TextListConverter extends TypeConverter<List<String>, String> {
+  const TextListConverter();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List<dynamic>).cast();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+}
+
 /// Stores an object as JSON text.
 class JsonTextConverter<T> extends TypeConverter<T, String> {
   const JsonTextConverter(this.decode);

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'calendar_date.dart';
 import 'codes.dart';
 import 'utc_date_time.dart';
 
@@ -14,11 +15,23 @@ abstract class HayConfig with _$HayConfig {
     required String farmId,
     @Default(180) int daysOnHay,
 
-    /// Tonnes.
+    /// First day on hay. While it is null the stock does not decrease.
+    CalendarDate? feedingFrom,
+
+    /// Tonnes that there were on [stockDate].
     @Default(0) double stockT,
+
+    /// Null until the stock is entered.
+    CalendarDate? stockDate,
+
+    /// Weight of one bale. Null while the stock is entered in tonnes.
+    int? baleKg,
+
+    /// Added to the norms in frost.
+    @Default(0) int frostPercent,
     @Default(HayNorms()) HayNorms norms,
 
-    /// Keys are `days_on_hay`, `stock_t` and `norms.<group>`.
+    /// Keys are the names of the columns; a norm is `norms.<group>`.
     @Default(<String, DateTime>{}) Map<String, DateTime> fieldTs,
   }) = _HayConfig;
 

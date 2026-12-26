@@ -78,12 +78,29 @@ void main() {
       'kg_high': 455,
       'model_version': 'v1',
     };
+    final left = {
+      'left_date': '2026-12-25',
+      'left_reason': 'sold',
+      'sale_price': 450000,
+    };
     final accepted = {
       'one field': _op('animals', {'notes': null}),
       'a weight from scales': _op('weighings', weighing),
       'a weight from a photo': _op('weighings', photoWeight),
       'one hay norm': _op('hay_config', {
         'norms': {'cow': 11},
+      }),
+      'an official tag instead of a temporary number': _op('animals', {
+        'tag': '0517',
+        'tag_temp': false,
+        'inzh': 'KZL112345678',
+        'registered_date': '2026-12-25',
+      }),
+      'an animal that left': _op('animals', left),
+      'an animal that is back': _op('animals', {
+        'left_date': null,
+        'left_reason': null,
+        'sale_price': null,
       }),
     };
     accepted.forEach((what, op) {
@@ -110,6 +127,23 @@ void main() {
       'a negative norm': _op('hay_config', {
         'norms': {'cow': -1},
       }),
+      'an empty old tag': _op('animals', {
+        'old_tags': ['0412', ''],
+      }),
+      'a day of leaving without a reason': _op(
+        'animals',
+        {...left}..remove('left_reason'),
+      ),
+      'a reason of leaving without a day': _op(
+        'animals',
+        {...left}..remove('left_date'),
+      ),
+      'a reason without a day': _op('animals', {...left, 'left_date': null}),
+      'a day without a reason': _op('animals', {...left, 'left_reason': null}),
+      'an unknown reason': _op('animals', {...left, 'left_reason': 'gift'}),
+      'a negative price': _op('animals', {...left, 'sale_price': -1}),
+      'a bale of 0 kg': _op('hay_config', {'bale_kg': 0}),
+      '101 % for frost': _op('hay_config', {'frost_percent': 101}),
     };
     refused.forEach((what, op) {
       test('refuses $what', () => expect(_errors('op', op), isNotEmpty));
