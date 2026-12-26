@@ -389,21 +389,22 @@ void main() {
         ..requests.clear();
       phone.wait(const Duration(seconds: 5));
       expect(phone.server.requests, hasLength(3)); // Two parts and a pull.
-      expect(phone.status, 'saved, failed 250');
+      expect(phone.status, 'localOnly, failed 250');
       expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
       expect(phone.animals, 250);
       phone.lookAtScreen(const Duration(hours: 1));
       expect(phone.server.requests, hasLength(3));
     });
 
-    onPhone('keeps the records also when nothing waited', (phone) {
+    onPhone('sees that the records are only here also when nothing '
+        'waited', (phone) {
       phone.addAnimal('0412');
       phone.server
         ..isMember = false
         ..requests.clear();
       phone.lookAtScreen(const Duration(hours: 1));
       expect(phone.server.requests, ['pull 1']);
-      expect(phone.status, 'saved');
+      expect(phone.status, 'localOnly');
       expect(phone.animals, 1);
     });
 
@@ -412,18 +413,17 @@ void main() {
       phone
         ..tapSend()
         ..addAnimal('0412');
-      expect(phone.status, 'saved, failed 1');
+      expect(phone.status, 'localOnly, failed 1');
     });
 
     onPhone('can come back', (phone) {
       phone.server.isMember = false;
       phone.addAnimal('0412');
       phone.server.isMember = true;
-      phone
-        ..tapSend()
-        ..tapRetry();
+      phone.statuses.clear();
+      phone.tapRetry();
       expect(phone.server.taken, ['0412']);
-      expect(phone.status, 'saved');
+      expect(phone.statuses, containsAllInOrder(['sending 1', 'saved']));
       phone.server.requests.clear();
       phone.lookAtScreen(const Duration(minutes: 1));
       expect(phone.server.requests, ['pull 1']);
@@ -436,7 +436,7 @@ void main() {
     phone
       ..addAnimals(250)
       ..addAnimal('0412');
-    expect(phone.status, 'saved, failed 251');
+    expect(phone.status, 'localOnly, failed 251');
     expect(phone.failed.map((op) => op.error).toSet(), {'forbidden'});
     expect(phone.animals, 251);
     phone.server.requests.clear();

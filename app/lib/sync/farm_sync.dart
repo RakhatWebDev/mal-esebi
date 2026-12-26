@@ -108,9 +108,10 @@ class FarmSync implements SyncService {
     _start();
   }
 
-  void _forgetFailures() {
+  void _forgetFailures({bool refused = false}) {
     _pause = _firstPause;
     _offline = false;
+    _refused = refused;
     _showStatus();
   }
 
@@ -174,12 +175,10 @@ class FarmSync implements SyncService {
         } else {
           return;
         }
-        _refused = false;
         _forgetFailures();
       } on NotAMemberException {
         if (await _store.refuseAll(phone)) {
-          _refused = true;
-          _forgetFailures();
+          _forgetFailures(refused: true);
           _upToDate = whose;
           return;
         }
@@ -193,6 +192,7 @@ class FarmSync implements SyncService {
     final status = SyncStatus(
       phase: switch (queue) {
         SyncQueue(userId: null) => SyncPhase.localOnly,
+        _ when _refused => SyncPhase.localOnly,
         _ when _offline => SyncPhase.offline,
         SyncQueue(pending: > 0) => SyncPhase.sending,
         _ => SyncPhase.saved,
