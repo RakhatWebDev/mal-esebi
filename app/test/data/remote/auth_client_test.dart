@@ -231,8 +231,17 @@ void main() {
 
   test('joins a farm by its code', () async {
     onCall = (_) => json([_farmRow]);
-    final farm = await (await connect()).joinFarm('test22');
+    final farm = await (await connect()).joinFarm(
+      'test22',
+      displayName: 'Worker',
+      only: 'present farm',
+    );
     expect(farm?.id, _farmId);
+    expect(jsonDecode(requests.last.body), {
+      'p_code': 'test22',
+      'p_display_name': 'Worker',
+      'p_only_farm': 'present farm',
+    });
   });
 
   test('a wrong code gives no farm', () async {

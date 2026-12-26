@@ -28,7 +28,7 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
 
   final _code = TextEditingController();
   final _person = TextEditingController();
-  bool _wrong = false;
+  LocalizedText? _error;
 
   @override
   void dispose() {
@@ -40,7 +40,7 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
   Future<void> _join({bool forgetRefused = false}) async {
     // The server counts wrong codes and stops listening after ten.
     if (codeLength(_code.text) != _codeLength) {
-      setState(() => _wrong = true);
+      setState(() => _error = (l10n) => l10n.errorJoinCode);
       return;
     }
     try {
@@ -51,9 +51,11 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
           forgetRefused: forgetRefused,
         ),
         (farm) => farm == null
-            ? setState(() => _wrong = true)
+            ? setState(() => _error = (l10n) => l10n.errorJoinCode)
             : openJoinedFarm(context, ref, farm),
       );
+    } on HerdTakenException {
+      if (mounted) setState(() => _error = (l10n) => l10n.errorJoinOther);
     } on RefusedChangesException catch (refused) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
@@ -77,8 +79,8 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
           label: l10n.fieldJoinCode,
           controller: _code,
           isCode: true,
-          error: _wrong ? l10n.errorJoinCode : null,
-          onChanged: (_) => setState(() => _wrong = false),
+          error: _error?.call(l10n),
+          onChanged: (_) => setState(() => _error = null),
         ),
         TextLine(
           label: l10n.fieldMemberName,

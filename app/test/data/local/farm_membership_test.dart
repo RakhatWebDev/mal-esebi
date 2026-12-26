@@ -22,7 +22,16 @@ final _ownersFarm = Farm(
 /// The server that knows one farm.
 class _Server implements AuthClient {
   Exception? failure;
+
+  /// What happens on the phone while the server is answering.
+  Future<void> Function()? meanwhile;
+
+  /// Farms that the key opens, the last one first.
+  var farmsOfKey = [_ownersFarm];
   final created = <(Farm, String?)>[];
+
+  /// Farms that the person got into by code.
+  final joined = <String>[];
   final removed = <(String, String)>[];
 
   T _answer<T>(T value) => failure == null ? value : throw failure!;
@@ -33,16 +42,25 @@ class _Server implements AuthClient {
   @override
   Future<Farm> createFarm(Farm farm, {String? displayName}) async {
     created.add((farm, displayName));
+    await meanwhile?.call();
     return _answer(farm.copyWith(joinCode: 'NEW234'));
   }
 
   @override
-  Future<Farm?> joinFarm(String code, {String? displayName}) async =>
-      _answer(code == 'TEST22' ? _ownersFarm : null);
+  Future<Farm?> joinFarm(
+    String code, {
+    String? displayName,
+    String? only,
+  }) async {
+    if (code != 'TEST22') return _answer(null);
+    if (only == null || only == _ownersFarm.id) joined.add(_ownersFarm.id);
+    await meanwhile?.call();
+    return _answer(_ownersFarm);
+  }
 
   @override
   Future<List<Farm>> useRecoveryKey(String key) async =>
-      _answer([if (key == 'KEY') _ownersFarm]);
+      _answer(key == 'KEY' ? farmsOfKey : const []);
 
   @override
   Future<String> createRecoveryKey() async => _answer('KEY');
@@ -159,6 +177,24 @@ void main() {
       expect(await local.animals.watchHerd().first, hasLength(1));
     });
 
+    test('changes nothing on a phone that has opened a backup before the '
+        'answer', () async {
+      final fromBackup = newId();
+      server.meanwhile = () async {
+        await db.update(db.farms).write(FarmsCompanion(id: Value(fromBackup)));
+        await db
+            .update(db.syncStates)
+            .write(SyncStatesCompanion(farmId: Value(fromBackup)));
+      };
+      await expectLater(
+        membership.create(name: 'Новая'),
+        throwsA(isA<AuthFailure>()),
+      );
+      expect((await phone()).farmId, fromBackup);
+      expect((await phone()).userId, isNull);
+      expect((await farm()).joinCode, isNull);
+    });
+
     test('needs a name', () async {
       await expectLater(membership.create(name: ' '), throwsArgumentError);
       expect(server.created, isEmpty);
@@ -196,6 +232,27 @@ void main() {
         OpEntity.weighings,
       ]);
       expect((await local.hay.watch().first).stockT, 0);
+    });
+
+    test('leaves animals that the server has in another farm there', () async {
+      await addAnimal();
+      // As in a backup of a phone that had sent everything.
+      await db.delete(db.ops).go();
+      final before = await farm();
+      final animal = await db.select(db.animals).getSingle();
+      // The server cannot create the animal from this.
+      await local.animals.edit(
+        from: animal,
+        to: animal.copyWith(species: Species.sheep),
+      );
+      await expectLater(
+        membership.join('TEST22'),
+        throwsA(isA<HerdTakenException>()),
+      );
+      expect(server.joined, isEmpty);
+      expect(await owners(), {before.id});
+      expect((await phone()).userId, isNull);
+      expect(await ops(), hasLength(1));
     });
 
     test('with a wrong code changes nothing', () async {
@@ -250,6 +307,7 @@ void main() {
       expect((await phone()).serverSeq, 0);
       expect(await local.animals.watchHerd().first, hasLength(1));
       expect((await local.hay.watch().first).stockT, 9);
+      expect(server.joined, [_ownersFarm.id]);
       // The server takes it now.
       final op = (await ops()).single;
       expect((op.status, op.error), (OpStatus.pending, null));
@@ -276,12 +334,14 @@ void main() {
           isA<RefusedChangesException>().having((e) => e.count, 'count', 2),
         ),
       );
+      expect(server.joined, isEmpty);
       expect(await owners(), {first});
       expect(await local.animals.watchHerd().first, hasLength(2));
       expect(await ops(), hasLength(2));
       expect((await phone()).serverSeq, 40);
 
       expect(await membership.join('TEST22', forgetRefused: true), _ownersFarm);
+      expect(server.joined, [_ownersFarm.id]);
       expect(await owners(), {_ownersFarm.id});
       expect(await db.select(db.animals).get(), isEmpty);
       expect(await ops(), isEmpty);
@@ -295,10 +355,27 @@ void main() {
         membership.join('TEST22', forgetRefused: true),
         throwsA(isA<AuthFailure>()),
       );
+      expect(server.joined, isEmpty);
       expect(await owners(), {first});
       expect(await ops(), hasLength(1));
       expect((await phone()).serverSeq, 40);
     });
+  });
+
+  test('the phone does not go where the server has not let it in', () async {
+    await addAnimal();
+    await db
+        .update(db.syncStates)
+        .write(const SyncStatesCompanion(userId: Value(_me)));
+    final before = await farm();
+    // The changes leave while the server is answering whose code it is.
+    server.meanwhile = () => db.delete(db.ops).go();
+    await expectLater(membership.join('TEST22'), throwsA(isA<AuthFailure>()));
+    expect(server.joined, isEmpty);
+    expect(await owners(), {before.id});
+
+    expect(await membership.join('TEST22'), _ownersFarm);
+    expect(await owners(), {_ownersFarm.id});
   });
 
   test('a recovery key opens the farm on this phone', () async {
@@ -321,7 +398,8 @@ void main() {
         .update(db.syncStates)
         .write(SyncStatesCompanion(farmId: Value(_ownersFarm.id)));
     await local.hay.setStock(7);
-    await membership.restore('KEY');
+    server.farmsOfKey = [_ownersFarm.copyWith(id: newId()), _ownersFarm];
+    expect(await membership.restore('KEY'), _ownersFarm);
     expect((await local.hay.watch().first).stockT, 7);
     expect(await ops(), hasLength(1));
   });
