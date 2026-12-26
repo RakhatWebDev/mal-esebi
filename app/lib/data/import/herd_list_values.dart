@@ -16,7 +16,7 @@ String? numberOf(Object? cell) {
   final isNothing =
       words.every((word) => word == '?') ||
       _nothing.hasMatch(words.first) ||
-      const {'н д', 'б н'}.contains(words.join(' ')) ||
+      const {'н д', 'б н', 'б б'}.contains(words.join(' ')) ||
       _onlyZeros.hasMatch(text);
   return isNothing ? null : text;
 }
@@ -34,10 +34,13 @@ String textOf(Object? cell) => switch (cell) {
 
 final _numberSign = RegExp(r'^[№#]\s*');
 final _nothing = anyWord(
-  r'нет$ нету$ не$ без$ неизв отсутств жоқ$ белгісіз ложь$ false$',
+  r'нет$ нету$ не$ без$ неизв отсутств жоқ$ белгісіз сырғасыз ложь$ false$',
 );
-// A formula in Excel gives it when there is no value.
-final _onlyZeros = RegExp(r'^0+$');
+// A formula in Excel gives it when there is no value, and programs write a date
+// from the beginning of their calendar.
+final _onlyZeros = RegExp(
+  r'^(?:0+|01\.01\.0001.*|0001-01-01.*|00\.0[01]\.[0-9]{4}|30\.12\.1899)$',
+);
 final _formulaError = RegExp(r'^#(?:[\p{L}/0]+[!?]|Н/Д|N/A)$', unicode: true);
 
 /// The number in the state register that [text] is, also when it was typed with
@@ -113,13 +116,28 @@ bool isOtherSpecies(Object? cell) =>
 
 /// Whether the cell says yes, e.g. in the column «Дата примерная».
 bool isYes(Object? cell) =>
-    cell == '+' || wordsOf(textOf(cell)).any(_yes.hasMatch);
+    isTicked(cell) || wordsOf(textOf(cell)).any(_yes.hasMatch);
 
-final _yes = anyWord(r'да$ иә$ 1$ yes$ true$ пример шамамен');
+final _yes = anyWord(r'да$ иә$ 1$ v$ yes$ true$ пример шамамен');
+
+/// Whether the cell has only a mark, such as «+», and no words.
+bool isTicked(Object? cell) => _tick.hasMatch(textOf(cell));
+
+final _tick = RegExp(r'^[+✓✔√☑✅]\uFE0F?$');
 
 /// A date from a list. When only its month or year was written, [approx] is
-/// true and [day] is the middle of that time.
-typedef ListDate = ({CalendarDate day, bool approx});
+/// true, and [first] and [last] are the ends of that time. The [day] is the
+/// middle of the part of it that has come.
+typedef ListDate = ({
+  CalendarDate day,
+  bool approx,
+  CalendarDate first,
+  CalendarDate last,
+});
+
+/// A whole date.
+ListDate _whole(CalendarDate day) =>
+    (day: day, approx: false, first: day, last: day);
 
 /// Whether the dates in [cells] are written like in America, with the month
 /// before the day. It is so only when one of them can not be read otherwise.
@@ -133,11 +151,10 @@ bool areMonthFirst(Iterable<Object> cells) {
 /// have it. For [isMonthFirst] see [areMonthFirst].
 ListDate? dateOf(Object cell, CalendarDate today, {bool isMonthFirst = false}) {
   final date = switch (cell) {
-    CalendarDate() => (day: cell, approx: false),
+    CalendarDate() => _whole(cell),
     // Of a cell without a format: otherwise it would be a CalendarDate.
-    num() when cell > 20000 && cell < 80000 => (
-      day: CalendarDate(1899, 12, 30).addDays(cell.floor()),
-      approx: false,
+    num() when cell > 20000 && cell < 80000 => _whole(
+      CalendarDate(1899, 12, 30).addDays(cell.floor()),
     ),
     _ => _readDate(textOf(cell), today, isMonthFirst: isMonthFirst),
   };
@@ -194,16 +211,21 @@ ListDate? _readDate(
 
 ListDate? _exact(int year, int month, int day) {
   try {
-    return (day: CalendarDate(year, month, day), approx: false);
+    return _whole(CalendarDate(year, month, day));
   } on ArgumentError {
     return null;
   }
 }
 
-/// The middle between [first] and [last], or [today] if it is earlier.
+/// Some day from [first] to [last], but not after [today].
 ListDate _middle(CalendarDate first, CalendarDate last, CalendarDate today) {
   final end = today < first || last < today ? last : today;
-  return (day: first.addDays(end.daysSince(first) ~/ 2), approx: true);
+  return (
+    day: first.addDays(end.daysSince(first) ~/ 2),
+    approx: true,
+    first: first,
+    last: last,
+  );
 }
 
 final _day = RegExp(

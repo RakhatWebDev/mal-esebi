@@ -35,7 +35,8 @@ abstract interface class AnimalRepository {
   Future<String> add(AnimalDraft draft, {WeighingDraft? firstWeighing});
 
   /// Adds up to [maxBatch] animals in one transaction and skips taken tags.
-  /// Clears [Animal.dueDate] of the mothers like [add].
+  /// Clears [Animal.dueDate] of the mothers like [add], but only the one that
+  /// is known here: the next one, set meanwhile on another phone, stays.
   Future<BatchResult> addBatch(List<AnimalDraft> drafts);
 
   /// Adds what is missing on the cards of up to [maxBatch] animals, in one
@@ -52,6 +53,9 @@ abstract interface class AnimalRepository {
   ///
   /// [from] is the animal as the form was opened with. Only the difference is
   /// saved, so an edit made meanwhile on another phone is not undone.
+  ///
+  /// Another tag is taken for a corrected mistake, so the old one is not kept.
+  /// A tag is replaced with [setTag].
   ///
   /// Throws [EmptyTagException] or [TagTakenException].
   Future<void> edit({required Animal from, required Animal to});

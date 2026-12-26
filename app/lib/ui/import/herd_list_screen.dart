@@ -39,7 +39,7 @@ final _leftProvider = StreamProvider<List<HerdEntry>>(
 ///
 /// The same file is loaded again after its errors are corrected. If its tags
 /// came from another column then, the whole herd would be added once more.
-final _correctedProvider = Provider((_) => <String, Map<ListField, int>>{});
+final _correctedProvider = Provider((_) => <String, ListColumns>{});
 
 /// Loads the herd from a file: the file, its columns, what will be done, and
 /// the loading itself, all on one page.
@@ -128,18 +128,24 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
 
   static String _lookOf(ListColumns table) => '${table.names} ${table.columns}';
 
-  ListColumns _asCorrected(ListColumns table) =>
-      switch (ref.read(_correctedProvider)[_lookOf(table)]) {
-        final fields? => ListColumns(
-          names: table.names,
-          fields: fields,
-          animals: table.animals,
-        ),
-        null => table,
-      };
+  ListColumns _asCorrected(ListColumns table) {
+    final corrected = ref.read(_correctedProvider)[_lookOf(table)];
+    return corrected != null && _isSame(table, corrected)
+        ? table.withColumnsOf(corrected)
+        : table;
+  }
+
+  /// Whether [table] is the [corrected] one after some changes in the file, not
+  /// another one that looks like it.
+  static bool _isSame(ListColumns table, ListColumns corrected) {
+    if (table.names.isNotEmpty) return true;
+    final rows = {for (final row in corrected.animals) '${row.cells}'};
+    final known = table.animals.where((row) => rows.contains('${row.cells}'));
+    return known.length * 2 >= table.animals.length;
+  }
 
   void _correct(ListColumns table) {
-    ref.read(_correctedProvider)[_lookOf(table)] = table.fields;
+    ref.read(_correctedProvider)[_lookOf(table)] = table;
     setState(() {
       _sheets = [
         for (final (index, sheet) in _sheets.indexed)
@@ -208,12 +214,20 @@ class _HerdListScreenState extends ConsumerState<HerdListScreen> {
   bool get _isSeen => TickerMode.valuesOf(context).enabled;
 
   void _close() {
+    final route = ModalRoute.of(context)!;
+    // The person is just closing it.
+    if (!route.isActive) return;
     final router = GoRouter.of(context);
     if (_isSeen) {
       ref.read(herdViewProvider.notifier).show();
       Router.neglect(context, () => router.go(Routes.herd));
     }
-    Navigator.pop(context);
+    if (route.isCurrent) {
+      Navigator.pop(context);
+    } else {
+      // There is a form over it, perhaps half filled in.
+      Navigator.removeRoute(context, route);
+    }
   }
 
   /// The plan for the table as it is now: the herd can change meanwhile.

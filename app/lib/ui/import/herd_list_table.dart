@@ -52,10 +52,7 @@ class _HerdListTableState extends State<HerdListTable> {
   Widget build(BuildContext context) {
     final table = widget.table;
     final columns = table.columns;
-    final fields = {
-      for (final MapEntry(key: field, value: column) in table.fields.entries)
-        column: field,
-    };
+    final fields = table.found;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.card,

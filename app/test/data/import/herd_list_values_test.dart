@@ -27,6 +27,8 @@ void main() {
         'неизвестно', 'неизв.', 'белгісіз', 'не указан', 'Не известен', //
         'отсутствует', 'нету', 'б/н', 'без номера', '#Н/Д', '#N/A', '#ССЫЛКА!',
         '#ДЕЛ/0!', '#VALUE!', '0', '000', 0, 0.0, 'ЛОЖЬ', 'FALSE',
+        'б/б', 'без бирки', 'сырғасыз', '01.01.0001 0:00:00', '0001-01-01', //
+        '00.00.0000', '00.01.1900', CalendarDate(1899, 12, 30),
       ])
         (nothing, null),
       (null, null),
@@ -108,10 +110,12 @@ void main() {
     });
 
     test('yes', () {
-      for (final text in ['да', 'Да', 'иә', 'и?', '+', '1', 'примерно']) {
+      for (final text in [
+        'да', 'Да', 'иә', 'и?', '+', '1', 'примерно', '✓', '√', '☑', 'V', //
+      ]) {
         expect(isYes(text), isTrue, reason: text);
       }
-      for (final text in ['нет', 'жоқ', '0', '-', null]) {
+      for (final text in ['нет', 'жоқ', '0', '-', '☐', null]) {
         expect(isYes(text), isFalse, reason: text);
       }
     });
@@ -120,6 +124,8 @@ void main() {
   group('a date', () {
     final today = CalendarDate(2026, 12, 25);
     ListDate? read(Object cell) => dateOf(cell, today);
+    (CalendarDate, bool)? short(ListDate? date) =>
+        date == null ? null : (date.day, date.approx);
 
     test('of a day', () {
       for (final cell in <Object>[
@@ -137,9 +143,9 @@ void main() {
         '2026.03.05',
         46086, // How Excel keeps it in a cell without a format.
       ]) {
-        expect(read(cell), (
-          day: CalendarDate(2026, 3, 5),
-          approx: false,
+        expect(short(read(cell)), (
+          CalendarDate(2026, 3, 5),
+          false,
         ), reason: '$cell');
       }
       expect(read('31.12.98')?.day, CalendarDate(1998, 12, 31));
@@ -186,7 +192,24 @@ void main() {
         ('2026', CalendarDate(2026, 6, 29)),
         ('12.2026', CalendarDate(2026, 12, 13)),
       ]) {
-        expect(read(cell), (day: middle, approx: true), reason: '$cell');
+        expect(short(read(cell)), (middle, true), reason: '$cell');
+      }
+    });
+
+    test('has the time in which it can be', () {
+      for (final (cell, first, last) in <(Object, String, String)>[
+        ('05.03.2026', '2026-03-05', '2026-03-05'),
+        ('03.2026', '2026-03-01', '2026-03-31'),
+        ('12.2025', '2025-12-01', '2025-12-31'),
+        // The whole year, so it does not depend on when the list is loaded.
+        ('2026', '2026-01-01', '2026-12-31'),
+      ]) {
+        final date = read(cell)!;
+        expect(
+          (date.first, date.last),
+          (CalendarDate.fromJson(first), CalendarDate.fromJson(last)),
+          reason: '$cell',
+        );
       }
     });
 

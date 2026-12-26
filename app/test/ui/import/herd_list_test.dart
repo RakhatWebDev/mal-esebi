@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:app/data/export/phone_files.dart';
 import 'package:app/data/export/spreadsheet.dart';
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/repositories/animal_repository.dart';
@@ -360,6 +361,73 @@ void main() {
     expect(inColumn(0, l10n.importColumn('tag')), findsOneWidget);
   });
 
+  testWidgets('columns without names are remembered for the same file only', (
+    tester,
+  ) async {
+    final cows = [
+      for (var i = 0; i < 4; i++) ['База', '041$i', 'корова'],
+    ];
+    await tester.openImport(files, farm: farm);
+    await tester.chooseList(files, csvFile(cows));
+    await setColumn(tester, 1, l10n.importColumn('tag'));
+    await setColumn(tester, 2, l10n.importColumn('sex'));
+
+    // Here the first column has the tags, and the second one the mothers.
+    final calves = csvFile([
+      ['0901', '0410', 'тёлочка'],
+      ['0902', '0411', 'бычок'],
+    ]);
+    await tester.chooseList(files, calves);
+    expect(find.text(l10n.importColumn('tag')), findsNothing);
+    expect(submit, findsNothing);
+
+    await tester.chooseList(
+      files,
+      csvFile([
+        ...cows,
+        ['База', '0420', 'бык'],
+      ]),
+    );
+    expect(inColumn(1, l10n.importColumn('tag')), findsOneWidget);
+    expect(inColumn(2, l10n.importColumn('sex')), findsOneWidget);
+  });
+
+  testWidgets('the end does not close a form over the screen', (tester) async {
+    final slow = _SlowFarm(now: () => noon);
+    await pumpApp(
+      tester,
+      farm: slow,
+      overrides: [phoneFilesProvider.overrideWithValue(files)],
+    );
+    await openTab(tester, l10n.tabHerd);
+    await pressText(tester, l10n.importTitle);
+    await tester.chooseList(files, long);
+    await press(tester, submit);
+    slow.animals.next();
+    await tester.settleWork();
+
+    // Meanwhile a person adds an animal, and its card opens over the loading.
+    await openTab(tester, l10n.tabAdd);
+    await type(tester, l10n.fieldTag, '0777');
+    await pressText(tester, l10n.save);
+    await tester.settleWork();
+    await pressText(tester, l10n.animalEdit);
+    await type(tester, l10n.fieldTag, '0778');
+
+    slow.animals.isSlow = false;
+    slow.animals.next();
+    await tester.settleWork();
+    expect(find.text(l10n.doneImported(1000, 0)), findsOneWidget);
+    expect(find.text(l10n.editTitle), findsOneWidget);
+    expect(find.text('0778'), findsOneWidget);
+    await pressText(tester, l10n.save);
+    await tester.settleWork();
+
+    // There is no loading under it any more.
+    await openTab(tester, l10n.tabHerd);
+    expect(find.text(l10n.importTitle), findsNothing);
+  });
+
   group('when the screen is closed', () {
     late _SlowFarm slow;
 
@@ -381,6 +449,21 @@ void main() {
       await tester.settleWork();
       expect(find.text(l10n.doneImported(1000, 0)), findsOneWidget);
       expect(await slow.herd, hasLength(1000));
+    });
+
+    testWidgets('just before the end, only this one is closed', (tester) async {
+      slow = _SlowFarm(now: () => noon);
+      await tester.openImport(files, farm: slow);
+      await tester.chooseList(files, list);
+      await press(tester, submit);
+      await tester.tap(find.text(l10n.back));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      slow.animals.isSlow = false;
+      slow.animals.next();
+      await tester.settleWork();
+      await openTab(tester, l10n.tabAdd);
+      expect(find.text(l10n.fieldTag), findsOneWidget);
     });
 
     testWidgets('a failure is not kept secret', (tester) async {
@@ -486,6 +569,20 @@ class _SlowAnimals implements AnimalRepository {
     if (isSlow) await _turn.future;
     return _animals.addBatch(drafts);
   }
+
+  @override
+  Future<String> add(AnimalDraft draft, {WeighingDraft? firstWeighing}) =>
+      _animals.add(draft, firstWeighing: firstWeighing);
+
+  @override
+  Future<void> edit({required Animal from, required Animal to}) =>
+      _animals.edit(from: from, to: to);
+
+  @override
+  Future<String?> avatar(String id) => _animals.avatar(id);
+
+  @override
+  Stream<Animal?> watchAnimal(String id) => _animals.watchAnimal(id);
 
   @override
   Stream<List<HerdEntry>> watchHerd() => _animals.watchHerd();

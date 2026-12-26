@@ -289,6 +289,42 @@ void main() {
     },
   );
 
+  // So a month that a person has set meanwhile on another phone wins.
+  test('a calf from a list clears the month at the time it was set', () async {
+    final mothers = [
+      for (final tag in ['0412', '0413']) await farm.animals.add(cow(tag)),
+    ];
+    for (final id in mothers) {
+      await farm.animals.setDueDate(id, CalendarDate(2027, 4, 1));
+    }
+    final set = (await animal(mothers[0])).fieldTs['due_date']!;
+    now = now.add(const Duration(days: 30));
+    AnimalDraft calf(String mother) => AnimalDraft(
+      tag: '$mother/1',
+      species: Species.cattle,
+      sex: Sex.male,
+      motherTag: mother,
+      birthDate: CalendarDate(2027, 3, 28),
+    );
+    final queued = await newOps(() async {
+      await farm.animals.addBatch([calf('0412')]);
+      // This one a person enters now.
+      await farm.animals.add(calf('0413'));
+    });
+    final cleared = {
+      for (final op in queued)
+        if (op.patch.containsKey('due_date')) op.entityId: op,
+    };
+    expect(cleared.keys, unorderedEquals(mothers));
+    for (final op in cleared.values) {
+      expect(op.patch, {'due_date': null});
+    }
+    final after = set.add(const Duration(milliseconds: 1));
+    expect(cleared[mothers[0]]!.clientTs, after);
+    expect((await animal(mothers[0])).fieldTs['due_date'], after);
+    expect(cleared[mothers[1]]!.clientTs, now);
+  });
+
   group('an edit', () {
     test('keeps and does not resend a change from another phone', () async {
       final id = await farm.animals.add(cow('0412'));

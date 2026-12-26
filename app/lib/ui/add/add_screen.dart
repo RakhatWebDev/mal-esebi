@@ -237,12 +237,17 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       error: _errors[_Field.tag]?.call(l10n),
       onChanged: () => _typed(_Field.tag),
     ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(l10n.fieldTagTemp),
-      subtitle: _noTag ? Text(l10n.fieldTagTempHint) : null,
-      value: _noTag,
-      onChanged: _setNoTag,
+    // Its splashes are painted on this. When a screen opens over this one, the
+    // animation has a background of its own that would hide them.
+    Material(
+      type: MaterialType.transparency,
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fieldTagTemp),
+        subtitle: _noTag ? Text(l10n.fieldTagTempHint) : null,
+        value: _noTag,
+        onChanged: _setNoTag,
+      ),
     ),
   ];
 

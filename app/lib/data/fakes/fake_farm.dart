@@ -230,10 +230,11 @@ class _FakeAnimals implements AnimalRepository {
     final at = _f._now().toUtc();
     _save(
       Animal.fromJson({...current.toJson(), ...changed}).copyWith(
-        // Enough to see that a field was erased.
+        // Enough to see which fields were erased.
         fieldTs: {
           ...current.fieldTs,
-          for (final field in changed.keys) field: at,
+          for (final MapEntry(key: field, :value) in changed.entries)
+            if (value == null) field: at,
         },
       ),
     );

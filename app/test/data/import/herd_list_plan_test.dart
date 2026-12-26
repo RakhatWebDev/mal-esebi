@@ -79,6 +79,38 @@ void main() {
     ].single;
   }
 
+  HerdEntry card(
+    String tag, {
+    String? born,
+    bool approx = false,
+    Sex sex = Sex.female,
+    String? mother,
+    List<String> oldTags = const [],
+    String? inzh,
+    String? left,
+    bool temp = false,
+  }) => HerdEntry(
+    id: left == null ? tag : '$tag that left',
+    tag: tag,
+    tagTemp: temp,
+    oldTags: oldTags,
+    inzh: inzh,
+    motherTag: mother,
+    species: Species.cattle,
+    sex: sex,
+    birthDate: born == null ? null : day(born),
+    birthApprox: approx,
+    leftDate: left == null ? null : day(left),
+    leftReason: left == null ? null : LeftReason.sold,
+  );
+
+  /// How many are new, the same and left. Fails when there are errors.
+  (int, int, int) counts(HerdListPlan plan) {
+    expect(errors(plan), isEmpty);
+    expect(plan.completed, isEmpty);
+    return (plan.added.length, plan.same, plan.left);
+  }
+
   test('a new animal gets everything from its row', () {
     final a = plan([
       row(
@@ -381,6 +413,20 @@ void main() {
         calf([row(tag: '0412', inzh: inzh2)], left: left).motherTag,
         inzh1,
       );
+      // The number is only on the card.
+      final heifer = [entry('0412', born: '2026-03-01')];
+      final gone = [
+        entry('0412', inzh: inzh1, born: '2018-04-01', left: '2025-10-01'),
+      ];
+      for (final cow in [
+        row(tag: '0412', born: '01.04.2018'),
+        row(tag: '0412', left: '01.10.2025'),
+      ]) {
+        expect(
+          calf([cow], mother: '0412', herd: heifer, left: gone).motherTag,
+          inzh1,
+        );
+      }
       expect(
         calf([sold, row(tag: '0412', sex: 'самец')]).motherTag,
         '0412',
@@ -541,8 +587,18 @@ void main() {
       final left = [entry('0412', born: '2020-04-01', left: '2026-01-01')];
       final old = row(tag: '0412', born: '01.04.2020', mother: '7');
       expect(fate(old, herd: herd, left: left), 'left');
+      // Its card is not on the phone.
+      expect(fate(old, herd: herd), 'tagTaken');
       // Someone corrected the date on the card.
-      expect(fate(old, herd: herd), '0412');
+      expect(
+        fate(
+          old,
+          herd: [entry('0412', born: '2021-01-04')],
+          left: left,
+        ),
+        'left',
+      );
+      expect(fate(old, herd: [entry('0412', born: '2021-01-04')]), '0412');
       expect(
         fate(
           row(tag: '0412', born: '2020', mother: '7'),
@@ -567,6 +623,85 @@ void main() {
         ),
         '0412',
       );
+    });
+
+    test('has another tag now, and its old one was given again', () {
+      final old = row(tag: '0412', born: '01.04.2020', mother: '7');
+      final heifer = card('0412', born: '2026-03-01');
+      final cow = card('0500', born: '2020-04-01', oldTags: ['0412']);
+      expect(fate(old, herd: [heifer, cow]), '0500');
+      expect(
+        fate(
+          old,
+          herd: [
+            heifer,
+            card('0500', oldTags: ['0412']),
+          ],
+        ),
+        '0500',
+      );
+      expect(
+        fate(
+          old,
+          herd: [heifer],
+          left: [
+            card(
+              '0500',
+              born: '2020-04-01',
+              oldTags: ['0412'],
+              left: '2026-01-01',
+            ),
+          ],
+        ),
+        'left',
+      );
+      // The date of the heifer is not known.
+      expect(fate(old, herd: [card('0412'), cow]), '0500');
+      expect(
+        fate(
+          old,
+          herd: [card('0412')],
+          left: [card('0412', born: '2020-04-01', left: '2026-01-01')],
+        ),
+        'left',
+      );
+    });
+
+    test('has the tag of one that was born in about the same year', () {
+      HerdEntry about(String tag, String year, {String? old, String? left}) =>
+          card(
+            tag,
+            born: '$year-07-02',
+            approx: true,
+            oldTags: [?old],
+            left: left,
+          );
+      final p = plan(
+        [row(tag: '0100', born: '2019'), row(tag: '0102', born: '2020')],
+        herd: [about('0100', '2020', old: '0102')],
+        left: [about('0100', '2019', left: '2026-12-20')],
+      );
+      expect(counts(p), (0, 1, 1));
+    });
+
+    test('has the tag of an animal of the list that has left', () {
+      final cow = row(tag: '0412', born: '01.04.2020');
+      final sold = row(tag: '0500', born: '01.04.2019');
+      final now = card('0500', born: '2020-04-01', oldTags: ['0412']);
+      final p = plan(
+        [cow, sold],
+        herd: [now],
+        left: [card('0500', born: '2019-04-01', left: '2026-01-01')],
+      );
+      expect(counts(p), (0, 1, 1));
+      final told = plan(
+        [
+          cow,
+          [...sold]..[10] = '01.06.2026',
+        ],
+        herd: [now],
+      );
+      expect(counts(told), (0, 1, 1));
     });
 
     test('is one of two with the same tag', () {
@@ -711,6 +846,22 @@ void main() {
       ]) {
         expect(fate(other, left: left), 'new');
       }
+      final unknown = [card('0412', left: '2025-11-10')];
+      for (final other in [
+        row(tag: '0412', born: '12.03.2026'),
+        row(tag: '0412', born: '03.2026'),
+        row(tag: '0412', born: '2026'),
+        row(tag: '0412', bought: '01.05.2026'),
+      ]) {
+        expect(fate(other, left: unknown), 'new');
+      }
+      expect(
+        fate(
+          row(tag: '0412', born: '11.2025'),
+          left: unknown,
+        ),
+        'left',
+      );
       // In the first months of that year.
       expect(
         fate(
@@ -721,6 +872,14 @@ void main() {
       );
     });
 
+    test('is not the one that the file has beside it', () {
+      final p = plan(
+        [row(tag: '0412', left: '01.01.2026'), row(tag: '0412')],
+        left: [card('0412', left: '2026-01-01')],
+      );
+      expect(counts(p), (1, 0, 1));
+    });
+
     test('can be told by the file', () {
       final p = plan([
         row(tag: '0412', left: '01.01.2026', born: 'x'),
@@ -728,9 +887,29 @@ void main() {
         row(tag: '0413', left: '-'),
         row(tag: '0414', left: 'ЛОЖЬ'),
         row(tag: '0415', left: '0'),
+        row(tag: '0416', left: '01.01.0001 0:00:00'),
       ]);
-      expect((p.left, p.added.length), (1, 4));
+      expect((p.left, p.added.length), (1, 5));
       expect(p.errors, isEmpty);
+      for (final mark in ['+', '✓', '√', '☑', 'V', 'да', 1]) {
+        expect(
+          fate(row(tag: '0412', left: mark)),
+          'left',
+          reason: '$mark',
+        );
+      }
+    });
+
+    test('can be told by any of several columns', () {
+      final p = plan(
+        names: ['Бирка', 'Пол', 'Вид', 'Пал', 'Дата убоя'],
+        [
+          ['0412', 'ж', 'КРС'],
+          ['0413', 'ж', 'КРС', '+'],
+          ['0414', 'ж', 'КРС', null, '10.10.2025'],
+        ],
+      );
+      expect((p.left, p.added.single.tag), (2, '0412'));
     });
   });
 
@@ -741,56 +920,129 @@ void main() {
       mother: '0412',
       sex: 'самец',
     );
-    HerdEntry card(
+    HerdEntry tagged(
       String tag, {
       String born = '2026-12-15',
       String? mother = '0412',
       Sex sex = Sex.male,
-      CalendarDate? left,
-    }) => HerdEntry(
-      id: tag,
-      tag: tag,
-      motherTag: mother,
-      species: Species.cattle,
+      String? left,
+    }) => card(
+      tag,
+      born: born,
+      mother: mother,
       sex: sex,
-      birthDate: day(born),
-      leftDate: left,
-      leftReason: left == null ? null : LeftReason.sold,
+      left: left,
+      temp: tag.contains('/'),
     );
+    final twin = [...calf]..[0] = '0412/2';
 
     test('is known by its birth', () {
-      final sold = card('0777', left: day('2026-12-20'));
-      expect(fate(calf, herd: [card('0777')]), 'same');
-      expect(fate(calf, left: [sold]), 'left');
+      expect(fate(calf, herd: [tagged('0777')]), 'same');
+      expect(fate(calf, left: [tagged('0777', left: '2026-12-20')]), 'left');
       for (final other in [
-        card('0777', born: '2026-12-16'),
-        card('0777', mother: '0413'),
-        card('0777', mother: null),
-        card('0777', sex: Sex.female),
+        tagged('0777', born: '2026-12-16'),
+        tagged('0777', mother: '0413'),
+        tagged('0777', mother: null),
+        tagged('0777', sex: Sex.female),
       ]) {
         expect(fate(calf, herd: [other]), 'new');
       }
     });
 
     test('can be one of twins', () {
-      final twin = [...calf]..[0] = '0412/2';
-      final both = plan([calf, twin], herd: [card('0777'), card('0778')]);
-      expect((both.same, both.added.length), (2, 0));
-      final one = plan([calf, twin], herd: [card('0777'), card('0412/2')]);
-      expect((one.same, one.added.length), (2, 0));
-      final second = plan([calf, twin], herd: [card('0777')]);
-      expect((second.same, second.added.single.tag), (1, '0412/2'));
+      final both = plan([calf, twin], herd: [tagged('0777'), tagged('0778')]);
+      expect(counts(both), (0, 2, 0));
+      final one = plan([calf, twin], herd: [tagged('0777'), tagged('0412/2')]);
+      expect(counts(one), (0, 2, 0));
+      final second = plan([calf, twin], herd: [tagged('0777')]);
+      expect(counts(second), (1, 1, 0));
+      expect(second.added.single.tag, '0412/2');
+      // One of them died before it got a tag.
+      for (final dead in ['0412/1', '0412/2']) {
+        final p = plan(
+          [calf, twin],
+          herd: [tagged('0777')],
+          left: [tagged(dead, left: '2026-12-20')],
+        );
+        expect(counts(p), (0, 1, 1), reason: dead);
+      }
     });
 
     test('is not another calf of the same list', () {
-      final tagged = [...calf]..[0] = '0777';
-      final p = plan([calf, tagged], herd: [card('0777')]);
-      expect((p.same, p.added.single.tag), (1, '0412/1'));
+      final other = [...calf]..[0] = '0777';
+      final p = plan([calf, other], herd: [tagged('0777')]);
+      expect(counts(p), (1, 1, 0));
+      expect(p.added.single.tag, '0412/1');
+    });
+
+    test('is known when only the year or the month was written', () {
+      for (final born in ['2026', '11.2026']) {
+        final about = [...calf]..[4] = born;
+        for (final tagged in [
+          tagged('0777', born: '2026-11-03'),
+          card(
+            '0777',
+            born: '2026-11-15',
+            approx: true,
+            mother: '0412',
+            sex: Sex.male,
+          ),
+        ]) {
+          expect(fate(about, herd: [tagged]), isNot('new'), reason: born);
+        }
+      }
+      // The calf of another year.
+      final last = [...calf]..[4] = '2025';
+      expect(fate(last, herd: [tagged('0777', born: '2026-02-03')]), 'new');
+    });
+
+    test('is known when its mother has another tag now', () {
+      final mother = row(tag: '0412', inzh: inzh1);
+      for (final (cow, onCard) in [
+        (card('12345678', inzh: inzh1), '12345678'),
+        (card('0500', inzh: inzh1, oldTags: ['0412']), '0500'),
+        (card('0500', inzh: inzh1, oldTags: ['0412']), '0412'),
+      ]) {
+        final p = plan(
+          [mother, calf],
+          herd: [
+            cow,
+            tagged('0777', mother: onCard),
+          ],
+        );
+        expect(counts(p), (0, 2, 0), reason: '${cow.tag}, $onCard');
+      }
+    });
+
+    test('is known when a person has typed its tag over the number', () {
+      final typed = card(
+        '0777',
+        born: '2026-12-15',
+        mother: '0412',
+        sex: Sex.male,
+        temp: true,
+      );
+      expect(fate(calf, herd: [typed]), 'same');
+    });
+
+    // The first calf of every year gets the same number.
+    test('is not the calf that has the number now', () {
+      final old = [...calf]
+        ..[4] = '01.11.2025'
+        ..[7] = 'Батыр';
+      final now = tagged('0412/1', sex: Sex.female);
+      final before = tagged('0777', born: '2025-11-01');
+      expect(fate(old, herd: [now, before]), '0777');
+      expect(fate(old, herd: [now]), 'tagTaken');
+      expect(
+        fate([...old]..[4] = '2025', herd: [tagged('0412/1')]),
+        'tagTaken',
+      );
     });
 
     test('is not known when only a tag looks like that', () {
       final other = [...calf]..[0] = '0413/1';
-      expect(fate(other, herd: [card('0777')]), 'new');
+      expect(fate(other, herd: [tagged('0777')]), 'new');
     });
   });
 

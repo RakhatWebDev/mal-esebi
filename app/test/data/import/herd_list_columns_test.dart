@@ -20,6 +20,12 @@ void main() {
         'Малдың нөмірі',
         '№ с/х животного',
         '№ телёнка',
+        'Телёнок №',
+        '№ ягнёнка',
+        '№ овцы',
+        'Саулық нөмірі',
+        'Төлдің нөмірі',
+        'Код животного',
       ],
       ListField.inzh: [
         'ИНЖ',
@@ -37,6 +43,7 @@ void main() {
         'Түрі',
         'Малдың түрі',
         'Жануар түрі',
+        'Вид животного (КРС/МРС)',
       ],
       ListField.sex: [
         'Пол',
@@ -110,6 +117,15 @@ void main() {
         'Сатылған күні',
         'Сойылған күні',
         'Өлген күні',
+        'Убой',
+        'Дата убоя',
+        'Дата реализации',
+        'Дата выбраковки',
+        'Дата гибели',
+        'Погиб',
+        'Сату күні',
+        'Сою күні',
+        'Есептен шығару күні',
       ],
       null: [
         '№',
@@ -157,6 +173,23 @@ void main() {
         'ЖСН (жеке сәйкестендіру нөмірі)',
         'Вид идентификации',
         'Прежний ИНЖ',
+        'Убойный выход, %',
+        'Цена реализации',
+        'Сату бағасы',
+        'На забой',
+        'На убой',
+        'На списание',
+        'Сатылатын',
+        'Сатылымға',
+        'Союға',
+        'Стельная от быка',
+        'Закреплённый бык',
+        'Бык в отаре',
+        'Тип рождения',
+        'Номер при рождении',
+        'Без бирки',
+        'Дата отёла',
+        'Төлдеген күні',
         '',
       ],
     };
@@ -233,7 +266,16 @@ void main() {
 
     // It would become the animal's own number.
     test('numbers of the state register of another animal', () {
-      for (final name in ['Корова', 'Сиыр', 'Прежний ИНЖ', 'Кто болел']) {
+      for (final name in [
+        'Корова',
+        'Сиыр',
+        'Прежний ИНЖ',
+        'Кто болел',
+        'Номер коровы',
+        'Индивидуальный номер коровы',
+        '№ телёнка',
+        'ИНЖ телёнка',
+      ]) {
         final found = findColumns(
           rowsOf([
             ['Бирка', 'Пол', name],
@@ -244,6 +286,70 @@ void main() {
           ListField.tag: 0,
           ListField.sex: 1,
         }, reason: name);
+      }
+    });
+
+    test('two columns about a parent', () {
+      for (final (names, field) in [
+        (['Мать', '№ матери'], ListField.mother),
+        (['Кличка матери', 'Номер матери'], ListField.mother),
+        (['Енесі', 'Енесінің нөмірі'], ListField.mother),
+        (['Отец', '№ отца'], ListField.sire),
+      ]) {
+        final found = findColumns(
+          rowsOf([
+            ['Бирка', 'ИНЖ', 'Пол', ...names],
+            ['0501', null, 'ж', 'Зорька', 'KZL110000001'],
+            ['0502', null, 'ж', 'Майка', 'KZL110000002'],
+          ]),
+        );
+        expect(found.fields, {
+          ListField.tag: 0,
+          ListField.inzh: 1,
+          ListField.sex: 2,
+          field: 4,
+        }, reason: '$names');
+      }
+      // One name over two columns.
+      final merged = findColumns(
+        rowsOf([
+          ['Бирка', 'Пол', 'Мать'],
+          ['0501', 'ж', 'Зорька', 'KZL110000001'],
+        ]),
+      );
+      expect(merged.fields, {
+        ListField.tag: 0,
+        ListField.sex: 1,
+        ListField.mother: 2,
+      });
+    });
+
+    test('the tags beside another number', () {
+      for (final (names, numbers, fields) in [
+        (
+          ['Номер бирки', 'Инв. №'],
+          ['KZL110000001', '0412'],
+          {ListField.inzh: 0, ListField.tag: 1},
+        ),
+        (
+          ['Номер животного', 'Бирка'],
+          ['KZL110000001', '0412'],
+          {ListField.inzh: 0, ListField.tag: 1},
+        ),
+        (['Код животного', 'Бирка'], ['000001234', '0412'], {ListField.tag: 1}),
+        (['Номер', 'Индивидуальный номер'], ['1', '0412'], {ListField.tag: 1}),
+        (['Нөмірі', 'ИНЖ'], [1, '0412'], {ListField.tag: 1}),
+        // This one is not a counter.
+        (['Номер', 'Индивидуальный номер'], ['0412', '77'], {ListField.tag: 0}),
+        // And here it is all that there is.
+        (
+          ['Номер', 'Номер животного'],
+          ['1', 'KZL110000001'],
+          {ListField.inzh: 1},
+        ),
+      ]) {
+        final found = findColumns(rowsOf([names, numbers]));
+        expect(found.fields, fields, reason: '$names');
       }
     });
 
@@ -297,6 +403,105 @@ void main() {
           ['№ коровы', 'Пол', 'Количество телят'],
           {ListField.tag: 0, ListField.sex: 1},
         ),
+        (
+          ['Корова №', 'Телёнок №', 'Пол', 'Дата рождения'],
+          {
+            ListField.mother: 0,
+            ListField.tag: 1,
+            ListField.sex: 2,
+            ListField.birthDate: 3,
+          },
+        ),
+        (
+          ['Корова №', 'Телёнок', 'Пол', 'Дата отёла'],
+          {
+            ListField.mother: 0,
+            ListField.tag: 1,
+            ListField.sex: 2,
+            ListField.birthDate: 3,
+          },
+        ),
+        (
+          ['№ овцы', '№ ягнёнка', 'Пол ягнёнка', 'Дата окота'],
+          {
+            ListField.mother: 0,
+            ListField.tag: 1,
+            ListField.sex: 2,
+            ListField.birthDate: 3,
+          },
+        ),
+        (
+          ['Сиырдың нөмірі', 'Төлдің нөмірі', 'Төлдің жынысы', 'Төлдеген күні'],
+          {
+            ListField.mother: 0,
+            ListField.tag: 1,
+            ListField.sex: 2,
+            ListField.birthDate: 3,
+          },
+        ),
+        (
+          ['Саулық нөмірі', 'Қозы нөмірі', 'Жынысы'],
+          {ListField.mother: 0, ListField.tag: 1, ListField.sex: 2},
+        ),
+        // What is beside the cow is about her.
+        (
+          ['№ коровы', 'ИНЖ', 'Дата отёла', '№ телёнка', 'Пол телёнка'],
+          {
+            ListField.mother: 0,
+            ListField.birthDate: 2,
+            ListField.tag: 3,
+            ListField.sex: 4,
+          },
+        ),
+        (
+          ['№ коровы', '№ телёнка', 'ИНЖ', 'Пол телёнка'],
+          {
+            ListField.mother: 0,
+            ListField.tag: 1,
+            ListField.inzh: 2,
+            ListField.sex: 3,
+          },
+        ),
+        (
+          ['№ коровы', 'Год рождения коровы', '№ телёнка', 'Пол телёнка'],
+          {ListField.mother: 0, ListField.tag: 2, ListField.sex: 3},
+        ),
+        (
+          [
+            '№ коровы',
+            'Год рождения',
+            'Дата отёла',
+            '№ телёнка',
+            'Пол телёнка',
+          ],
+          {
+            ListField.mother: 0,
+            ListField.birthDate: 2,
+            ListField.tag: 3,
+            ListField.sex: 4,
+          },
+        ),
+        (
+          [
+            '№ коровы',
+            'Дата рождения',
+            'Дата отёла',
+            '№ телёнка',
+            'Пол телёнка',
+            'Дата рождения телёнка',
+          ],
+          {
+            ListField.mother: 0,
+            ListField.tag: 3,
+            ListField.sex: 4,
+            ListField.birthDate: 5,
+          },
+        ),
+        // It is not known whose tag it is.
+        (
+          ['Бирка', 'Пол телёнка', 'Дата отёла'],
+          {ListField.sex: 1, ListField.birthDate: 2},
+        ),
       ]) {
         final found = findColumns(
           rowsOf([
@@ -306,6 +511,77 @@ void main() {
         );
         expect(found.fields, fields, reason: '$names');
       }
+    });
+
+    test('a list of cows can tell about their calves', () {
+      for (final (names, fields) in [
+        (
+          ['Бирка', 'Пол', 'Дата рождения', 'Дата отёла', '№ телёнка'],
+          {ListField.tag: 0, ListField.sex: 1, ListField.birthDate: 2},
+        ),
+        (
+          ['№ телёнка', 'Бирка', 'Пол', 'Пол телёнка', 'Дата отёла'],
+          {ListField.tag: 1, ListField.sex: 2},
+        ),
+        (
+          ['№ коровы', 'Пол', 'Дата рождения', '№ телёнка', 'Пол телёнка'],
+          {ListField.tag: 0, ListField.sex: 1, ListField.birthDate: 2},
+        ),
+        (['ИНЖ', 'Пол', '№ телёнка'], {ListField.inzh: 0, ListField.sex: 1}),
+        // A list of calves.
+        (
+          ['№ телёнка', 'ИНЖ', 'Пол', 'Мать'],
+          {
+            ListField.tag: 0,
+            ListField.inzh: 1,
+            ListField.sex: 2,
+            ListField.mother: 3,
+          },
+        ),
+      ]) {
+        final found = findColumns(
+          rowsOf([
+            names,
+            [
+              for (final (column, name) in names.indexed)
+                name == 'ИНЖ' ? 'KZL110000001' : '${column}x',
+            ],
+          ]),
+        );
+        expect(found.fields, fields, reason: '$names');
+      }
+    });
+
+    test('all that say that an animal has left', () {
+      final found = findColumns(
+        rowsOf([
+          ['Бирка', 'Пал', 'Пол', 'Продан', 'Дата убоя'],
+          ['0412', '+', 'ж'],
+        ]),
+      );
+      expect(found.fields, {ListField.tag: 0, ListField.sex: 2});
+      expect(found.left, {1, 3, 4});
+      expect(found.withField(3, null).left, {1, 4});
+      expect(found.withField(0, ListField.left).left, {0, 1, 3, 4});
+      expect(found.withField(0, ListField.left).fields, {ListField.sex: 2});
+      expect(found.withField(1, ListField.inzh).left, {3, 4});
+      expect(found.withField(1, ListField.inzh).fields, {
+        ListField.tag: 0,
+        ListField.sex: 2,
+        ListField.inzh: 1,
+      });
+    });
+
+    test('the exact name of two similar ones', () {
+      expect(
+        findColumns(
+          rowsOf([
+            ['Бирка', 'Пол', 'Куплена', 'Дата покупки'],
+            ['0412', 'ж', 'да', '01.04.2020'],
+          ]),
+        ).fields,
+        {ListField.tag: 0, ListField.sex: 1, ListField.purchase: 3},
+      );
     });
 
     test('an approximate date of birth', () {
@@ -382,6 +658,38 @@ void main() {
         expect(found.names, isEmpty);
         expect(found.animals, hasLength(2));
       }
+    });
+
+    test('the row of an animal is not the row with the names', () {
+      final animals = <List<Object?>>[
+        ['0412', 'корова', '12.03.2019'],
+        ['0413', 'корова'],
+        ['0500', 'бык', '12.03.2019', 'куплен в Уральске'],
+        ['0501', 'телёнок', CalendarDate(2026, 3, 1), 'куплен'],
+        ['нет бирки', 'бык', '12.03.2019', 'куплен'],
+        ['0502', 'бұқа', '12.03.2019', 'сатып алынған'],
+        ['0414', 'корова', '12.03.2019', 'пол бирки оторвано'],
+      ];
+      expect(findColumns(rowsOf(animals)).animals, hasLength(7));
+      expect(findColumns(rowsOf(animals)).names, isEmpty);
+      for (final names in [
+        ['Кто', 'Какой', 'Когда', 'Заметка'],
+        ['Бирка', 'Кто', 'Когда', 'Заметка'],
+      ]) {
+        final found = findColumns(rowsOf([names, ...animals]));
+        expect(found.animals, hasLength(7), reason: '$names');
+        expect(found.names.values, names);
+      }
+      // What is above the names is not about one animal.
+      final counted = findColumns(
+        rowsOf([
+          ['Коровы', 120, 'Быки', 5],
+          ['Бирка', 'Пол', 'Дата рождения'],
+          ...animals,
+        ]),
+      );
+      expect(counted.animals, hasLength(7));
+      expect(counted.fields, hasLength(3));
     });
 
     test('names that nobody knows', () {

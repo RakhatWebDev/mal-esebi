@@ -242,6 +242,30 @@ void main() {
   );
 
   bothOffline(
+    'a list has the calf of a cow for whom a person has set the next month',
+    work: (cowId) async {
+      await owner.farm.animals.setDueDate(cowId, CalendarDate(2026, 4, 1));
+      await exchangeAndGoOffline();
+      await worker.farm.animals.setDueDate(cowId, CalendarDate(2027, 5, 1));
+      await owner.farm.animals.addBatch([
+        AnimalDraft(
+          tag: '0412/1',
+          species: Species.cattle,
+          sex: Sex.male,
+          birthDate: CalendarDate(2026, 4, 3),
+          motherTag: '0412',
+        ),
+      ]);
+      expect((await owner.animal(cowId)).dueDate, isNull);
+    },
+    outcome: (cowId) async {
+      for (final phone in [owner, worker]) {
+        expect((await phone.animal(cowId)).dueDate, CalendarDate(2027, 5, 1));
+      }
+    },
+  );
+
+  bothOffline(
     'an animal is deleted here and changed there',
     work: (cowId) async {
       await worker.edit(cowId, (a) => a.copyWith(notes: 'до удаления'));

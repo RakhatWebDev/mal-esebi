@@ -96,7 +96,8 @@ class LocalAnimalRepository implements AnimalRepository {
         for (final animal in animals)
           if (taken.add(animal.tag)) animal,
       ];
-      await _insert(write, added);
+      // Only the animals of a list have mothers here.
+      await _insert(write, added, isFromList: true);
       return BatchResult(
         added: added.length,
         skipped: drafts.length - added.length,
@@ -307,7 +308,11 @@ class LocalAnimalRepository implements AnimalRepository {
       (field, value) => value == null || !_editable.contains(field),
     );
 
-  Future<void> _insert(LocalWrite write, List<Animal> animals) async {
+  Future<void> _insert(
+    LocalWrite write,
+    List<Animal> animals, {
+    bool isFromList = false,
+  }) async {
     await _db.batch(
       (batch) =>
           batch.insertAll(_db.animals, [for (final a in animals) a.toRow()]),
@@ -316,11 +321,15 @@ class LocalAnimalRepository implements AnimalRepository {
       for (final a in animals)
         if (!a.isExample) a.id: _filled(a),
     });
-    await _clearDueDates(write, animals);
+    await _clearDueDates(write, animals, isFromList: isFromList);
   }
 
   /// Nobody is expected any more from the mothers of the new [animals].
-  Future<void> _clearDueDates(LocalWrite write, List<Animal> animals) async {
+  Future<void> _clearDueDates(
+    LocalWrite write,
+    List<Animal> animals, {
+    required bool isFromList,
+  }) async {
     if (animals.every((animal) => animal.motherTag == null)) return;
     final calved = mothersThatCalved(
       animals,
@@ -328,7 +337,12 @@ class LocalAnimalRepository implements AnimalRepository {
       left: await leftEntries(_db, withWeighings: false).get(),
     );
     for (final id in calved) {
-      await _update(write, id, (mother) => mother.copyWith(dueDate: null));
+      await _update(
+        write,
+        id,
+        (mother) => mother.copyWith(dueDate: null),
+        isFromList: isFromList,
+      );
     }
   }
 
@@ -345,10 +359,15 @@ class LocalAnimalRepository implements AnimalRepository {
     String id,
     Animal Function(Animal animal) change, {
     Set<String> together = const {},
+    bool isFromList = false,
   }) async {
     final current = await (_kept()..where((a) => a.id.equals(id))).getSingle();
     final patch = _patch(current, change(current), together: together);
-    if (patch.isNotEmpty) await _change(write, current, patch);
+    if (patch.isEmpty) return;
+    final at = isFromList
+        ? write.timeBeforePeople(patch.keys, current.fieldTs)
+        : null;
+    await _change(write, current, patch, at: at);
   }
 
   /// The difference between [before] and [after].
