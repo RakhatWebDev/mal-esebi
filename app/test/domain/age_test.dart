@@ -62,4 +62,23 @@ void main() {
       '21 год',
     ]);
   });
+
+  test('the day of an age is the first one on which it has that age', () {
+    for (final birth in [
+      '2024-01-31',
+      '2024-02-29',
+      '2025-08-30',
+      '2026-01-01',
+    ]) {
+      for (var months = 1; months <= 40; months++) {
+        final reached = dayOfAge(day(birth), months);
+        expect(ageMonths(day(birth), reached), months, reason: birth);
+        expect(
+          ageMonths(day(birth), reached.addDays(-1)),
+          months - 1,
+          reason: birth,
+        );
+      }
+    }
+  });
 }

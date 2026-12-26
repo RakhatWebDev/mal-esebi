@@ -29,7 +29,7 @@ class SyncBadge extends ConsumerWidget {
         AppColors.danger,
         AppColors.dangerSoft,
       ),
-      SyncStatus(phase: SyncPhase.localOnly) => (
+      SyncStatus(phase: SyncPhase.localOnly || SyncPhase.removed) => (
         l10n.syncLocalOnly,
         AppColors.warn,
         AppColors.warnSoft,

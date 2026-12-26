@@ -13,6 +13,7 @@ import '../onboarding/server_request.dart';
 import '../onboarding/start_screen.dart';
 import '../onboarding/text_line.dart';
 import '../shell/router.dart';
+import 'removed_card.dart';
 import 'section_card.dart';
 import 'share_text.dart';
 
@@ -36,7 +37,7 @@ class FarmCard extends ConsumerWidget {
         _Name(farm.name, key: ValueKey(farm.name)),
         if (onPhoneOnly)
           const StartChoices()
-        else if (code != null)
+        else if (code != null && !ref.watch(isRemovedProvider))
           _Code(code),
       ],
     );

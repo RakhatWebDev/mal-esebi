@@ -7,6 +7,14 @@ int ageMonths(CalendarDate birth, CalendarDate today) {
   return full < 0 ? 0 : full;
 }
 
+/// The first day on which [ageMonths] of an animal born on [birth] is [months].
+CalendarDate dayOfAge(CalendarDate birth, int months) {
+  final last = _lastOfMonth(_monthIndex(birth) + months);
+  return birth.day <= last.day
+      ? CalendarDate(last.year, last.month, birth.day)
+      : last.addDays(1);
+}
+
 /// No cow or sheep lives longer. A larger number is a typing mistake, for
 /// example the year of birth in the field for years.
 const maxAgeYears = 50;
@@ -27,11 +35,10 @@ CalendarDate? birthFromApproxAge({
   }
   if (age == 0) return null;
 
-  final index = _monthIndex(today) - age.round();
-  final year = index ~/ 12;
-  final month = index % 12 + 1;
-  final lastDay = DateTime.utc(year, month + 1, 0).day;
-  return CalendarDate(year, month, today.day < lastDay ? today.day : lastDay);
+  final last = _lastOfMonth(_monthIndex(today) - age.round());
+  return today.day < last.day
+      ? CalendarDate(last.year, last.month, today.day)
+      : last;
 }
 
 /// Words for [ageText] in the language of the screen.
@@ -83,3 +90,9 @@ String ageText(
 }
 
 int _monthIndex(CalendarDate date) => date.year * 12 + date.month - 1;
+
+CalendarDate _lastOfMonth(int monthIndex) => CalendarDate(
+  monthIndex ~/ 12,
+  monthIndex % 12 + 1,
+  1,
+).addDays(31).firstOfMonth.addDays(-1);

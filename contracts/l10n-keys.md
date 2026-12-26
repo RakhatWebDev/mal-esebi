@@ -283,6 +283,7 @@
 | `startTitle`, `startHint`, `startBackupHint` | | Первый экран | |
 | `startCreate`, `startJoin`, `startRestore`, `startLater` | | Кнопки | |
 | `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
+| `joinOtherConfirm` | `count` | Вопрос перед переходом в другую ферму, если прежняя приняла не все записи | |
 | `doneFarmCreated` | `code` | Код для работников | |
 | `doneJoined` | `farm` | Сообщение | |
 
@@ -315,6 +316,7 @@
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
 | `settingsRecoveryKeyReplaces`, `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
 | `settingsModel` | `version` | Версия модели веса | |
+| `settingsRemoved`, `settingsRemovedHint` | | Карточка для убранного работника, под ней кнопка `startJoin` | |
 | `failedTitle`, `failedRetry` | | Список несохранённого | |
 | `failedReason` | `code` select | Почему сервер отказал | |
 

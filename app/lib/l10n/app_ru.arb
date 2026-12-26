@@ -1429,6 +1429,15 @@
   "@fieldJoinCode": {
     "description": "Field"
   },
+  "joinOtherConfirm": "Не отправлено записей: {count}. Если вступить в другую ферму, они пропадут.",
+  "@joinOtherConfirm": {
+    "description": "Question before the phone leaves a farm where the server refused some changes",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "joinSubmit": "Вступить",
   "@joinSubmit": {
     "description": "Button"
@@ -1688,6 +1697,14 @@
         "type": "String"
       }
     }
+  },
+  "settingsRemoved": "Вас убрали из фермы",
+  "@settingsRemoved": {
+    "description": "Title of the card for a worker whom the owner removed"
+  },
+  "settingsRemovedHint": "Записи остаются на этом телефоне. Чтобы отправить их, попросите у владельца новый код.",
+  "@settingsRemovedHint": {
+    "description": "Under settingsRemoved, above the button startJoin"
   },
   "failedTitle": "Не сохранилось",
   "@failedTitle": {

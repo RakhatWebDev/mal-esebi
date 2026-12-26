@@ -1,9 +1,10 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/calving.dart';
 import '../../domain/models/models.dart';
 import '../repositories/animal_repository.dart';
 import '../schema/app_database.dart';
-import '../schema/converters.dart';
+import 'herd_entries.dart';
 import 'local_store.dart';
 import 'local_weighing_repository.dart';
 import 'rows.dart';
@@ -40,79 +41,10 @@ class LocalAnimalRepository implements AnimalRepository {
   };
 
   @override
-  Stream<List<HerdEntry>> watchHerd() => _watchEntries('a.left_date IS NULL');
+  Stream<List<HerdEntry>> watchHerd() => herdEntries(_db).watch();
 
   @override
-  Stream<List<HerdEntry>> watchLeft() => _watchEntries(
-    'a.left_date IS NOT NULL '
-    'ORDER BY a.left_date DESC, a.updated_at DESC, a.id DESC',
-  );
-
-  /// Reads only the needed columns: loading every avatar would be slow. In
-  /// plain SQL, because the typed query spends several times longer on turning
-  /// a thousand rows into objects than on finding them.
-  Stream<List<HerdEntry>> _watchEntries(String where) {
-    final last = [
-      for (final column in _db.weighings.$columns)
-        'last.${column.name} AS "last.${column.name}"',
-    ].join(', ');
-    return _db
-        .customSelect(
-          '''
-SELECT a.id, a.tag, a.tag_temp, a.old_tags, a.species, a.sex, a.birth_date,
-  a.birth_approx, a.mother_tag, a.sire_tag, a.sire_no, a.inzh, a.due_date,
-  a.purchase_date, a.left_date, a.left_reason, a.sale_price,
-  a.avatar IS NOT NULL AS has_avatar, a.is_example, a.tag_conflict, $last
-FROM animals a
-LEFT JOIN weighings last ON last.id = (
-  SELECT id FROM weighings
-  WHERE animal_id = a.id AND deleted_at IS NULL
-  ORDER BY date DESC, created_at DESC, id DESC
-  LIMIT 1
-)
-WHERE a.deleted_at IS NULL AND $where''',
-          readsFrom: {_db.animals, _db.weighings},
-        )
-        .watch()
-        .map((rows) => [for (final row in rows) _entry(row.data)]);
-  }
-
-  HerdEntry _entry(Map<String, dynamic> row) {
-    T read<T>(String column) => row[column] as T;
-    bool isTrue(String column) => row[column] == 1;
-    CalendarDate? day(String column) => switch (read<String?>(column)) {
-      final day? => CalendarDate.fromJson(day),
-      null => null,
-    };
-    return HerdEntry(
-      id: read('id'),
-      tag: read('tag'),
-      tagTemp: isTrue('tag_temp'),
-      oldTags: const TextListConverter().fromSql(read('old_tags')),
-      species: const CodeConverter(Species.values).fromSql(read('species')),
-      sex: const CodeConverter(Sex.values).fromSql(read('sex')),
-      birthDate: day('birth_date'),
-      birthApprox: isTrue('birth_approx'),
-      motherTag: read('mother_tag'),
-      sireTag: read('sire_tag'),
-      sireNo: read('sire_no'),
-      inzh: read('inzh'),
-      dueDate: day('due_date'),
-      purchaseDate: day('purchase_date'),
-      leftDate: day('left_date'),
-      leftReason: switch (read<String?>('left_reason')) {
-        final reason? => const CodeConverter(LeftReason.values).fromSql(reason),
-        null => null,
-      },
-      salePrice: read('sale_price'),
-      hasAvatar: isTrue('has_avatar'),
-      isExample: isTrue('is_example'),
-      tagConflict: isTrue('tag_conflict'),
-      lastWeighing: row['last.id'] == null
-          ? null
-          : _db.weighings.map(row, tablePrefix: 'last'),
-    );
-  }
+  Stream<List<HerdEntry>> watchLeft() => leftEntries(_db).watch();
 
   @override
   Stream<Animal?> watchAnimal(String id) =>
@@ -343,6 +275,20 @@ WHERE a.deleted_at IS NULL AND $where''',
       for (final a in animals)
         if (!a.isExample) a.id: _filled(a),
     });
+    await _clearDueDates(write, animals);
+  }
+
+  /// Nobody is expected any more from the mothers of the new [animals].
+  Future<void> _clearDueDates(LocalWrite write, List<Animal> animals) async {
+    if (animals.every((animal) => animal.motherTag == null)) return;
+    final calved = mothersThatCalved(
+      animals,
+      herd: await herdEntries(_db, withWeighings: false).get(),
+      left: await leftEntries(_db, withWeighings: false).get(),
+    );
+    for (final id in calved) {
+      await _update(write, id, (mother) => mother.copyWith(dueDate: null));
+    }
   }
 
   Future<void> _delete(LocalWrite write, Animal animal) =>

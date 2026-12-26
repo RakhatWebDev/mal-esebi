@@ -233,6 +233,19 @@ void main() {
     expect(find.textContaining('Не хватает'), findsNothing);
   });
 
+  testWidgets('and stays empty after a digit is typed and erased', (
+    tester,
+  ) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('1');
+    await pumpHay(tester, farm: farm);
+    await type(tester, stock, '5');
+    await type(tester, stock, '');
+    await leaveField(tester);
+    expect(fieldText(tester, stock), '');
+    expect(result(l10n.hayLasts, '—'), findsOneWidget);
+  });
+
   testWidgets('without animals there is nothing to compare', (tester) async {
     final farm = FakeFarm(now: () => noon);
     await farm.hay.setStock(10);

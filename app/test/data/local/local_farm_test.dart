@@ -392,6 +392,48 @@ void main() {
     });
   });
 
+  group('a birth', () {
+    AnimalDraft calf(String tag, {bool isExample = false}) => AnimalDraft(
+      tag: tag,
+      species: Species.cattle,
+      sex: Sex.male,
+      birthDate: CalendarDate(2026, 12, 25),
+      motherTag: '0412',
+      isExample: isExample,
+    );
+
+    test('sends the mother after the calf, once', () async {
+      final mother = await farm.animals.add(cow('0412'));
+      await farm.animals.setDueDate(mother, CalendarDate(2026, 12, 1));
+      final queued = await newOps(() async {
+        await farm.animals.add(calf('0412/1'), firstWeighing: kg(30, 25));
+        await farm.animals.add(calf('0412/2')); // A twin.
+      });
+      expect(queued.map((o) => o.entity), [
+        OpEntity.animals,
+        OpEntity.animals,
+        OpEntity.weighings,
+        OpEntity.animals,
+      ]);
+      expect(queued[1].entityId, mother);
+      expect(queued[1].patch, {'due_date': null});
+      expect(queued[1].clientTs, (await animal(mother)).fieldTs['due_date']);
+    });
+
+    test('that is not saved changes nothing', () async {
+      final mother = await farm.animals.add(cow('0412'));
+      await farm.animals.setDueDate(mother, CalendarDate(2026, 12, 1));
+      final queued = await newOps(
+        () => expectLater(
+          farm.animals.add(calf('0412/1'), firstWeighing: kg(0, 25)),
+          throwsA(isA<InvalidWeightException>()),
+        ),
+      );
+      expect(queued, isEmpty);
+      expect((await animal(mother)).dueDate, isNotNull);
+    });
+  });
+
   group('an example', () {
     test('and its weighings are never sent', () async {
       final queued = await newOps(() async {
@@ -537,6 +579,36 @@ void main() {
         'stock_t': 300.0,
         'stock_date': '2027-01-01',
       });
+    });
+
+    test('what is left goes before a new norm, 1 ms after the stock', () async {
+      await farm.animals.add(cow('1'));
+      await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 1));
+      final entered = (await newOps(() => farm.hay.setStock(1))).single;
+      now = now.add(const Duration(days: 7));
+      final queued = await newOps(() async {
+        await farm.hay.setNorm(AnimalGroup.cow, 12);
+        await farm.hay.setNorm(AnimalGroup.cow, 12.5); // Typed digit by digit.
+      });
+      expect(queued.map((o) => o.patch), [
+        {'stock_t': 0.93, 'stock_date': '2027-01-01'},
+        {
+          'norms': {'cow': 12.0},
+        },
+        {
+          'norms': {'cow': 12.5},
+        },
+      ]);
+      // A stock entered meanwhile on another phone is newer than this.
+      final left = queued.first.clientTs;
+      expect(
+        left.difference(entered.clientTs),
+        const Duration(milliseconds: 1),
+      );
+      expect(queued[1].clientTs.isAfter(left), isTrue);
+      final ts = (await farm.hay.watch().first).fieldTs;
+      expect((ts['stock_t'], ts['stock_date']), (left, left));
+      expect(ts['norms.cow'], queued.last.clientTs);
     });
 
     test('impossible numbers are refused', () async {

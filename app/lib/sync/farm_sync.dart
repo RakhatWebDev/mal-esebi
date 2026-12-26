@@ -192,7 +192,7 @@ class FarmSync implements SyncService {
     final status = SyncStatus(
       phase: switch (queue) {
         SyncQueue(userId: null) => SyncPhase.localOnly,
-        _ when _refused => SyncPhase.localOnly,
+        _ when _refused => SyncPhase.removed,
         _ when _offline => SyncPhase.offline,
         SyncQueue(pending: > 0) => SyncPhase.sending,
         _ => SyncPhase.saved,

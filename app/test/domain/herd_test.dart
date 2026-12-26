@@ -1,5 +1,6 @@
 import 'package:app/domain/herd.dart';
 import 'package:app/domain/models/models.dart';
+import 'package:app/domain/tagging.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -44,6 +45,49 @@ void main() {
     expect(tags(query: '5'), isEmpty);
   });
 
+  test('search finds the state number and old tags', () {
+    final animals = [
+      entry('1', inzh: 'KZL112345678'),
+      entry('2', oldTags: ['0999', '0777']),
+      entry('3'),
+    ];
+    List<String> found(String query) => [
+      for (final e in filterHerd(
+        animals,
+        today: today,
+        settings: settings,
+        query: query,
+      ))
+        e.tag,
+    ];
+    expect(found('kzl1'), ['1']);
+    expect(found('kzl1 1234 5678'), ['1']);
+    expect(found('12345678'), ['1']);
+    expect(found('5678'), ['1']);
+    expect(found('777'), ['2']);
+    expect(found(''), ['1', '2', '3']);
+  });
+
+  // The state numbers of one farm begin alike and follow one another.
+  test('search by a short tag does not find every state number', () {
+    final animals = [
+      for (var i = 1; i <= 300; i++) entry('$i', inzh: 'KZL1123${10000 + i}'),
+    ];
+    List<String> found(String query) => [
+      for (final e in filterHerd(
+        animals,
+        today: today,
+        settings: settings,
+        query: query,
+      ))
+        e.tag,
+    ];
+    expect(found('123'), ['123']);
+    expect(found('231'), ['231']);
+    expect(found('kz'), isEmpty);
+    expect(found('0123'), ['123']);
+  });
+
   test('search works together with a filter', () {
     expect(tags(query: '12', filter: HerdFilter.cow), ['1200']);
   });
@@ -76,5 +120,50 @@ void main() {
       settings: settings,
     );
     expect(counts.conflictingTags, ['20', '100']);
+  });
+
+  test('numbers about tags', () {
+    final counts = countHerd(
+      [
+        entry('1'),
+        entry('1/1', noTag: true, born: '2026-12-20'),
+        entry('2/1', noTag: true, born: '2026-12-10'),
+        entry('3/1', noTag: true, born: '2026-12-08'),
+        entry('4/1', noTag: true, born: '2026-11-01'),
+        entry('5/1', noTag: true),
+      ],
+      today: today,
+      settings: settings,
+    );
+    expect(counts.withoutTag, 5);
+    expect(counts.tagsDue, 4);
+    expect(counts.tagsLate, 1);
+    expect(counts.nextTagDeadline, tagDeadline(day('2026-12-08')));
+  });
+
+  test('a tag is late after the last day', () {
+    HerdCounts on(CalendarDate today) => countHerd(
+      [entry('1/1', noTag: true, born: '2026-12-04')],
+      today: today,
+      settings: settings,
+    );
+    final last = tagDeadline(day('2026-12-04'));
+    expect((on(last).tagsLate, on(last).nextTagDeadline), (0, last));
+    final next = on(last.addDays(1));
+    expect((next.tagsLate, next.nextTagDeadline), (1, null));
+  });
+
+  test('numbers about calving', () {
+    final counts = countHerd(
+      [
+        entry('1', due: '2026-12-01'),
+        entry('2', due: '2026-11-01'),
+        entry('3', due: '2027-01-01'),
+        entry('4'),
+      ],
+      today: today,
+      settings: settings,
+    );
+    expect((counts.expecting, counts.expectingThisMonth), (3, 1));
   });
 }
