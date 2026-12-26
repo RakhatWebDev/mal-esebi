@@ -22,7 +22,10 @@ enum HerdFilter {
   noTag(null),
 
   /// A month of the expected calving is marked.
-  due(null);
+  due(null),
+
+  /// Not in the herd any more.
+  left(null);
 
   const HerdFilter(this.group);
 
@@ -38,9 +41,11 @@ enum HerdFilter {
 /// its last digits, at least four characters.
 ///
 /// Those without a tag go from the oldest, whose tag is needed first, and those
-/// that are expected to give birth go by month.
+/// that are expected to give birth go by month. [HerdFilter.left] is about
+/// [left] instead of the [herd] and keeps their order.
 List<HerdEntry> filterHerd(
   Iterable<HerdEntry> herd, {
+  Iterable<HerdEntry> left = const [],
   required CalendarDate today,
   required FarmSettings settings,
   HerdFilter filter = HerdFilter.all,
@@ -48,7 +53,7 @@ List<HerdEntry> filterHerd(
 }) {
   final text = query.trim().toLowerCase();
   bool passes(HerdEntry entry) => switch (filter) {
-    HerdFilter.all => true,
+    HerdFilter.all || HerdFilter.left => true,
     HerdFilter.needsWeighing => needsWeighing(entry.lastWeighing, today),
     HerdFilter.approxAge => entry.birthApprox,
     HerdFilter.noTag => entry.tagTemp,
@@ -65,10 +70,11 @@ List<HerdEntry> filterHerd(
       has(entry.tag) ||
       entry.oldTags.any(has) ||
       isInzh((entry.inzh ?? '').toLowerCase());
-  final found = sortedByTag(
-    herd.where((entry) => matches(entry) && passes(entry)),
-    (entry) => entry.tag,
+  final entries = (filter == HerdFilter.left ? left : herd).where(
+    (entry) => matches(entry) && passes(entry),
   );
+  if (filter == HerdFilter.left) return entries.toList();
+  final found = sortedByTag(entries, (entry) => entry.tag);
   return switch (filter) {
     HerdFilter.noTag => _earliestFirst(found, (entry) => entry.birthDate),
     HerdFilter.due => _earliestFirst(found, (entry) => entry.dueDate),
@@ -107,6 +113,7 @@ class HerdCounts {
     required this.nextTagDeadline,
     required this.expecting,
     required this.expectingThisMonth,
+    required this.left,
   });
 
   final int total;
@@ -136,18 +143,23 @@ class HerdCounts {
   final int expecting;
   final int expectingThisMonth;
 
+  /// Animals that are not in the herd any more. No other number has them.
+  final int left;
+
   int of(HerdFilter filter) => switch (filter) {
     HerdFilter.all => total,
     HerdFilter.needsWeighing => needsWeighing,
     HerdFilter.approxAge => approxAge,
     HerdFilter.noTag => withoutTag,
     HerdFilter.due => expecting,
+    HerdFilter.left => left,
     _ => byGroup[filter.group]!,
   };
 }
 
 HerdCounts countHerd(
   Iterable<HerdEntry> herd, {
+  Iterable<HerdEntry> left = const [],
   required CalendarDate today,
   required FarmSettings settings,
 }) {
@@ -194,5 +206,6 @@ HerdCounts countHerd(
     nextTagDeadline: nextDeadline,
     expecting: expecting,
     expectingThisMonth: expectingThisMonth,
+    left: left.length,
   );
 }

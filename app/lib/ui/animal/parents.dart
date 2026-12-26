@@ -1,15 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
 import '../../domain/find.dart';
 import '../../domain/models/models.dart';
 import '../common/farm_data.dart';
-
-/// Animals that left the herd, the last to leave first.
-final leftHerdProvider = StreamProvider<List<HerdEntry>>(
-  (ref) => ref.watch(animalRepositoryProvider).watchLeft(),
-);
 
 /// Finds mothers or fathers by the number that is written on a card.
 final parentsProvider = Provider.family<Parents, Sex>(

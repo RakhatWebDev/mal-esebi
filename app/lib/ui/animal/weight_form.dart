@@ -30,9 +30,13 @@ class _WeightFormState extends ConsumerState<WeightForm> with Saving {
   final _kg = TextEditingController();
   final _kgFocus = FocusNode();
 
-  /// Null means today, also after midnight.
+  /// Null means the last day.
   CalendarDate? _date;
   bool _hasError = false;
+
+  /// The last day on which the animal can have been weighed. Today, also after
+  /// midnight, unless it left the herd.
+  CalendarDate _lastDay(CalendarDate today) => widget.animal.leftDate ?? today;
 
   @override
   void dispose() {
@@ -44,7 +48,7 @@ class _WeightFormState extends ConsumerState<WeightForm> with Saving {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final today = ref.watch(todayProvider);
+    final last = _lastDay(ref.watch(todayProvider));
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,9 +65,9 @@ class _WeightFormState extends ConsumerState<WeightForm> with Saving {
           ),
           DateField(
             label: l10n.fieldDate,
-            date: _date ?? today,
-            today: today,
-            first: CalendarDate(today.year - maxAgeYears, 1, 1),
+            date: _date ?? last,
+            today: last,
+            first: CalendarDate(last.year - maxAgeYears, 1, 1),
             onChanged: (date) => setState(() => _date = date),
           ),
           FilledButton(
@@ -78,7 +82,7 @@ class _WeightFormState extends ConsumerState<WeightForm> with Saving {
   Future<void> _add() async {
     final l10n = AppLocalizations.of(context);
     final kg = parseNumber(_kg.text) ?? 0;
-    final CalendarDate date = _date ?? ref.read(todayProvider);
+    final CalendarDate date = _date ?? _lastDay(ref.read(todayProvider));
     try {
       await ref
           .read(weighingRepositoryProvider)

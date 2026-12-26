@@ -6,6 +6,7 @@ import '../../data/repositories/animal_repository.dart';
 import '../../domain/groups.dart';
 import '../../domain/herd.dart';
 import '../../l10n/app_localizations.dart';
+import '../animal/leave_row.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
 import '../common/clock.dart';
@@ -31,7 +32,7 @@ class HerdScreen extends ConsumerWidget {
       title: l10n.tabHerd,
       slivers: [
         if (counts != null)
-          if (counts.total == 0)
+          if (counts.total == 0 && counts.left == 0)
             const SliverToBoxAdapter(child: EmptyHerd())
           else ...[
             SliverToBoxAdapter(
@@ -43,12 +44,23 @@ class HerdScreen extends ConsumerWidget {
                   children: [
                     const _Search(),
                     HerdFilters(counts: counts),
-                    if (filter == HerdFilter.due) const _CalvingButtons(),
+                    if (filter == HerdFilter.due)
+                      _Buttons({
+                        l10n.duePlan: Routes.calving,
+                        l10n.markMany: Routes.markDue,
+                      }),
+                    if (filter == HerdFilter.left)
+                      _Buttons({
+                        l10n.movementTitle: Routes.movement,
+                        l10n.markMany: Routes.markLeft,
+                      }),
                   ],
                 ),
               ),
             ),
-            if (animals.isEmpty)
+            if (counts.total == 0 && filter != HerdFilter.left)
+              const SliverToBoxAdapter(child: EmptyHerd())
+            else if (animals.isEmpty)
               SliverToBoxAdapter(
                 child: Text(
                   counts.expecting == 0 && filter == HerdFilter.due
@@ -125,34 +137,32 @@ class _SearchState extends ConsumerState<_Search> {
   }
 }
 
-class _CalvingButtons extends StatelessWidget {
-  const _CalvingButtons();
+/// Screens that belong to the chosen filter.
+class _Buttons extends StatelessWidget {
+  const _Buttons(this.addresses);
+
+  /// By the names of the buttons.
+  final Map<String, String> addresses;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          for (final (name, address) in [
-            (l10n.duePlan, Routes.calving),
-            (l10n.markMany, Routes.markDue),
-          ])
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                onPressed: () => context.go(address),
-                child: Text(name, textAlign: TextAlign.center),
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        for (final MapEntry(key: name, value: address) in addresses.entries)
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
+              onPressed: () => context.go(address),
+              child: Text(name, textAlign: TextAlign.center),
             ),
-        ],
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
 }
 
 class _Row extends ConsumerWidget {
@@ -162,6 +172,8 @@ class _Row extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    void open() => context.go(Routes.animal(animal.id));
+    if (animal.leftDate != null) return LeftRow(animal, onTap: open);
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(todayProvider);
     final settings = ref.watch(farmProvider).requireValue.settings;
@@ -180,7 +192,7 @@ class _Row extends ConsumerWidget {
         animalDetails(l10n, animal, today: today),
       ].join(' · '),
       isExample: animal.isExample,
-      onTap: () => context.go(Routes.animal(animal.id)),
+      onTap: open,
     );
   }
 }

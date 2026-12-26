@@ -1,3 +1,4 @@
+import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/domain/herd.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/domain/tagging.dart';
@@ -98,6 +99,59 @@ void main() {
     expect(found('5678'), ['1']);
     expect(found('777'), ['2']);
     expect(found(''), ['1', '2', '3']);
+  });
+
+  test('those that left keep their order and are in no other list', () {
+    final left = [
+      entry('12', left: '2026-12-20', noTag: true, due: '2027-03-01'),
+      entry('3', left: '2026-12-01', approx: true, weighed: null),
+      entry('120', left: '2025-01-01', inzh: 'KZL112345678'),
+    ];
+    for (final filter in HerdFilter.values) {
+      List<String> found({String query = ''}) => [
+        for (final e in filterHerd(
+          herd,
+          left: left,
+          today: today,
+          settings: settings,
+          filter: filter,
+          query: query,
+        ))
+          e.tag,
+      ];
+      if (filter == HerdFilter.left) {
+        expect(found(), ['12', '3', '120']);
+        expect(found(query: '12'), ['12', '120']);
+        expect(found(query: '5678'), ['120']);
+      } else {
+        expect(found(), tags(filter: filter), reason: '$filter');
+      }
+    }
+  });
+
+  test('those that left are in no other number', () {
+    HerdCounts count(List<HerdEntry> left) =>
+        countHerd(herd, left: left, today: today, settings: settings);
+    final without = count([]);
+    final counts = count([
+      entry('1200', left: '2026-12-20', conflict: true, example: true),
+      entry('2', left: '2026-12-20', noTag: true, due: '2026-12-01'),
+      entry('3', left: '2026-12-20', approx: true, weighed: null),
+    ]);
+    expect((without.left, counts.left), (0, 3));
+    for (final filter in HerdFilter.values) {
+      expect(
+        counts.of(filter),
+        filter == HerdFilter.left ? 3 : without.of(filter),
+        reason: '$filter',
+      );
+    }
+    expect(counts.total, herd.length);
+    expect(counts.byGroup, without.byGroup);
+    expect(counts.examples, without.examples);
+    expect(counts.conflictingTags, isEmpty);
+    expect(counts.expectingThisMonth, 0);
+    expect(counts.tagsDue, 0);
   });
 
   // The state numbers of one farm begin alike and follow one another.

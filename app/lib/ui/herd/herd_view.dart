@@ -35,6 +35,7 @@ final herdListProvider = Provider<List<HerdEntry>>((ref) {
   final view = ref.watch(herdViewProvider);
   return filterHerd(
     herd,
+    left: ref.watch(leftHerdProvider).value ?? const [],
     today: ref.watch(todayProvider),
     settings: farm.settings,
     filter: view.filter,

@@ -21,6 +21,8 @@ import 'animal_access.dart';
 import 'dates.dart';
 import 'due_card.dart';
 import 'edit_animal_screen.dart';
+import 'leave_card.dart';
+import 'leave_screen.dart';
 import 'no_tag_card.dart';
 import 'weight_form.dart';
 import 'weight_history.dart';
@@ -57,6 +59,7 @@ class AnimalScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
+                if (!animal.isInHerd) LeaveCard(animal),
                 _About(animal, settings),
                 if (animal.isInHerd && animal.tagTemp) NoTagCard(animal),
                 _AgeAndWeight(animal, history),
@@ -81,6 +84,11 @@ class AnimalScreen extends ConsumerWidget {
                   OutlinedButton(
                     onPressed: () => openTagScreen(context, animal),
                     child: Text(l10n.tagReplace),
+                  ),
+                if (animal.isInHerd)
+                  OutlinedButton(
+                    onPressed: () => openLeaveScreen(context, animal),
+                    child: Text(l10n.leaveTitle),
                   ),
                 if (ref.watch(canDeleteAnimalsProvider))
                   OutlinedButton(
@@ -131,6 +139,11 @@ bool canGiveBirth(Animal animal, CalendarDate today, FarmSettings settings) =>
     animal.sex == Sex.female &&
         groupOfAnimal(animal, today, settings) != AnimalGroup.calf;
 
+/// The day for the age and the group of [animal]: they do not change any more
+/// once it has left.
+CalendarDate _ageDay(Animal animal, CalendarDate today) =>
+    animal.leftDate ?? today;
+
 /// The drawing, the group, the breed and the parents.
 class _About extends ConsumerWidget {
   const _About(this.animal, this.settings);
@@ -142,7 +155,11 @@ class _About extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final group = groupOfAnimal(animal, ref.watch(todayProvider), settings);
+    final group = groupOfAnimal(
+      animal,
+      _ageDay(animal, ref.watch(todayProvider)),
+      settings,
+    );
     final breed =
         animal.breed ??
         (animal.species == Species.cattle ? l10n.breedDefault : null);
@@ -231,7 +248,7 @@ class _AgeAndWeight extends ConsumerWidget {
                     l10n,
                     animal.birthDate,
                     approx: animal.birthApprox,
-                    today: ref.watch(todayProvider),
+                    today: _ageDay(animal, ref.watch(todayProvider)),
                   ),
                   notes: [
                     switch (animal.birthDate) {
