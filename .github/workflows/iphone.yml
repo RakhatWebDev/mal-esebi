@@ -1,5 +1,6 @@
-# Temporary: what happens to the herd in Safari of an iPhone simulator when the
-# process that opens its files is stopped, as iOS does in the background.
+# Temporary, not for main: what happens to the herd in Safari of an iPhone
+# simulator when iOS stops the process that opens its files. The site is taken
+# before and after pull request 39.
 name: iPhone lost files
 on:
   push:
@@ -13,28 +14,32 @@ jobs:
       matrix:
         system: [macos-latest, xcode-27]
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Boot the simulator
         run: |
-          xcrun simctl list devices available | grep -i iphone
           UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           (xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID") > boot.log 2>&1 &
-      - name: Build
+      - name: Build the site before and after
         run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          (cd app && flutter pub get) | tail -1
-          make gen | tail -1
-          make build-web | tail -1
+          git worktree add -q "$RUNNER_TEMP/old" 0064194dfd8c4bb2f95beca5bc71534a19fdb6ee
+          git worktree add -q "$RUNNER_TEMP/new" ffe821c14e1463fdc4f12385d83084a8dbaef445
+          for site in old new; do
+            cd "$RUNNER_TEMP/$site"
+            (cd app && flutter pub get) | tail -1
+            make gen | tail -1
+            make build-web | tail -1
+          done
       - name: Check in Safari
         run: |
           xcrun simctl bootstatus "$UDID" | tail -1
-          python3 check/serve.py app/build/web 8123 > /dev/null 2>&1 &
-          sudo safaridriver --enable
-          safaridriver -p 4444 > driver.log 2>&1 &
-          sleep 2
-          python3 -u check/lost.py "$UDID" old https://mal-esebi.vercel.app/ || true
-          python3 -u check/lost.py "$UDID" new http://localhost:8123/
+          xcrun simctl list devices booted
+          for site in old new; do
+            python3 -u check/remote.py "$UDID" "$site" "$RUNNER_TEMP/$site/app/build/web" "$([ $site = old ] && echo 8123 || echo 8124)" || echo "== $site: the check itself failed"
+          done
