@@ -5,31 +5,10 @@ import 'package:app/domain/models/models.dart';
 import 'package:app/sync/sync_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'test_client.dart';
 
 const _farmId = '00000000-0000-7000-8000-000000000001';
-
-/// A session in the form the library keeps it on the phone.
-String _session() {
-  String part(Object json) =>
-      base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
-  final exp = DateTime.now().add(const Duration(hours: 1));
-  final claims = {'sub': 'user', 'exp': exp.millisecondsSinceEpoch ~/ 1000};
-  return jsonEncode({
-    'access_token': '${part({'alg': 'HS256'})}.${part(claims)}.c2ln',
-    'token_type': 'bearer',
-    'expires_in': 3600,
-    'refresh_token': 'refresh',
-    'user': {
-      'id': 'user',
-      'aud': 'authenticated',
-      'app_metadata': <String, Object>{},
-      'user_metadata': <String, Object>{},
-      'created_at': '2026-12-25T05:00:00Z',
-    },
-  });
-}
 
 void main() {
   late List<http.Request> requests;
@@ -39,31 +18,14 @@ void main() {
     bool signedIn = true,
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    final client = SupabaseClient(
-      'http://server.test',
-      'sb_publishable_key',
-      authOptions: const AuthClientOptions(
-        autoRefreshToken: false,
-        authFlowType: AuthFlowType.implicit,
-      ),
-      httpClient: MockClient((request) async {
-        requests.add(request);
-        final answer = await onRequest();
-        return http.Response.bytes(
-          answer.bodyBytes,
-          answer.statusCode,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-          request: request,
-        );
-      }),
-    );
+    final client = testClient((request) {
+      requests.add(request);
+      return onRequest();
+    });
     addTearDown(client.dispose);
-    if (signedIn) await client.auth.recoverSession(_session());
+    if (signedIn) await restoreSession(client);
     return ServerSyncApi(client, timeout: timeout);
   }
-
-  http.Response json(Object? body, [int status = 200]) =>
-      http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
   const pullRequest = PullRequest(farmId: _farmId, since: 7);
 
@@ -78,7 +40,7 @@ void main() {
       clientTs: DateTime.utc(2026, 12, 25),
       deviceId: newId(),
     );
-    onRequest = () => json({
+    onRequest = () => jsonResponse({
       'results': [
         {'op_id': op.opId, 'outcome': 'rejected', 'error': 'not_found'},
       ],
@@ -92,7 +54,7 @@ void main() {
   });
 
   test('asks for the rows changed since the last time', () async {
-    onRequest = () => json({
+    onRequest = () => jsonResponse({
       'server_seq': 9,
       'has_more': false,
       'farm': Farm(
@@ -114,7 +76,7 @@ void main() {
   });
 
   test('tells when the user is not in the farm', () async {
-    onRequest = () => json({'error': 'forbidden'}, 403);
+    onRequest = () => jsonResponse({'error': 'forbidden'}, 403);
     final api = await connect();
     await expectLater(
       api.pull(pullRequest),

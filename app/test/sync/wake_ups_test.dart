@@ -6,13 +6,15 @@ import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_connectivity.dart';
+
 void main() {
-  late _Network network;
+  late FakeConnectivity network;
   late List<WakeUp> events;
   late StreamSubscription<WakeUp> listening;
 
   Future<void> listen(WidgetTester tester) async {
-    network = _Network();
+    network = FakeConnectivity();
     ConnectivityPlatform.instance = network;
     events = [];
     listening = watchWakeUps().listen(events.add);
@@ -74,11 +76,4 @@ void main() {
     await tester.pump(const Duration(minutes: 5));
     expect(events, isEmpty);
   });
-}
-
-class _Network extends ConnectivityPlatform {
-  final changes = StreamController<List<ConnectivityResult>>.broadcast();
-
-  @override
-  Stream<List<ConnectivityResult>> get onConnectivityChanged => changes.stream;
 }
