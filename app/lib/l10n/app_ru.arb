@@ -80,15 +80,6 @@
       }
     }
   },
-  "valueDays": "{days}\u00a0дн.",
-  "@valueDays": {
-    "description": "A number of days; days is already formatted",
-    "placeholders": {
-      "days": {
-        "type": "String"
-      }
-    }
-  },
   "valueHeads": "{count, plural, one{{count} голова} few{{count} головы} many{{count} голов} other{{count} головы}}",
   "@valueHeads": {
     "description": "How many animals",
@@ -1260,10 +1251,6 @@
         "type": "String"
       }
     }
-  },
-  "hayLasts": "Запаса хватит на",
-  "@hayLasts": {
-    "description": "Result label, followed by valueDays"
   },
   "hayShort": "Не хватает {tonnes}\u00a0т сена",
   "@hayShort": {

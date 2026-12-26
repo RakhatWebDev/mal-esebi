@@ -61,7 +61,6 @@ void main() {
         for (final value in [
           l10n.valueKg('5'),
           l10n.valueTonnes('5'),
-          l10n.valueDays('5'),
           l10n.valuePercent('5'),
           l10n.weightRange('5', '6'),
         ]) {
