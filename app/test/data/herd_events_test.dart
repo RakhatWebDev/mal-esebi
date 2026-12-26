@@ -93,9 +93,10 @@ void _tests(String name, Future<_Farm> Function() open) => group(name, () {
     expect((entry.tagTemp, entry.inzh), (true, 'KZL112345678'));
     expect(entry.oldTags, isEmpty);
     expect(
-      (entry.sireTag, entry.sireNo, entry.dueDate, entry.purchaseDate),
-      ('Батыр', '398000123', a.dueDate, a.purchaseDate),
+      (entry.motherTag, entry.sireTag, entry.sireNo),
+      ('0412', 'Батыр', '398000123'),
     );
+    expect((entry.dueDate, entry.purchaseDate), (a.dueDate, a.purchaseDate));
   });
 
   group('a tag', () {
