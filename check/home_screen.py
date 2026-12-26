@@ -130,6 +130,7 @@ def once(title, *lost, seconds=5):
 def main():
     simctl("openurl", UDID, f"http://localhost:{remote.PORT}/?n=safari")
     ready(240)
+    has_service_worker(120)
     if not touches.begin():
         return tell("no fingers")
     time.sleep(5)
@@ -139,8 +140,17 @@ def main():
     time.sleep(3)
     simctl("terminate", UDID, "com.apple.mobilesafari")
     time.sleep(2)
+    # Safari has saved the files of the app. Does the home screen have them, too?
+    Handler.has_network = False
     open_app()
-    tell("RESULT opened from the home screen:", shows_itself(120))
+    tell("RESULT opened from the home screen for the first time, without a network:", shows_itself(25))
+    shot("first-without-a-network")
+    Handler.has_network = True
+    leave()
+    stop(APP)
+    time.sleep(3)
+    open_app()
+    tell("RESULT opened from the home screen with a network:", shows_itself(120))
     tell("it runs in", programs(APP), "of", [line.split("\t")[-1] for line in output("xcrun", "simctl", "spawn", UDID, "launchctl", "list") if "UIKitApplication" in line])
     ready(60)
     if not has_service_worker(120):
