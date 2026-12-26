@@ -474,6 +474,35 @@ void main() {
       expect(find.text(l10n.haySeasonOver('73')), findsOneWidget);
     });
 
+    testWidgets('of a winter that is over leaves the field once saved', (
+      tester,
+    ) async {
+      final farm = await winterFarm(from: '2026-06-01', stockOn: '2026-11-01');
+      await pumpHay(tester, farm: farm);
+      final before = await saved(farm);
+      dayField(tester).onChanged(day('2026-06-01'));
+      await tester.pumpAndSettle();
+      await pressSave(tester);
+      expect(await saved(farm), before);
+      // Or the days that are typed next would seem to be of this winter.
+      expect(dayField(tester).date, isNull);
+    });
+
+    testWidgets('can be chosen in a calendar that was opened yesterday', (
+      tester,
+    ) async {
+      final farm = await winterFarm(from: null);
+      await pumpHay(tester, farm: farm);
+      await press(tester, find.byIcon(Icons.calendar_today_outlined));
+      await tester.pump(const Duration(days: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('31'));
+      await tester.tap(find.text('ОК'));
+      await tester.pumpAndSettle();
+      await pressSave(tester);
+      expect((await saved(farm)).winters, {day('2026-12-31'): 180});
+    });
+
     testWidgets('and the days can be of a winter that is over', (tester) async {
       final farm = await winterFarm(from: null);
       await pumpHay(tester, farm: farm);

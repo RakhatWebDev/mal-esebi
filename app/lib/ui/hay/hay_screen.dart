@@ -48,8 +48,7 @@ class HayScreen extends ConsumerWidget {
       children: [
         // The screen is opened for this answer.
         HayResult(plan: plan, stockDate: config.stockDate, today: today),
-        // A stock that was typed yesterday and not saved is not today's.
-        HayForm(key: ValueKey(today), plan: plan, baleKg: config.baleKg),
+        HayForm(plan: plan, baleKg: config.baleKg),
         HayFrost(percent: plan.frostPercent),
         HayGroups(
           heads: heads,

@@ -120,6 +120,9 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
       for (final draft in [_tonnes, _bales, _baleKg, _days]) {
         draft.settle();
       }
+      // When all of it was saved before, the phone tells nothing new.
+      if (!_isUnitChosen) _inBales = widget.baleKg != null;
+      _feedingFrom = widget.plan.feedingFrom;
       _isUnitChosen = _isDayChosen = _isBaleKgChecked = false;
     });
     showToast(context, AppLocalizations.of(context).doneSaved);
@@ -155,6 +158,13 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(todayProvider);
+    // A stock that was typed yesterday and not saved is not today's.
+    ref.listen(todayProvider, (_, _) {
+      setState(() {
+        _tonnes.isTyped = _bales.isTyped = false;
+        _showSaved();
+      });
+    });
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
