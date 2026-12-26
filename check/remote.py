@@ -236,8 +236,12 @@ def add_or_delete(title):
         is_there("Отмена", 5)
         press(DELETE)
         done = is_there(EXAMPLES, 25)
-    tell("RESULT", title, "| examples", "added:" if add else "deleted:", done, f"in {time.time() - began:.1f} s |", is_same())
-    shot(title.replace(" ", "-"))
+    same = is_same()
+    tell("RESULT", title, "| examples", "added:" if add else "deleted:", done, f"in {time.time() - began:.1f} s |", same)
+    if same != "the same page":  # The buttons are to be shown again.
+        shot(title.replace(" ", "-"))
+        ready(60)
+        mark()
     time.sleep(3)
     return done
 
@@ -256,8 +260,8 @@ def before_the_fix():
 
 
 def after_the_fix():
-    add_or_delete("0 at first")
     mark()
+    add_or_delete("0 at first")
     tell("ms for a look at the files:", js("""const root = await navigator.storage.getDirectory();
         const began = performance.now(); for (let i = 0; i < 50; i++) await root.getDirectoryHandle('drift_db');
         return (performance.now() - began) / 50;"""))
@@ -275,6 +279,10 @@ def after_the_fix():
         add_or_delete(f"{n} files lost while open")
         add_or_delete(f"{n} once more")
     locks()
+    time.sleep(40)
+    tell("RESULT after 40 s with nothing to do:", is_same())
+    add_or_delete("7 at the end")
+    shot("7-at-the-end")
     # What was saved is there in a new page, too.
     before = is_there(EXAMPLES, 3)
     js("setTimeout(() => location.reload(), 300)")
