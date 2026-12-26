@@ -161,18 +161,16 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
               _isUnitChosen = true;
             }),
           ),
-          if (_inBales)
-            _Pair(
-              _field(l10n.fieldBales, _bales, hint: '0'),
-              _field(
-                l10n.fieldBaleKg,
-                _baleKg,
-                error: _isBaleKgChecked && _typedBaleKg == null
-                    ? l10n.errorBaleKg
-                    : null,
-              ),
-            )
-          else
+          if (_inBales) ...[
+            _field(l10n.fieldBales, _bales, hint: '0'),
+            _field(
+              l10n.fieldBaleKg,
+              _baleKg,
+              error: _isBaleKgChecked && _typedBaleKg == null
+                  ? l10n.errorBaleKg
+                  : null,
+            ),
+          ] else
             _field(l10n.fieldStock, _tonnes, hint: '0'),
           _Pair(
             DateField(
