@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/confirm_dialog.dart';
+import '../common/saving.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
 
@@ -53,7 +54,10 @@ class ExamplesBanner extends ConsumerWidget {
       action: l10n.todayExamplesDelete,
     );
     if (!sure) return;
-    await animals.deleteExamples();
-    if (navigator.mounted) showToast(navigator.context, l10n.doneDeleted);
+    if (!navigator.mounted) return;
+    await saveOrTell(navigator.context, () async {
+      await animals.deleteExamples();
+      if (navigator.mounted) showToast(navigator.context, l10n.doneDeleted);
+    });
   }
 }

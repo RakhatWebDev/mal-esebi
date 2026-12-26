@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app/data/fakes/fake_farm.dart';
-import 'package:app/data/repositories/hay_repository.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/date_field.dart';
 import 'package:app/ui/hay/hay_result.dart';
@@ -12,31 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
+import '../full_phone.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
 import 'winter_farm.dart';
-
-/// A phone that cannot save anything about hay.
-class _FullPhone extends FakeFarm {
-  _FullPhone() : super(now: () => noon);
-
-  late final _full = _FullHay(super.hay);
-
-  @override
-  HayRepository get hay => _full;
-}
-
-class _FullHay implements HayRepository {
-  _FullHay(this._saved);
-
-  final HayRepository _saved;
-
-  @override
-  Stream<HayConfig> watch() => _saved.watch();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw StateError('Disk full');
-}
 
 void main() {
   final l10n = texts('ru');
@@ -194,7 +172,7 @@ void main() {
   testWidgets('a number that was not saved is not lost in silence', (
     tester,
   ) async {
-    await pumpHay(tester, farm: _FullPhone());
+    await pumpHay(tester, farm: FullPhone());
     await type(tester, norm(AnimalGroup.cow), '5');
     expect(tester.takeException(), isStateError);
     expect(find.text(l10n.errorUnknown), findsOneWidget);
@@ -299,7 +277,7 @@ void main() {
     });
 
     testWidgets('saves nothing when the phone is full', (tester) async {
-      await pumpHay(tester, farm: _FullPhone());
+      await pumpHay(tester, farm: FullPhone());
       await type(tester, stock, '5');
       await pressSave(tester);
       expect(tester.takeException(), isStateError);

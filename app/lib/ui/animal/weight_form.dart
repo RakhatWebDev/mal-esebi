@@ -12,9 +12,9 @@ import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
+import '../common/saving.dart';
 import '../common/toast.dart';
 import 'date_field.dart';
-import 'saving.dart';
 import 'show_field.dart';
 
 /// Adds a weighing on the farm scales to one animal.

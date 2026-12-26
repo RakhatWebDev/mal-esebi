@@ -1,5 +1,4 @@
 import 'package:app/data/fakes/fake_farm.dart';
-import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/common/animal_row.dart';
@@ -11,28 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
+import '../full_phone.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
-
-/// Has no space left, so nothing can be saved.
-class _FullPhone extends FakeFarm {
-  _FullPhone() : super(now: () => noon);
-
-  @override
-  late final AnimalRepository animals = _ReadOnly(super.animals);
-}
-
-class _ReadOnly implements AnimalRepository {
-  _ReadOnly(this._animals);
-
-  final AnimalRepository _animals;
-
-  @override
-  Stream<List<HerdEntry>> watchHerd() => _animals.watchHerd();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw StateError('Disk full');
-}
 
 /// «Отметить подряд».
 void main() {
@@ -293,7 +273,7 @@ void main() {
   testWidgets('a number that was not saved is typed again by itself', (
     tester,
   ) async {
-    await openMarking(tester, farm: _FullPhone());
+    await openMarking(tester, farm: FullPhone());
     await chooseMonth(tester, 'март 2027');
     await type(tester, l10n.fieldTag, '0412');
     await pressText(tester, l10n.save);

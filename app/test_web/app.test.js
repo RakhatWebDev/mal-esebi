@@ -143,6 +143,37 @@ for (const [name, title, breakWorker] of [
   });
 }
 
+/** Opens the file of the herd, which nobody else can do until the returned worker is stopped. */
+const takeFile = (page) =>
+  page.evaluateHandle(async () => {
+    const take = async () => {
+      let folder = await navigator.storage.getDirectory();
+      for (const name of ['drift_db', 'mal_esebi']) folder = await folder.getDirectoryHandle(name);
+      const file = await folder.getFileHandle('database');
+      while (!self.taken) {
+        // Not while the app is reading.
+        self.taken = await file.createSyncAccessHandle().catch(() => null);
+      }
+      postMessage('taken');
+    };
+    const worker = new Worker(URL.createObjectURL(new Blob([`(${take})()`])));
+    await new Promise((taken) => {
+      worker.onmessage = taken;
+    });
+    return worker;
+  });
+
+test('a save that failed does not stop the next ones', async (t) => {
+  const {open} = await start(t);
+  const page = await open();
+  await button(page, texts.emptyAddExamples).waitFor();
+  const thief = await takeFile(page);
+  await button(page, texts.emptyAddExamples).click();
+  await page.getByText(texts.errorUnknown).first().waitFor();
+  await thief.evaluate((worker) => worker.terminate());
+  await addExamples(page);
+});
+
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
 // true in an app from the Home Screen.
 test('only the browser of an iPhone sends to the Home Screen', async (t) => {

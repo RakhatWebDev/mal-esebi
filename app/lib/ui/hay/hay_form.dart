@@ -11,12 +11,12 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../animal/choice.dart';
 import '../animal/date_field.dart';
-import '../animal/saving.dart';
 import '../common/above_keyboard.dart';
 import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
+import '../common/saving.dart';
 import '../common/toast.dart';
 import 'large_text.dart';
 

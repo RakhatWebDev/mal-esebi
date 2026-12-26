@@ -6,6 +6,7 @@ import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/app_card.dart';
 import '../common/confirm_dialog.dart';
+import '../common/saving.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
 import 'weight_chart.dart';
@@ -86,8 +87,10 @@ class _Row extends ConsumerWidget {
       question: l10n.deleteConfirm,
       action: l10n.weightDelete,
     );
-    if (!sure) return;
-    await weighings.delete(weighing.id);
-    if (page.mounted) showToast(page, l10n.doneDeleted);
+    if (!sure || !page.mounted) return;
+    await saveOrTell(page, () async {
+      await weighings.delete(weighing.id);
+      if (page.mounted) showToast(page, l10n.doneDeleted);
+    });
   }
 }
