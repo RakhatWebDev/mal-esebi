@@ -94,6 +94,11 @@ class _EditAnimalScreenState extends ConsumerState<EditAnimalScreen>
                   onSex: (sex) => setState(() => _sex = sex),
                 ),
                 AgeFields(form: _age, today: today),
+                _date(
+                  l10n.fieldPurchaseDate,
+                  _bought,
+                  (date) => setState(() => _bought = date),
+                ),
                 MotherField(
                   form: _parents,
                   bought: bought,
@@ -105,14 +110,6 @@ class _EditAnimalScreenState extends ConsumerState<EditAnimalScreen>
                   bought: bought,
                   onChanged: () => setState(() {}),
                 ),
-                DateField(
-                  label: l10n.fieldPurchaseDate,
-                  date: _bought,
-                  today: today,
-                  first: firstDayOf(widget.animal, today),
-                  onChanged: (date) => setState(() => _bought = date),
-                  onCleared: () => setState(() => _bought = null),
-                ),
                 if (!widget.animal.tagTemp || widget.animal.inzh != null) ...[
                   InzhField(
                     controller: _inzh,
@@ -120,13 +117,10 @@ class _EditAnimalScreenState extends ConsumerState<EditAnimalScreen>
                     error: _inzhError?.call(l10n),
                     onChanged: () => setState(() => _inzhError = null),
                   ),
-                  DateField(
-                    label: l10n.fieldRegisteredDate,
-                    date: _registered,
-                    today: today,
-                    first: firstDayOf(widget.animal, today),
-                    onChanged: (date) => setState(() => _registered = date),
-                    onCleared: () => setState(() => _registered = null),
+                  _date(
+                    l10n.fieldRegisteredDate,
+                    _registered,
+                    (date) => setState(() => _registered = date),
                   ),
                 ],
                 if (_asksForIbsprNo)
@@ -146,6 +140,26 @@ class _EditAnimalScreenState extends ConsumerState<EditAnimalScreen>
       ),
     );
   }
+
+  /// A day after the birth, as it is entered now.
+  Widget _date(
+    String label,
+    CalendarDate? date,
+    ValueChanged<CalendarDate?> onChanged,
+  ) => ListenableBuilder(
+    listenable: _age,
+    builder: (_, _) {
+      final today = ref.watch(todayProvider);
+      return DateField(
+        label: label,
+        date: date,
+        today: today,
+        first: firstDayAfter(_age.exactDate, today),
+        onChanged: onChanged,
+        onCleared: () => onChanged(null),
+      );
+    },
+  );
 
   /// Only bulls have this number on their own card.
   bool get _asksForIbsprNo =>

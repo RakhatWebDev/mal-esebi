@@ -1,8 +1,10 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/animal_screen.dart';
+import 'package:app/ui/animal/date_field.dart';
 import 'package:app/ui/animal/edit_animal_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
 import '../pump_app.dart';
@@ -312,6 +314,36 @@ void main() {
       await type(tester, l10n.fieldTag, '0413/1');
       await pressText(tester, l10n.save);
       expect((await farm.animal('0413/1')).tagTemp, isTrue);
+    });
+
+    testWidgets('dates go after the birth that is entered now', (tester) async {
+      await openWith(
+        tester,
+        (farm) => farm.addAnimal('0801', born: '2026-12-25'),
+      );
+      await pressText(tester, l10n.ageByHand);
+      await press(
+        tester,
+        find.descendant(
+          of: find.widgetWithText(DateField, l10n.fieldPurchaseDate),
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+      );
+      await tester.tap(find.text('10'));
+      await tester.tap(find.text('ОК'));
+      await tester.pumpAndSettle();
+      expect(find.text('10.12.2026'), findsOneWidget);
+    });
+
+    testWidgets('another father does not get the number of the first', (
+      tester,
+    ) async {
+      await openWith(tester, calf);
+      await type(tester, l10n.fieldSire('cattle'), 'Барон');
+      expect(fieldText(tester, l10n.fieldSireNo), '');
+      await pressText(tester, l10n.save);
+      final saved = await farm.animal('0801');
+      expect((saved.sireTag, saved.sireNo), ('Барон', null));
     });
   });
 }

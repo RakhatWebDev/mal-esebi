@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -20,10 +21,12 @@ import '../sample_farm.dart';
 void main() {
   final l10n = texts('ru');
   late List<String> sentTexts;
+  late Future<void> Function() onShare;
   late List<(String name, Uint8List file)> sentTables;
 
   setUp(() {
     sentTexts = [];
+    onShare = () async {};
     sentTables = [];
   });
 
@@ -54,9 +57,10 @@ void main() {
       farm: farm ?? await herd(),
       language: language,
       overrides: [
-        shareTextProvider.overrideWithValue(
-          (text, {required origin}) async => sentTexts.add(text),
-        ),
+        shareTextProvider.overrideWithValue((text, {required origin}) {
+          sentTexts.add(text);
+          return onShare();
+        }),
         shareTableProvider.overrideWithValue(
           (csv, name, {required origin}) async => sentTables.add((name, csv)),
         ),
@@ -90,10 +94,10 @@ void main() {
 № 0120''',
       [
         'Ожидаемые роды;Вид;Бирка;ИНЖ',
-        'ноябрь 2026;КРС;0410;',
-        'март 2027;КРС;0412;',
-        'март 2027;КРС;0413;KZL112345673',
-        'март 2027;Овца;0120;',
+        'ноябрь 2026;КРС;№ 0410;',
+        'март 2027;КРС;№ 0412;',
+        'март 2027;КРС;№ 0413;KZL112345673',
+        'март 2027;Овца;№ 0120;',
         '',
       ],
     ),
@@ -118,10 +122,10 @@ void main() {
 № 0120''',
       [
         'Төлдейтін айы;Түрі;Сырға;Жеке нөмірі',
-        'қараша 2026;ІҚМ;0410;',
-        'наурыз 2027;ІҚМ;0412;',
-        'наурыз 2027;ІҚМ;0413;KZL112345673',
-        'наурыз 2027;Қой;0120;',
+        'қараша 2026;ІҚМ;№ 0410;',
+        'наурыз 2027;ІҚМ;№ 0412;',
+        'наурыз 2027;ІҚМ;№ 0413;KZL112345673',
+        'наурыз 2027;Қой;№ 0120;',
         '',
       ],
     ),
@@ -187,6 +191,27 @@ void main() {
       });
     });
   }
+
+  testWidgets('pressing «Отправить» twice sends once', (tester) async {
+    await openPlan(tester);
+    final closed = Completer<void>();
+    onShare = () => closed.future;
+    await pressText(tester, l10n.shareText);
+    await pressText(tester, l10n.shareText);
+    expect(sentTexts, hasLength(1));
+    closed.complete();
+    await tester.pumpAndSettle();
+    await pressText(tester, l10n.shareText);
+    expect(sentTexts, hasLength(2));
+  });
+
+  testWidgets('a plan that cannot be sent is not silent', (tester) async {
+    await openPlan(tester);
+    onShare = () async => throw StateError('Disk full');
+    await pressText(tester, l10n.shareText);
+    expect(tester.takeException(), isStateError);
+    expect(find.text(l10n.errorUnknown), findsOneWidget);
+  });
 
   testWidgets('the plan has all who are marked, in every filter and count', (
     tester,

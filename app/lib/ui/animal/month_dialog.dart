@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/models.dart';
@@ -25,7 +27,13 @@ Future<CalendarDate?> chooseCalvingMonth(
     context: context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
+      const edge = EdgeInsets.all(16);
+      final width = MediaQuery.sizeOf(context).width - 2 * 16;
+      final columns = _MonthButton.fitsHalf(context, min(width, 400) - 2 * 20)
+          ? 2
+          : 1;
       return Dialog(
+        insetPadding: edge,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: SingleChildScrollView(
@@ -39,15 +47,15 @@ Future<CalendarDate?> chooseCalvingMonth(
                   l10n.dueChoose,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                for (var i = 0; i < count; i += 2)
+                for (var i = 0; i < count; i += columns)
                   IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 8,
                       children: [
                         for (final month in [
-                          _monthAfter(today, i),
-                          _monthAfter(today, i + 1),
+                          for (var j = i; j < i + columns; j++)
+                            _monthAfter(today, j),
                         ])
                           Expanded(
                             child: _MonthButton(
@@ -82,13 +90,23 @@ class _MonthButton extends StatelessWidget {
   final CalendarDate month;
   final bool isChosen;
 
+  static const _padding = 6.0;
+
+  /// Whether two of them fit side by side into [width] without breaking a word.
+  /// «желтоқсан» is the widest one, 93 at the size of 17.
+  static bool fitsHalf(BuildContext context, double width) {
+    final size = Theme.of(context).textTheme.labelLarge!.fontSize!;
+    final widest = MediaQuery.textScalerOf(context).scale(size) * 5.6;
+    return (width - 8) / 2 - 2 * _padding >= widest;
+  }
+
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(
       selected: isChosen,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          padding: const EdgeInsets.all(_padding),
           backgroundColor: isChosen ? AppColors.accentSoft : null,
         ),
         onPressed: () => Navigator.pop(context, month),

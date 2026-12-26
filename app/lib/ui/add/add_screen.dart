@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
-import '../../domain/age.dart';
 import '../../domain/models/models.dart';
 import '../../domain/tagging.dart';
 import '../../domain/tags.dart';
@@ -12,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../animal/age_form.dart';
 import '../animal/choice.dart';
 import '../animal/date_field.dart';
+import '../animal/dates.dart';
 import '../animal/inzh_field.dart';
 import '../animal/parents.dart';
 import '../animal/parents_form.dart';
@@ -52,6 +52,9 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   final _parents = ParentsForm();
   late AgeForm _age = AgeForm(today: ref.read(todayProvider));
   Species _species = Species.cattle;
+
+  /// The one that a person has chosen: [_species] also follows the mother.
+  Species _chosenSpecies = Species.cattle;
   Sex _sex = Sex.female;
   CalendarDate? _bought;
   bool _isOpen = false;
@@ -83,6 +86,15 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     _isOpen = isOpen;
   }
 
+  @override
+  void didUpdateWidget(AddScreen old) {
+    super.didUpdateWidget(old);
+    // The switch is not on the form for a group.
+    if (_noTag && widget.many != old.many) {
+      widget.many ? _forgetAssumedBirth() : _assumeBirth();
+    }
+  }
+
   /// Puts the cursor into the first field, unless the form is already begun.
   void _startTyping() {
     if (!mounted || !_isOpen || !appOpensKeyboard) return;
@@ -105,16 +117,15 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
 
   void _setNoTag(bool noTag) {
     setState(() => _noTag = noTag);
-    if (noTag) {
-      // Almost always it is a calf that was born today.
-      if (!_age.byHand && _age.date == null && _bought == null) {
-        _age.date = _assumedBirth = ref.read(todayProvider);
-      }
-    } else {
-      _forgetAssumedBirth();
-    }
+    noTag ? _assumeBirth() : _forgetAssumedBirth();
     _suggestTag();
     if (noTag && _parents.mother.text.isEmpty) showField(_parents.motherFocus);
+  }
+
+  /// Almost always it is a calf that was born today.
+  void _assumeBirth() {
+    if (_age.byHand || _age.date != null || _bought != null) return;
+    _age.date = _assumedBirth = ref.read(todayProvider);
   }
 
   void _forgetAssumedBirth() {
@@ -125,14 +136,11 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   void _setBought(CalendarDate? date) {
     setState(() => _bought = date);
     if (date != null) _forgetAssumedBirth();
-    _suggestTag();
+    _followMother();
   }
 
-  void _typedMother() {
-    final mother = _mother;
-    setState(() {
-      if (mother != null) _species = mother.species;
-    });
+  void _followMother() {
+    setState(() => _species = _mother?.species ?? _chosenSpecies);
     _suggestTag();
   }
 
@@ -186,12 +194,13 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
               SpeciesSexFields(
                 species: _species,
                 sex: _sex,
-                onSpecies: (species) => setState(() => _species = species),
+                onSpecies: (species) =>
+                    setState(() => _species = _chosenSpecies = species),
                 onSex: (sex) => setState(() => _sex = sex),
               ),
               AgeFields(form: _age, today: ref.watch(todayProvider)),
-              if (!widget.many && !_noTag) ..._parentFields(),
               _purchaseDate(l10n),
+              if (!widget.many && !_noTag) ..._parentFields(),
               if (!widget.many) ...[
                 if (!_noTag)
                   InzhField(
@@ -239,7 +248,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       key: const ValueKey(Sex.female),
       form: _parents,
       bought: _bought != null,
-      onChanged: _typedMother,
+      onChanged: _followMother,
     ),
     SireField(
       key: const ValueKey(Sex.male),
@@ -259,10 +268,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
         date: _bought,
         today: today,
         // Nobody is bought before the birth that a person has entered.
-        first: switch (_age.date) {
-          final birth? when !_age.byHand && birth != _assumedBirth => birth,
-          _ => CalendarDate(today.year - maxAgeYears, 1, 1),
-        },
+        first: firstDayAfter(
+          _age.exactDate == _assumedBirth ? null : _age.exactDate,
+          today,
+        ),
         onChanged: _setBought,
         onCleared: () => _setBought(null),
       );
@@ -418,7 +427,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       _suggestedTag = '';
       _assumedBirth = null;
       _age = AgeForm(today: ref.read(todayProvider));
-      _species = Species.cattle;
+      _species = _chosenSpecies = Species.cattle;
       _sex = Sex.female;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => oldAge.dispose());

@@ -33,9 +33,11 @@ class MarkDueScreen extends ConsumerStatefulWidget {
   ConsumerState<MarkDueScreen> createState() => _MarkDueScreenState();
 }
 
-class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
+class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
+    with WidgetsBindingObserver, Saving {
   final _number = TextEditingController();
   final _numberFocus = FocusNode();
+  final _saveButton = GlobalKey();
   CalendarDate? _month;
 
   /// Shows that the number is wrong after a try to save it.
@@ -45,14 +47,40 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
   final _marked = <String>[];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _numberFocus.addListener(_showSaveButton);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _number.dispose();
     _numberFocus.dispose();
     super.dispose();
   }
 
-  /// The females that the typed number can mean. When there are only males, they
-  /// are given instead, to show what is wrong.
+  /// Called while the keyboard opens.
+  @override
+  void didChangeMetrics() => _showSaveButton();
+
+  /// Scrolls the button above the keyboard: the number keyboard of an iPhone has
+  /// no key that would save.
+  void _showSaveButton() {
+    if (!_numberFocus.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final button = _saveButton.currentContext?.findRenderObject();
+      if (button == null || !_numberFocus.hasFocus) return;
+      // Then one of them is pressed, not the button.
+      if (_find(ref.read(herdProvider).value ?? const []).length > 1) return;
+      // With some room, so that a thumb does not hit the keyboard instead.
+      button.showOnScreen(rect: button.paintBounds.inflate(12));
+    });
+  }
+
+  /// The females that the typed number can mean. When there are only males, one
+  /// is given instead, to show what is wrong.
   List<HerdEntry> _find(Iterable<HerdEntry> herd) {
     if (_number.text.trim().isEmpty) return const [];
     final found = findByNumber(herd, _number.text);
@@ -60,7 +88,7 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
       for (final animal in found)
         if (animal.sex == Sex.female) animal,
     ];
-    return females.isEmpty ? found : females;
+    return females.isEmpty ? found.take(1).toList() : females;
   }
 
   Future<void> _chooseMonth() async {
@@ -121,7 +149,7 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
     final found = _find(herd.values);
     final hint = found.length > 1
         ? l10n.scanSeveral
-        : parentHint(l10n, ref, _number.text, found);
+        : parentHint(l10n, ref, _number.text, found, isTyping: true);
     final isError = found.isEmpty && (_checked || hint != null);
     final marked = [for (final id in _marked) ?herd[id]];
     return AppPage(
@@ -157,13 +185,18 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
                               (_number.text.trim().isEmpty
                                   ? l10n.errorTagEmpty
                                   : l10n.errorTagUnknown(_number.text.trim())),
-                    onChanged: () => setState(() => _checked = false),
+                    onChanged: () {
+                      setState(() => _checked = false);
+                      // The text under the field moves it down.
+                      _showSaveButton();
+                    },
                     onSubmitted: () => save(() => _mark(found.singleOrNull)),
                   ),
                   if (found.length > 1)
                     for (final animal in found)
                       _Row(animal, onTap: () => save(() => _mark(animal))),
                   FilledButton(
+                    key: _saveButton,
                     // The hint says that it is a bull.
                     onPressed: found.singleOrNull?.sex == Sex.male
                         ? null
@@ -182,7 +215,10 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
               child: Semantics(
                 header: true,
                 child: Text(
-                  l10n.markedMany(marked.length),
+                  // Of one that was marked by mistake nothing is expected.
+                  l10n.markedMany(
+                    marked.where((animal) => animal.dueDate != null).length,
+                  ),
                   style: text.titleMedium,
                 ),
               ),

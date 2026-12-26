@@ -1,6 +1,7 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/due_card.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,4 +124,48 @@ void main() {
     expect((await farm.animal('0412')).dueDate, isNull);
     expect(find.byType(DueCard), findsNothing);
   });
+
+  for (final (size, scale, columns) in [
+    (const Size(320, 568), 1.0, 2),
+    (const Size(360, 640), 2.0, 1),
+  ]) {
+    testWidgets('${size.width}, text x$scale: words of the months are whole', (
+      tester,
+    ) async {
+      final kk = texts('kk');
+      final farm = FakeFarm(now: () => noon);
+      await farm.addAnimal('0412', due: '2027-02-01');
+      await pumpApp(
+        tester,
+        farm: farm,
+        language: 'kk',
+        size: size,
+        textScale: scale,
+      );
+      await openTab(tester, kk.tabHerd);
+      await press(tester, find.textContaining('№ 0412 · '));
+      await pressText(tester, kk.dueChoose);
+      final december = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('желтоқсан 2026'),
+      );
+      final january = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('қаңтар 2027'),
+      );
+      expect(
+        tester.getTopLeft(december).dy == tester.getTopLeft(january).dy ||
+            tester.getCenter(december).dy == tester.getCenter(january).dy,
+        columns == 2,
+      );
+      // A broken word takes one more line.
+      final line = tester.renderObject<RenderParagraph>(december);
+      expect(
+        line.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 9),
+        ),
+        hasLength(1),
+      );
+    });
+  }
 }

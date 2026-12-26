@@ -273,8 +273,66 @@ void main() {
       );
       await type(tester, l10n.fieldMother, '0413');
       expect(find.text(l10n.errorTagUnknown('0413')), findsOneWidget);
+      // Both had this tag before, and nobody has it now.
       await type(tester, l10n.fieldMother, '0311');
-      expect(find.text(l10n.todayTagConflict('0311')), findsOneWidget);
+      expect(find.text('№ 0901 · Корова\n№ 0902 · Корова'), findsOneWidget);
+    });
+
+    testWidgets('who is a bull, has left or has a tag twice is told', (
+      tester,
+    ) async {
+      await pumpAdd(
+        tester,
+        herd: (farm) async {
+          await farm.addAnimal('0508');
+          await farm.addAnimal('0508', tagConflict: true);
+          final sold = await farm.addAnimal('0300');
+          await farm.animals.leave(
+            sold,
+            date: day('2026-11-20'),
+            reason: LeftReason.sold,
+          );
+          await farm.addAnimal('0600', sex: Sex.male);
+        },
+      );
+      await type(tester, l10n.fieldMother, '0600');
+      expect(find.textContaining('№ 0600 · Бык · '), findsOneWidget);
+      await type(tester, l10n.fieldMother, '0300');
+      expect(find.text('№ 0300 · Корова · Продано 20.11.2026'), findsOneWidget);
+      await type(tester, l10n.fieldMother, '0508');
+      expect(find.text(l10n.todayTagConflict('0508')), findsOneWidget);
+    });
+
+    testWidgets('whose number is not finished is told after the field', (
+      tester,
+    ) async {
+      await pumpAdd(tester);
+      await type(tester, l10n.fieldMother, '041');
+      expect(find.text(l10n.errorTagUnknown('041')), findsNothing);
+      await tester.showKeyboard(field(l10n.fieldFirstWeight));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.errorTagUnknown('041')), findsOneWidget);
+    });
+
+    testWidgets('gives her species only while she is the mother', (
+      tester,
+    ) async {
+      final farm = await pumpAdd(
+        tester,
+        herd: (farm) => farm.addAnimal('41', species: Species.sheep),
+      );
+      await type(tester, l10n.fieldTag, '0801');
+      await type(tester, l10n.fieldMother, '41');
+      expect(field(l10n.fieldSire('sheep')), findsOneWidget);
+      // It was a beginning of another number.
+      await type(tester, l10n.fieldMother, '412');
+      expect(field(l10n.fieldSire('cattle')), findsOneWidget);
+      // On the farm where the calf was bought it is a cow.
+      await type(tester, l10n.fieldMother, '41');
+      await chooseDay(tester, l10n.fieldPurchaseDate, 10);
+      expect(field(l10n.fieldSire('cattle')), findsOneWidget);
+      await pressText(tester, l10n.save);
+      expect((await farm.animal('0801')).species, Species.cattle);
     });
 
     testWidgets('gives her species to the young', (tester) async {
@@ -378,6 +436,22 @@ void main() {
       expect((calf.sireTag, calf.sireNo), ('0508', null));
     });
 
+    testWidgets('from another farm can have the number of a cow here', (
+      tester,
+    ) async {
+      final farm = await pumpAdd(tester, herd: herd);
+      await type(tester, l10n.fieldTag, '0801');
+      // Not while it can still be the bull 0508.
+      await type(tester, l10n.fieldSire('cattle'), '05');
+      expect(field(l10n.fieldSireNo), findsNothing);
+      await type(tester, l10n.fieldSire('cattle'), '0412');
+      expect(find.textContaining('№ 0412 · Корова · '), findsOneWidget);
+      await type(tester, l10n.fieldSireNo, '777');
+      await pressText(tester, l10n.save);
+      final calf = await farm.animal('0801');
+      expect((calf.sireTag, calf.sireNo), ('0412', '777'));
+    });
+
     testWidgets('of a lamb is a ram', (tester) async {
       await pumpAdd(tester, herd: herd);
       await pressText(tester, l10n.species('sheep'));
@@ -414,6 +488,20 @@ void main() {
       expect(find.text('25.12.2026'), findsNothing);
       await press(tester, clear);
       expect(find.text('10.12.2026'), findsNothing);
+    });
+
+    testWidgets('of a group was not born today', (tester) async {
+      final farm = await pumpAdd(tester);
+      await pressText(tester, l10n.fieldTagTemp);
+      await pressText(tester, l10n.addMany);
+      expect(find.text('25.12.2026'), findsNothing);
+      await pressText(tester, l10n.addOne);
+      expect(find.text('25.12.2026'), findsOneWidget);
+      await pressText(tester, l10n.addMany);
+      await type(tester, l10n.fieldFromTag, '0900');
+      await type(tester, l10n.fieldCount, '2');
+      await pressText(tester, l10n.addManySubmit);
+      expect((await farm.animal('0901')).birthDate, isNull);
     });
 
     testWidgets('can be one of a group', (tester) async {

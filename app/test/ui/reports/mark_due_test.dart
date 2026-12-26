@@ -146,6 +146,37 @@ void main() {
     expect((await farm.animal('0508')).dueDate, isNull);
   });
 
+  testWidgets('of two bulls none is offered', (tester) async {
+    final farm = FakeFarm(now: () => noon);
+    await farm.addAnimal('71234', sex: Sex.male);
+    await farm.addAnimal('61234', sex: Sex.male);
+    await openMarking(tester, farm: farm);
+    await type(tester, l10n.fieldTag, '1234');
+    expect(find.text(l10n.scanSeveral), findsNothing);
+    expect(find.byType(AnimalRow), findsNothing);
+    expect(find.textContaining(' · Бык · '), findsOneWidget);
+  });
+
+  testWidgets('the button is seen above the keyboard of an iPhone', (
+    tester,
+  ) async {
+    await openMarking(tester);
+    await chooseMonth(tester, 'март 2027');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 420 * 2);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    void expectSeen() => expect(
+      tester.getRect(find.widgetWithText(FilledButton, l10n.save)).bottom,
+      lessThanOrEqualTo(iPhonePro.height - 420),
+    );
+    expectSeen();
+    // Also when the text about the animal has moved it down.
+    tester.testTextInput.enterText('0412');
+    await tester.pumpAndSettle();
+    expectSeen();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('one of several with this number is chosen', (tester) async {
     final farm = FakeFarm(now: () => noon);
     await farm.addAnimal('91234');
@@ -198,6 +229,7 @@ void main() {
     expect(find.byType(MarkDueScreen), findsOneWidget);
     expect(find.text('март 2027'), findsOneWidget);
     expect(marked(tester), ['0413', '0412']);
+    expect(find.text(l10n.markedMany(1)), findsOneWidget);
   });
 
   testWidgets('a number that was not saved is typed again by itself', (

@@ -15,9 +15,7 @@ String formatMonth(CalendarDate month, String language) => DateFormat(
   language,
 ).format(DateTime(month.year, month.month)).toLowerCase();
 
-/// The earliest day on which something can have happened to [animal].
-CalendarDate firstDayOf(Animal animal, CalendarDate today) =>
-    switch (animal.birthDate) {
-      final birth? when !animal.birthApprox => birth,
-      _ => CalendarDate(today.year - maxAgeYears, 1, 1),
-    };
+/// The earliest day on which something can have happened to an animal. [birth]
+/// is null unless its exact date is known.
+CalendarDate firstDayAfter(CalendarDate? birth, CalendarDate today) =>
+    birth ?? CalendarDate(today.year - maxAgeYears, 1, 1);

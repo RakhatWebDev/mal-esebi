@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../animal/saving.dart';
 import '../common/app_card.dart';
 import '../settings/share_text.dart';
 
@@ -80,18 +81,23 @@ class ShareReport extends ConsumerWidget {
   }
 }
 
-class _Button extends StatelessWidget {
+class _Button extends StatefulWidget {
   const _Button(this.name, this.share);
 
   final String name;
   final Future<void> Function(Rect origin) share;
 
   @override
+  State<_Button> createState() => _ButtonState();
+}
+
+class _ButtonState extends State<_Button> with Saving {
+  @override
   Widget build(BuildContext context) => OutlinedButton(
-    onPressed: () {
+    onPressed: () => save(() {
       final box = context.findRenderObject()! as RenderBox;
-      share(box.localToGlobal(Offset.zero) & box.size);
-    },
-    child: Text(name, textAlign: TextAlign.center),
+      return widget.share(box.localToGlobal(Offset.zero) & box.size);
+    }),
+    child: Text(widget.name, textAlign: TextAlign.center),
   );
 }

@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/animal_texts.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
+import 'dates.dart';
 import 'parents.dart';
 import 'tag_field.dart';
 
@@ -23,8 +24,9 @@ class ParentsForm {
   late final sireNo = TextEditingController(text: from?.sireNo);
   final motherFocus = FocusNode();
 
-  /// The number that came together with a father chosen with a button.
-  String? _filledSireNo;
+  /// The number that came together with the name of the father, not from a
+  /// person.
+  late String? _filledSireNo = from?.sireNo;
 
   void _chooseSire(Sire chosen) {
     sire.text = chosen.name;
@@ -126,20 +128,30 @@ class MotherField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return TagField(
-      label: l10n.fieldMother,
-      hint: l10n.fieldMotherHint,
-      controller: form.mother,
-      focusNode: form.motherFocus,
-      onChanged: onChanged,
-      helper: bought
-          ? null
-          : parentHint(
-              l10n,
-              ref,
-              form.mother.text,
-              ref.watch(parentsProvider(Sex.female)).find(form.mother.text),
-            ),
+    final number = form.mother.text;
+    final mothers = ref.watch(parentsProvider(Sex.female)).find(number);
+    // A bull is shown as well: then the mistake is seen.
+    final males = ref.watch(parentsProvider(Sex.male)).find(number);
+    return ListenableBuilder(
+      listenable: form.motherFocus,
+      builder: (_, _) => TagField(
+        label: l10n.fieldMother,
+        hint: l10n.fieldMotherHint,
+        controller: form.mother,
+        focusNode: form.motherFocus,
+        // On another farm she is written down with letters.
+        keyboardType: bought ? TextInputType.text : TextInputType.number,
+        onChanged: onChanged,
+        helper: bought
+            ? null
+            : parentHint(
+                l10n,
+                ref,
+                number,
+                mothers.isNotEmpty ? mothers : males,
+                isTyping: form.motherFocus.hasFocus,
+              ),
+      ),
     );
   }
 }
@@ -171,9 +183,20 @@ class SireField extends ConsumerWidget {
     final herd = ref.watch(herdProvider).value ?? const [];
     final recent = bought ? const <Sire>[] : recentSires(herd, species);
     final found = _sires(sires, form.sire.text, species);
+    // His name can be the tag of another animal here.
+    final others = [
+      ...sires.find(form.sire.text),
+      ...ref.watch(parentsProvider(Sex.female)).find(form.sire.text),
+    ];
     final typed = form.sire.text.trim();
     // Not while the tag of a bull in the herd is being typed.
-    final isAbsent = typed.isNotEmpty && (bought || !_isBegun(herd, typed));
+    final isAbsent =
+        typed.isNotEmpty &&
+        (bought ||
+            !_isBegun([
+              for (final animal in herd)
+                if (animal.sex == Sex.male && animal.species == species) animal,
+            ], typed));
     final asksForNumber =
         form._canHaveNumber(sires, species, bought: bought) &&
         (isAbsent || form.sireNo.text.isNotEmpty);
@@ -190,9 +213,9 @@ class SireField extends ConsumerWidget {
             form._typedSire();
             onChanged();
           },
-          helper: bought || found.isEmpty
+          helper: bought || (found.isEmpty && others.isEmpty)
               ? null
-              : parentHint(l10n, ref, form.sire.text, found),
+              : parentHint(l10n, ref, typed, found.isNotEmpty ? found : others),
         ),
         if (recent.isNotEmpty)
           Wrap(
@@ -244,31 +267,47 @@ class _SireButton extends StatelessWidget {
 }
 
 /// Who the animals [found] by the typed [number] are, or that there are none.
-/// Null while the number is not finished.
+///
+/// While [isTyping], says nothing about a number that is not finished.
 String? parentHint(
   AppLocalizations l10n,
   WidgetRef ref,
   String number,
-  List<HerdEntry> found,
-) {
+  List<HerdEntry> found, {
+  bool isTyping = false,
+}) {
   final typed = number.trim();
   if (typed.isEmpty) return null;
-  if (found.length > 1) return l10n.todayTagConflict(typed);
-  if (found.singleOrNull case final animal?) {
-    final today = ref.watch(todayProvider);
-    final settings = ref.watch(farmProvider).value?.settings;
-    return [
-      l10n.animalTitle(animal.tag),
-      if (settings != null)
-        l10n.groupSingle(groupOf(animal, today, settings).code),
-      animalDetails(l10n, animal, today: today),
-    ].join(' · ');
+  if (found.isEmpty) {
+    final herd = ref.watch(herdProvider).value ?? const [];
+    return isTyping && _isBegun(herd, typed)
+        ? null
+        : l10n.errorTagUnknown(typed);
   }
-  return _isBegun(ref.watch(herdProvider).value ?? const [], typed)
-      ? null
-      : l10n.errorTagUnknown(typed);
+  // Those who only had the same number earlier are not a mistake in the herd.
+  final isConflict =
+      found.length > 1 &&
+      found.every((one) => one.leftDate == null && one.tag == found.first.tag);
+  if (isConflict) return l10n.todayTagConflict(found.first.tag);
+  final today = ref.watch(todayProvider);
+  final settings = ref.watch(farmProvider).value?.settings;
+  return [
+    for (final animal in found)
+      [
+        l10n.animalTitle(animal.tag),
+        if (settings != null)
+          l10n.groupSingle(groupOf(animal, today, settings).code),
+        if ((animal.leftReason, animal.leftDate) case (
+          final reason?,
+          final date?,
+        ))
+          l10n.leftOn(reason.code, formatDate(date))
+        else if (found.length == 1)
+          animalDetails(l10n, animal, today: today),
+      ].join(' · '),
+  ].join('\n');
 }
 
-/// Whether [typed] can be the beginning of a tag.
-bool _isBegun(List<HerdEntry> herd, String typed) =>
-    herd.any((animal) => animal.tag.startsWith(typed));
+/// Whether [typed] can be the beginning of a tag of one of [animals].
+bool _isBegun(Iterable<HerdEntry> animals, String typed) =>
+    animals.any((animal) => animal.tag.startsWith(typed));

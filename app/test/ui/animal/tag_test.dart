@@ -4,7 +4,10 @@ import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/animal/no_tag_card.dart';
 import 'package:app/ui/animal/tag_screen.dart';
 import 'package:app/ui/common/theme.dart';
+import 'package:app/ui/shell/app_bottom_bar.dart';
+import 'package:app/ui/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../form_actions.dart';
@@ -125,6 +128,30 @@ void main() {
       });
     });
   }
+
+  testWidgets('a number of an animal that has left is taken too', (
+    tester,
+  ) async {
+    final farm = FakeFarm(now: () => noon);
+    final sold = await farm.addAnimal('0300', inzh: 'KZL112345678');
+    await farm.animals.leave(
+      sold,
+      date: day('2026-11-20'),
+      reason: LeftReason.sold,
+    );
+    final calf = await farm.addAnimal('0412/1', noTag: true);
+    await pumpApp(tester, farm: farm);
+    // Neither «Добавить» nor the form for changes was open before.
+    GoRouter.of(tester.element(find.byType(AppBottomBar)))
+        .go(Routes.animal(calf));
+    await tester.pumpAndSettle();
+    await pressText(tester, l10n.tagPlaced);
+    await type(tester, l10n.fieldNewTag, '0801');
+    await type(tester, l10n.fieldInzh, 'KZL112345678');
+    await pressText(tester, l10n.save);
+    expect(find.text(l10n.errorInzhTaken('0300')), findsOneWidget);
+    expect((await farm.animal('0412/1')).tagTemp, isTrue);
+  });
 
   testWidgets('the date of registration can be left out', (tester) async {
     final farm = await openCard(tester);

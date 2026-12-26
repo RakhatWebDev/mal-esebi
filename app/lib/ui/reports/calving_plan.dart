@@ -64,7 +64,8 @@ List<List<String>> calvingTable(
         [
           formatMonth(month, l10n.localeName),
           l10n.species(species.code),
-          animal.tag,
+          // With «№» it stays a text: Excel makes 412 of 0412.
+          l10n.animalTitle(animal.tag),
           animal.inzh ?? '',
         ],
 ];

@@ -54,6 +54,11 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(todayProvider);
+    // They are read only while something listens to them.
+    final animals = [
+      ...?ref.watch(herdProvider).value,
+      ...?ref.watch(leftHerdProvider).value,
+    ];
     return Scaffold(
       body: AppPage(
         title: _isFirst ? l10n.tagPlaced : l10n.tagReplace,
@@ -88,12 +93,17 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
                     label: l10n.fieldRegisteredDate,
                     date: _registered,
                     today: today,
-                    first: firstDayOf(widget.animal, today),
+                    first: firstDayAfter(
+                      widget.animal.birthApprox
+                          ? null
+                          : widget.animal.birthDate,
+                      today,
+                    ),
                     onChanged: (date) => setState(() => _registered = date),
                     onCleared: () => setState(() => _registered = null),
                   ),
                 FilledButton(
-                  onPressed: () => save(_setTag),
+                  onPressed: () => save(() => _setTag(animals)),
                   child: Text(l10n.save),
                 ),
               ],
@@ -104,21 +114,15 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
     );
   }
 
-  Future<void> _setTag() async {
+  /// [animals] are all that can have the same number already.
+  Future<void> _setTag(List<HerdEntry> animals) async {
     final id = widget.animal.id;
     final tag = _tag.text.trim();
     final inzh = readInzh(_inzh);
     final tagError = tag.isEmpty
         ? (AppLocalizations l10n) => l10n.errorTagEmpty
         : null;
-    final wrongInzh = inzhError(
-      inzh,
-      id: id,
-      animals: [
-        ...?ref.read(herdProvider).value,
-        ...?ref.read(leftHerdProvider).value,
-      ],
-    );
+    final wrongInzh = inzhError(inzh, id: id, animals: animals);
     if (tagError != null || wrongInzh != null) {
       setState(() {
         _tagError = tagError;
