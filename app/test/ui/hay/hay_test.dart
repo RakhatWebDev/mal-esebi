@@ -5,6 +5,7 @@ import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/repositories/hay_repository.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/animal/date_field.dart';
+import 'package:app/ui/hay/hay_result.dart';
 import 'package:app/ui/shell/app_bottom_bar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -375,6 +376,76 @@ void main() {
       final before = await saved(farm);
       await pressSave(tester);
       expect(await saved(farm), before);
+    });
+  });
+
+  group('on an iPhone, where the number keyboard has no key to save,', () {
+    // The page in Safari, and what is left of it over the keyboard.
+    const page = Size(402, 714);
+    const left = 404.0;
+
+    Future<void> openField(
+      WidgetTester tester,
+      String name, {
+      int? baleKg,
+      double textScale = 1,
+    }) async {
+      await pumpApp(
+        tester,
+        farm: await winterFarm(baleKg: baleKg),
+        size: page,
+        textScale: textScale,
+      );
+      await openTab(tester, l10n.tabHay);
+      await tester.showKeyboard(field(name));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: (page.height - left) * 2,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Rect button(WidgetTester tester) =>
+        tester.getRect(find.widgetWithText(FilledButton, l10n.save));
+
+    for (final (name, kg) in [
+      (stock, null),
+      (bales, 400),
+      (baleKg, 400),
+      (days, null),
+    ]) {
+      testWidgets('the button is seen under «$name»', (tester) async {
+        await openField(tester, name, baleKg: kg);
+        expect(tester.getRect(field(name)).top, greaterThanOrEqualTo(0));
+        // Not so close to the digits that a thumb in a glove hits them.
+        expect(button(tester).bottom, lessThan(left - 8));
+      });
+    }
+
+    testWidgets('the typed number is seen when there is no room for both', (
+      tester,
+    ) async {
+      await openField(tester, bales, baleKg: 400, textScale: 2);
+      final typed = tester.getRect(field(bales));
+      expect(typed.top, greaterThanOrEqualTo(0));
+      expect(typed.bottom, lessThanOrEqualTo(left));
+      expect(button(tester).bottom, greaterThan(left));
+    });
+
+    testWidgets('the button gives the answer', (tester) async {
+      await openField(tester, stock);
+      tester.testTextInput.enterText('150');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.save));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.hayLeft('150')), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(HayResult)).top,
+        greaterThanOrEqualTo(0),
+      );
     });
   });
 
