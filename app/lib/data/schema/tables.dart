@@ -153,15 +153,13 @@ class HayConfigs extends Table {
   TextColumn get farmId => text()();
   IntColumn get daysOnHay =>
       integer().check(daysOnHay.isBetweenValues(0, 366))();
-  TextColumn get feedingFrom =>
-      text().map(const CalendarDateConverter()).nullable()();
+  TextColumn get winters => text().map(const ByDayConverter())();
   RealColumn get stockT => real().check(stockT.isBiggerOrEqualValue(0))();
   TextColumn get stockDate =>
       text().map(const CalendarDateConverter()).nullable()();
   IntColumn get baleKg =>
       integer().nullable().check(baleKg.isBetweenValues(1, 2000))();
-  IntColumn get frostPercent =>
-      integer().check(frostPercent.isBetweenValues(0, 100))();
+  TextColumn get frost => text().map(const ByDayConverter())();
   TextColumn get norms =>
       text().map(const JsonTextConverter(HayNorms.fromJson))();
   TextColumn get fieldTs => text().map(const FieldTsConverter())();

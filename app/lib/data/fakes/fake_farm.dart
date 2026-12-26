@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart';
 
 import '../../domain/calving.dart';
-import '../../domain/hay.dart';
+import '../../domain/hay_changes.dart';
 import '../../domain/models/models.dart';
 import '../providers.dart';
 import '../remote/auth_client.dart';
@@ -391,63 +391,32 @@ class _FakeHay implements HayRepository {
   Stream<HayConfig> watch() => _f._watch(() => _f._hay);
 
   @override
-  Future<void> setDaysOnHay(int days) => _save(
-    (hay) =>
-        hay.copyWith(daysOnHay: RangeError.checkValueInInterval(days, 0, 366)),
-  );
+  Future<void> setDaysOnHay(int days) =>
+      _save((hay, today) => hay.withDaysOnHay(days, today));
 
   @override
   Future<void> setFeedingFrom(CalendarDate? day) =>
-      _save((hay) => hay.copyWith(feedingFrom: day));
+      _save((hay, today) => hay.withFeedingFrom(day, today));
 
   @override
-  Future<void> setStock(double tonnes) => _save(
-    (hay) => hay.copyWith(
-      stockT: (_notNegative(tonnes) * 1000).round() / 1000,
-      stockDate: CalendarDate.onFarm(_f._now()),
-    ),
-  );
+  Future<void> setStock(double tonnes) =>
+      _save((hay, today) => hay.withStock(tonnes, today));
 
   @override
-  Future<void> setBaleKg(int? kg) => _save(
-    (hay) => hay.copyWith(
-      baleKg: kg == null ? null : RangeError.checkValueInInterval(kg, 1, 2000),
-    ),
-  );
+  Future<void> setBaleKg(int? kg) => _save((hay, _) => hay.withBaleKg(kg));
 
   @override
-  Future<void> setFrostPercent(int percent) => _save(
-    (hay) => hay.copyWith(
-      frostPercent: RangeError.checkValueInInterval(percent, 0, 100),
-    ),
-  );
+  Future<void> setNorm(AnimalGroup group, double kg) =>
+      _save((hay, today) => hay.withNorm(group, kg, today));
 
   @override
-  Future<void> setNorm(AnimalGroup group, double kg) => _save(
-    (hay) => hay.copyWith(
-      norms: HayNorms.fromJson({
-        ...hay.norms.toJson(),
-        group.code: _notNegative(kg),
-      }),
-    ),
-  );
+  Future<void> setFrostPercent(int percent) =>
+      _save((hay, today) => hay.withFrostPercent(percent, today));
 
-  double _notNegative(double value) =>
-      value >= 0 ? value : throw ArgumentError.value(value);
-
-  Future<void> _save(HayConfig Function(HayConfig hay) change) async {
-    var hay = _f._hay;
-    final today = CalendarDate.onFarm(_f._now());
-    if (actsFromToday(hay, change(hay), today)) {
-      hay = withStockOfToday(
-        hay,
-        herd: _f._fakeAnimals._herd,
-        left: _f._fakeAnimals._left,
-        settings: _f._farm.settings,
-        today: today,
-      );
-    }
-    _f._hay = change(hay);
+  Future<void> _save(
+    HayConfig Function(HayConfig hay, CalendarDate today) change,
+  ) async {
+    _f._hay = change(_f._hay, CalendarDate.onFarm(_f._now()));
     _f._changes.add(null);
   }
 }

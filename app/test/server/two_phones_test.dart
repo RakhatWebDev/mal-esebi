@@ -9,6 +9,7 @@ import 'package:app/data/local/rows.dart';
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/repositories/animal_repository.dart';
 import 'package:app/data/schema/app_database.dart';
+import 'package:app/domain/hay.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/sync/farm_sync.dart';
 import 'package:app/sync/sync_api.dart';
@@ -34,12 +35,14 @@ void main() {
     await workerClient.dispose();
   });
 
+  late DateTime Function() now;
   late _Phone owner;
   late _Phone worker;
   setUp(() async {
-    owner = await _Phone.start(ownerClient);
+    now = DateTime.now;
+    owner = await _Phone.start(ownerClient, now: () => now());
     final farm = await owner.createFarm();
-    worker = await _Phone.start(workerClient);
+    worker = await _Phone.start(workerClient, now: () => now());
     await worker.joinFarm(farm.joinCode!);
   });
   tearDown(() async {
@@ -117,11 +120,45 @@ void main() {
       );
       final hay = await owner.farm.hay.watch().first;
       expect((hay.stockT, hay.baleKg), (120.25, 250));
-      expect(hay.stockDate, isNotNull);
-      expect((hay.daysOnHay, hay.frostPercent), (170, 10));
-      expect(hay.feedingFrom, CalendarDate(2026, 11, 15));
-      expect(hay.norms, const HayNorms(cow: 12, sheep: 2));
+      final today = hay.stockDate!;
+      expect((hay.daysOnHay, hay.frostOn(today)), (170, 10));
+      expect(hay.winters, {CalendarDate(2026, 11, 15): 170});
+      expect(hay.norms.of(AnimalGroup.cow, today), 12);
+      expect(hay.norms.of(AnimalGroup.sheep, today), 2);
       expect((await worker.farm.farm.watch().first).name, 'Ақжол');
+    },
+  );
+
+  bothOffline(
+    'hay, when the worker does not know that the steers were sold',
+    work: (cowId) async {
+      now = () => DateTime.utc(2026, 12, 1, 5);
+      await owner.farm.animals.addBatch([
+        for (var n = 0; n < 100; n++) _steer('${1000 + n}'),
+      ]);
+      await owner.farm.hay.setStock(100);
+      await owner.farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
+      await exchangeAndGoOffline();
+
+      final herd = await owner.farm.animals.watchHerd().first;
+      for (final steer in herd.where((a) => a.sex == Sex.male)) {
+        await owner.farm.animals.leave(
+          steer.id,
+          date: CalendarDate(2026, 12, 5),
+          reason: LeftReason.sold,
+        );
+      }
+      now = () => DateTime.utc(2026, 12, 10, 5);
+      await worker.farm.hay.setNorm(AnimalGroup.cow, 12);
+      await worker.farm.hay.setFrostPercent(20);
+    },
+    outcome: (cowId) async {
+      // 100 steers for 4 days, the cow for 9 days and for 1 day in frost.
+      const eatenKg = 100 * 4 * 6 + 9 * 10 + 12 * 1.2;
+      for (final phone in [owner, worker]) {
+        final plan = await phone.hayPlanOn(CalendarDate(2026, 12, 11));
+        expect(plan.stockT, 100 - eatenKg / 1000);
+      }
     },
   );
 
@@ -401,13 +438,23 @@ void main() {
 AnimalDraft _cow(String tag) =>
     AnimalDraft(tag: tag, species: Species.cattle, sex: Sex.female);
 
+AnimalDraft _steer(String tag) => AnimalDraft(
+  tag: tag,
+  species: Species.cattle,
+  sex: Sex.male,
+  birthDate: CalendarDate(2025, 12, 1),
+);
+
 /// The app of one person without its screens.
 class _Phone {
   _Phone._(this._client, this._db, this.farm);
 
-  static Future<_Phone> start(SupabaseClient client) async {
+  static Future<_Phone> start(
+    SupabaseClient client, {
+    DateTime Function() now = DateTime.now,
+  }) async {
     final db = AppDatabase(NativeDatabase.memory());
-    final farm = await LocalFarm.open(db, farmName: 'Ферма');
+    final farm = await LocalFarm.open(db, farmName: 'Ферма', now: now);
     return _Phone._(client, db, farm);
   }
 
@@ -504,6 +551,14 @@ class _Phone {
   Future<Animal> animal(String id) =>
       (_db.select(_db.animals)..where((a) => a.id.equals(id))).getSingle();
 
+  Future<HayPlan> hayPlanOn(CalendarDate day) async => hayPlan(
+    await farm.hay.watch().first,
+    herd: await farm.animals.watchHerd().first,
+    left: await farm.animals.watchLeft().first,
+    settings: (await farm.farm.watch().first).settings,
+    today: day,
+  );
+
   Future<void> edit(String id, Animal Function(Animal animal) change) async {
     final before = await animal(id);
     await farm.animals.edit(from: before, to: change(before));
@@ -565,6 +620,7 @@ class _Phone {
           await farm.animals.setDueDate(id, random.nextBool() ? day : null);
         case 14:
           await hay.setFeedingFrom(random.nextBool() ? day : null);
+          await hay.setDaysOnHay(random.nextInt(200));
           await hay.setBaleKg(200 + random.nextInt(100));
           await hay.setFrostPercent(random.nextInt(20));
       }
