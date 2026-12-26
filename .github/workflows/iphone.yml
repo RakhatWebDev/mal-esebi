@@ -1,0 +1,65 @@
+# Temporary, not for main: what is on the screen of an iPhone simulator after iOS
+# stopped the process that draws.
+name: iPhone lost picture
+on:
+  push:
+    branches: [check/iphone-picture]
+permissions:
+  contents: read
+jobs:
+  sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - {site: old, commit: 17b16df}
+          - {site: new, commit: da3db91}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: |
+          git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          git worktree add -q "$RUNNER_TEMP/site" ${{ matrix.commit }}
+          cd "$RUNNER_TEMP/site"
+          (cd app && flutter pub get) | tail -1
+          make gen | tail -1
+          make build-web | tail -1
+          mv app/build/web "$GITHUB_WORKSPACE/site"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.site }}
+          path: site
+          retention-days: 1
+  safari:
+    needs: sites
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, xcode-27]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: sites
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+          xcrun simctl list devices booted | grep Booted
+          for i in $(seq 1 20); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 40 ]; then break; fi
+            sleep 10
+          done
+      - name: Before the fix
+        run: python3 -u check/picture.py "$UDID" old sites/old 8125 || echo "== the check itself failed"
+      - name: With the fix
+        run: python3 -u check/picture.py "$UDID" new sites/new 8126 || echo "== the check itself failed"
