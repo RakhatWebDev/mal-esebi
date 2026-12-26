@@ -1,2 +1,4 @@
 tags:
   golden:
+  server:
+    skip: "Needs a local server: make test-sync"

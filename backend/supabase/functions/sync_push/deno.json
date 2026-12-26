@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@supabase/server": "npm:@supabase/server@1.10.0",
+    "@types/pg": "npm:@types/pg@8.23.1",
+    "pg": "npm:pg@8.23.1"
+  }
+}
