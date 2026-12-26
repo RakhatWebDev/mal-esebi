@@ -157,10 +157,6 @@
 | `weightSource` photo | по фото | фото бойынша |  | |
 | `weightSource` manual_estimate | на глаз | көзмөлшермен |  | |
 | `weightSource` other | другое | басқа |  | |
-| `leftReason` sold | Продажа | Сату |  | |
-| `leftReason` slaughtered | Забой | Сою |  | |
-| `leftReason` died | Падёж | Өлім |  | |
-| `leftReason` lost | Потеря | Жоғалу |  | |
 | `weightRange` | {low}–{high} кг | {low}–{high} кг |  | |
 | `weightGain` | {kg} кг за {days} дн. · {perDay} кг в день | {days} күнде {kg} кг · күніне {perDay} кг | Привес, например «30 күнде +24 кг · күніне 0,8 кг» | |
 | `weightHistory` | История веса | Салмақ тарихы |  | |
@@ -462,15 +458,8 @@
 | `exportReady` | Файл готов | Файл дайын |  | |
 | `exportSend` | Отправить | Жіберу |  | |
 | `exportWait` | Подождите… | Күте тұрыңыз… |  | |
-| `exportColumn` tag | Бирка | Сырға |  | |
-| `exportColumn` species | Вид | Түрі |  | |
-| `exportColumn` sex | Пол | Жынысы |  | |
 | `exportColumn` group | Группа | Топ |  | |
-| `exportColumn` born | Дата рождения | Туған күні |  | |
 | `exportColumn` approx | Дата примерная | Күні шамамен |  | |
-| `exportColumn` mother | Мать | Енесі |  | |
-| `exportColumn` sire | Отец | Аталығы | «Аталығы» или другое слово для быка-отца? | |
-| `exportColumn` inzh | ИНЖ | ИНЖ | «ИНЖ» понятно или лучше «ЖЖН»? | |
 | `exportColumn` kg | Вес, кг | Салмағы, кг |  | |
 | `exportColumn` weighed | Дата взвешивания | Өлшенген күні |  | |
 | `exportColumn` source | Источник веса | Салмақ көзі |  | |

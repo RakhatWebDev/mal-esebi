@@ -561,15 +561,6 @@
       }
     }
   },
-  "leftReason": "{reason, select, sold{Продажа} slaughtered{Забой} died{Падёж} lost{Потеря} other{Другое}}",
-  "@leftReason": {
-    "description": "Почему животного больше нет в стаде",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "weightRange": "{low}–{high}\u00a0кг",
   "@weightRange": {
     "description": "Range of a weight found by photo; both values are already formatted",
@@ -1640,9 +1631,9 @@
   "@exportWait": {
     "description": "Вместо названия кнопки, пока файл собирается или копия восстанавливается"
   },
-  "exportColumn": "{column, select, tag{Бирка} species{Вид} sex{Пол} group{Группа} born{Дата рождения} approx{Дата примерная} mother{Мать} sire{Отец} inzh{ИНЖ} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
+  "exportColumn": "{column, select, group{Группа} approx{Дата примерная} kg{Вес, кг} weighed{Дата взвешивания} source{Источник веса} left{Дата выбытия} reason{Причина выбытия} other{Колонка}}",
   "@exportColumn": {
-    "description": "Названия колонок таблицы стада для Excel. По ним же загрузка списком узнаёт колонки",
+    "description": "Колонки таблицы для Excel, которых нет в importColumn",
     "placeholders": {
       "column": {
         "type": "String"

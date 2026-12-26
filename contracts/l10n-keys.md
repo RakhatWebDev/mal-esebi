@@ -110,7 +110,6 @@
 | `weightLabel` | | Вес | `weight` |
 | `weightNone` | | Не измерен | `noW` |
 | `weightSource` | `source` select | «с весов», «по фото», «на глаз» | `fromScale`, `fromPhoto` |
-| `leftReason` | `reason` select | Почему выбыло | |
 | `weightRange` | `low`, `high` | Диапазон веса по фото | |
 | `weightGain` | `kg`, `days`, `perDay` | Привес | `gain` |
 | `weightHistory` | | История веса | `history` |
@@ -309,7 +308,7 @@
 | `settingsRestoreDetails` | `date`, `count`, `current` | Что заменится | |
 | `doneBackup`, `doneRestored` | `count` | Сообщения | |
 | `settingsExportTitle`, `settingsExport`, `settingsExportCsv` | | Таблица для Excel | |
-| `exportColumn` | `column` select | Названия колонок таблицы | |
+| `exportColumn` | `column` select | Колонки таблицы, которых нет в `importColumn` | |
 | `exportYes` | | В колонке «Дата примерная» | |
 | `exportWait` | | На кнопке, пока файл собирается или копия восстанавливается | |
 | `exportReady`, `exportSend` | | Второе нажатие, если файл собирался долго | |

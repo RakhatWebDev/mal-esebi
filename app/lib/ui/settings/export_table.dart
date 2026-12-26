@@ -14,32 +14,33 @@ List<List<Object?>> herdTable(
   required CalendarDate today,
   required FarmSettings settings,
 }) {
+  // The names of `importColumn` let the same file be loaded back as a list.
   final columns = <String, Object? Function(HerdEntry animal)>{
-    'tag': (a) => a.tag,
-    'species': (a) => l10n.species(a.species.code),
-    'sex': (a) => l10n.sex(a.sex.code),
+    l10n.importColumn('tag'): (a) => a.tag,
+    l10n.importColumn('species'): (a) => l10n.species(a.species.code),
+    l10n.importColumn('sex'): (a) => l10n.sex(a.sex.code),
     // The group that an animal was in when it left does not change any more.
-    'group': (a) =>
+    l10n.exportColumn('group'): (a) =>
         l10n.groupSingle(groupOf(a, a.leftDate ?? today, settings).code),
-    'born': (a) => a.birthDate,
-    'approx': (a) => a.birthApprox ? l10n.exportYes : null,
-    'mother': (a) => a.motherTag,
-    'sire': (a) => switch ([?a.sireTag, ?a.sireNo]) {
+    l10n.importColumn('birth_date'): (a) => a.birthDate,
+    l10n.exportColumn('approx'): (a) => a.birthApprox ? l10n.exportYes : null,
+    l10n.importColumn('mother_tag'): (a) => a.motherTag,
+    l10n.importColumn('sire_tag'): (a) => switch ([?a.sireTag, ?a.sireNo]) {
       [] => null,
       final names => names.join(', '),
     },
-    'inzh': (a) => a.inzh,
-    'kg': (a) => a.lastWeighing?.kg,
-    'weighed': (a) => a.lastWeighing?.date,
-    'source': (a) => _source(l10n, a.lastWeighing),
-    'left': (a) => a.leftDate,
-    'reason': (a) => switch (a.leftReason) {
+    l10n.importColumn('inzh'): (a) => a.inzh,
+    l10n.exportColumn('kg'): (a) => a.lastWeighing?.kg,
+    l10n.exportColumn('weighed'): (a) => a.lastWeighing?.date,
+    l10n.exportColumn('source'): (a) => _source(l10n, a.lastWeighing),
+    l10n.exportColumn('left'): (a) => a.leftDate,
+    l10n.exportColumn('reason'): (a) => switch (a.leftReason) {
       final reason? => l10n.leftReason(reason.code),
       null => null,
     },
   };
   return [
-    [for (final column in columns.keys) l10n.exportColumn(column)],
+    columns.keys.toList(),
     for (final animal in [...sortedByTag(herd, (a) => a.tag), ...left])
       [for (final cell in columns.values) cell(animal)],
   ];
