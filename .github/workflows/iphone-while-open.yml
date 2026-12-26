@@ -1,5 +1,6 @@
-# Temporary, not for main: what does an open app say when iOS stops the process
-# that opens its files in the middle of a save?
+# Temporary, not for main: what does an open app say when iOS 27 stops the process
+# that opens its files in the middle of a save, and does the picture come back? With
+# the live site.
 name: iPhone lost while open
 on:
   push:
@@ -7,52 +8,20 @@ on:
 permissions:
   contents: read
 jobs:
-  sites:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: |
-          git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          git worktree add -q "$RUNNER_TEMP/new" 924e2e2ce5cf23ef5555836cbec6db2d07cbc492
-          for site in new; do
-            cd "$RUNNER_TEMP/$site"
-            (cd app && flutter pub get) | tail -1
-            make gen | tail -1
-            make build-web | tail -1
-            mkdir -p "$GITHUB_WORKSPACE/sites"
-            mv app/build/web "$GITHUB_WORKSPACE/sites/$site"
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: sites
-          path: sites
-          retention-days: 1
   safari:
-    needs: sites
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [macos-latest, xcode-27]
-    runs-on: ${{ matrix.system }}
-    timeout-minutes: 40
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: sites
-          path: sites
       - name: Boot the simulator
         run: |
           UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
-          xcrun simctl list devices booted
+          python3 -u check/quiet.py 12
       - name: Check in Safari
         run: |
-          python3 -u check/while_open.py "$UDID" open sites/new 8181 || echo "== the check itself failed"
-          python3 -u check/remote.py "$UDID" new sites/new 8182 || echo "== the check itself failed"
+          site=https://mal-esebi.vercel.app
+          python3 -u check/while_open.py "$UDID" open $site 8181 || echo "== the check itself failed"
+          python3 -u check/picture.py "$UDID" picture $site 8182 || echo "== the check itself failed"
