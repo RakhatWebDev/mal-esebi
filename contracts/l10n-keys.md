@@ -347,4 +347,5 @@
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |
 | `openFailedTitle`, `openFailedHint`, `openFailedRetry` | | Вместо приложения: база на телефоне не открылась | |
-| `noStorageTitle`, `noStorageHint` | | Вместо приложения: браузер не умеет хранить данные | |
+| `openSlowTitle`, `openSlowHint` | | Вместо приложения: база не открылась за 10 секунд, но ещё может открыться | |
+| `noStorageTitle`, `noStorageHint` | | Вместо приложения: приватное окно или браузер, который не умеет хранить данные | |

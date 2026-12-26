@@ -6,25 +6,41 @@ import '../common/app_card.dart';
 /// Shown instead of the app when its data cannot be opened.
 class StartProblem extends StatelessWidget {
   /// The browser has nowhere to keep data, so there is nothing to try again.
-  const StartProblem.noStorage({super.key}) : error = null, onRetry = null;
+  const StartProblem.noStorage({super.key})
+    : _texts = _noStorage,
+      error = null,
+      onRetry = null;
+
+  /// The data has not opened yet and still may.
+  const StartProblem.slow({super.key, this.onRetry})
+    : _texts = _slow,
+      error = null;
 
   const StartProblem.failed({
     super.key,
     required Object this.error,
     required VoidCallback this.onRetry,
-  });
+  }) : _texts = _failed;
+
+  /// The title and the hint.
+  final (String, String) Function(AppLocalizations) _texts;
 
   /// Shown too, so that a screenshot is enough to find the reason.
   final Object? error;
   final VoidCallback? onRetry;
 
+  static (String, String) _noStorage(AppLocalizations l10n) =>
+      (l10n.noStorageTitle, l10n.noStorageHint);
+  static (String, String) _slow(AppLocalizations l10n) =>
+      (l10n.openSlowTitle, l10n.openSlowHint);
+  static (String, String) _failed(AppLocalizations l10n) =>
+      (l10n.openFailedTitle, l10n.openFailedHint);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final (title, hint) = error == null
-        ? (l10n.noStorageTitle, l10n.noStorageHint)
-        : (l10n.openFailedTitle, l10n.openFailedHint);
+    final (title, hint) = _texts(l10n);
     return Scaffold(
       body: SafeArea(
         child: Center(

@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import 'app.dart';
+import 'data/local/browser_storage.dart';
 import 'data/local/local_farm.dart';
-import 'data/local/open_database.dart';
 import 'data/providers.dart';
 import 'data/remote/auth_client.dart';
 import 'data/schema/app_database.dart';
@@ -18,28 +20,45 @@ import 'sync/sync_store.dart';
 import 'sync/wake_ups.dart';
 import 'ui/onboarding/first_start.dart';
 import 'ui/shell/language.dart';
+import 'ui/shell/reload_page.dart';
 import 'ui/shell/start_problem.dart';
 
 /// Shows the app with the data saved on this phone, or says why the data cannot
 /// be opened.
+///
+/// [reload] loads the page of the app again. Only a browser has one.
 Future<void> start(
   AppDatabase Function() openDatabase, {
   Future<AuthClient?> Function() connect = connectAuth,
+  VoidCallback? reload = reloadPage,
 }) async {
   final saved = await readSavedLanguage();
   final language = saved == null
       ? phoneLanguage(WidgetsBinding.instance.platformDispatcher.locale)
       : Locale(saved);
 
-  void show(Widget app, [List<Override> overrides = const []]) => runApp(
-    ProviderScope(
-      // Another start may have other overrides, which one scope does not allow.
-      key: UniqueKey(),
-      overrides: [savedLanguageProvider.overrideWithValue(saved), ...overrides],
-      child: app,
-    ),
-  );
+  Timer? slow;
+  void show(Widget app, [List<Override> overrides = const []]) {
+    slow?.cancel();
+    runApp(
+      ProviderScope(
+        // Another start may have other overrides, which one scope does not
+        // allow.
+        key: UniqueKey(),
+        overrides: [
+          savedLanguageProvider.overrideWithValue(saved),
+          ...overrides,
+        ],
+        child: app,
+      ),
+    );
+  }
 
+  // A browser that cannot start the database may say nothing at all.
+  slow = Timer(
+    const Duration(seconds: 10),
+    () => show(MalEsebiApp(problem: StartProblem.slow(onRetry: reload))),
+  );
   final db = openDatabase();
   try {
     final farm = await LocalFarm.open(
@@ -72,11 +91,13 @@ Future<void> start(
       MalEsebiApp(
         problem: StartProblem.failed(
           error: error,
-          onRetry: () => db
-              .close()
-              // Closing a database that never opened repeats its error.
-              .catchError((_) {})
-              .whenComplete(() => start(openDatabase, connect: connect)),
+          onRetry:
+              reload ??
+              () => db
+                  .close()
+                  // Closing a database that never opened repeats its error.
+                  .catchError((_) {})
+                  .whenComplete(() => start(openDatabase, connect: connect)),
         ),
       ),
     );
