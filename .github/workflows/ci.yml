@@ -20,6 +20,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Maven Central refuses (429) when every run downloads everything.
+          cache: gradle
+          cache-dependency-path: |
+            .github/workflows/ci.yml
+            app/pubspec.lock
+            app/android/**/*.gradle.kts
+            app/android/gradle.properties
+            app/android/gradle/wrapper/gradle-wrapper.properties
       - name: Install Flutter
         run: |
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
