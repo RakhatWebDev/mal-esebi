@@ -1,14 +1,21 @@
+import 'dart:async';
+
 import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/add/add_screen.dart';
 import 'package:app/ui/animal/animal_screen.dart';
+import 'package:app/ui/animal/leave_row.dart';
 import 'package:app/ui/animal/tag_screen.dart';
 import 'package:app/ui/common/animal_row.dart';
 import 'package:app/ui/herd/herd_screen.dart';
+import 'package:app/ui/reports/mark_left_screen.dart';
 import 'package:app/ui/scan/scan_button.dart';
 import 'package:app/ui/scan/scan_screen.dart';
 import 'package:app/ui/scan/tag_camera.dart';
+import 'package:app/ui/settings/settings_screen.dart';
 import 'package:app/ui/shell/router.dart';
+import 'package:app/ui/shell/sync_badge.dart';
 import 'package:app/ui/weigh/weigh_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -268,6 +275,38 @@ void main() {
       expect(fieldText(tester, l10n.fieldInzh), '');
     });
 
+    testWidgets('the tag of a wrong animal goes away with its number', (
+      tester,
+    ) async {
+      await open(tester, l10n.tabAdd);
+      await _openScanner(tester);
+      await scan(tester, _cow.bar);
+      expect(find.text(l10n.errorInzhTaken(_cow.tag)), findsOneWidget);
+      await type(tester, l10n.fieldInzh, '');
+      camera = FakeCamera();
+      await _openScanner(tester);
+      await scan(tester, _new.bar);
+      expect(fieldText(tester, l10n.fieldTag), _new.serial);
+      expect(fieldText(tester, l10n.fieldInzh), _new.inzh);
+    });
+
+    testWidgets('a calf does not get the tag of its mother', (tester) async {
+      await open(tester, l10n.tabAdd);
+      await _openScanner(tester);
+      await scan(tester, _cow.bar);
+      await pressText(tester, l10n.fieldTagTemp);
+      expect(fieldText(tester, l10n.fieldTag), '');
+      await type(tester, l10n.fieldMother, _cow.tag);
+      expect(fieldText(tester, l10n.fieldTag), '0412/2');
+      // Its own tag was already put on.
+      await type(tester, l10n.fieldTag, '0412/3');
+      camera = FakeCamera();
+      await _openScanner(tester);
+      await scan(tester, '39807187654321');
+      expect(fieldText(tester, l10n.fieldTag), '87654321');
+      expect(fieldText(tester, l10n.fieldInzh), 'KZL187654321');
+    });
+
     testWidgets(
       'a number from another section is not of the animal begun here',
       (tester) async {
@@ -351,8 +390,26 @@ void main() {
       expect(find.byType(TagScreen), findsOneWidget);
     });
 
-    testWidgets('shows that the number is another one', (tester) async {
+    testWidgets('says that the card has another number', (tester) async {
       await replace(tester, '39807187654321');
+      expect(fieldText(tester, l10n.fieldInzh), 'KZL187654321');
+      expect(find.text(l10n.errorInzhOther('KZL155555555')), findsOneWidget);
+      // It was a neighbour. Now the right one.
+      camera = FakeCamera();
+      await _openScanner(tester);
+      await scan(tester, '39807155555555');
+      expect(fieldText(tester, l10n.fieldNewTag), '55555555');
+      expect(find.text(l10n.fieldInzh), findsNothing);
+      await pressText(tester, l10n.save);
+      expect(find.byType(TagScreen), findsNothing);
+    });
+
+    testWidgets('the tag goes away together with its number', (tester) async {
+      await replace(tester, '39807155555555');
+      camera = FakeCamera();
+      await _openScanner(tester);
+      await scan(tester, '39807187654321');
+      expect(fieldText(tester, l10n.fieldNewTag), '87654321');
       expect(fieldText(tester, l10n.fieldInzh), 'KZL187654321');
     });
   });
@@ -396,6 +453,31 @@ void main() {
         expect(find.byType(HerdScreen), findsOneWidget);
       });
     }
+
+    testWidgets('a browser goes back to all the pages under it', (
+      tester,
+    ) async {
+      await open(tester, l10n.tabHerd);
+      GoRouter.of(tester.element(find.byType(HerdScreen))).go(Routes.markLeft);
+      await tester.pumpAndSettle();
+      unawaited(
+        GoRouter.of(tester.element(find.byType(MarkLeftScreen)))
+            .push(Routes.animal('0412-f')),
+      );
+      await tester.pumpAndSettle();
+      await pressText(tester, l10n.tagReplace);
+      await type(tester, l10n.fieldNewTag, '0777');
+      await _openScanner(tester);
+      await tester.binding.handlePushRoute(Routes.today);
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanScreen), findsNothing);
+      expect(fieldText(tester, l10n.fieldNewTag), '0777');
+      for (var i = 0; i < 2; i++) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(MarkLeftScreen), findsOneWidget);
+    });
 
     testWidgets('is off after the back button of the phone', (tester) async {
       await open(tester, l10n.tabHerd);
@@ -466,9 +548,44 @@ void main() {
       await _openScanner(tester);
       await scan(tester, _new.bar);
       expect(find.text(l10n.scanNotFound), findsOneWidget);
+      // Not while the person reaches for the button.
+      await scan(tester, '39807287650000');
+      expect(fieldText(tester, l10n.scanByHand), _new.inzh);
+      await tester.pump(const Duration(seconds: 3));
       await scan(tester, _cow.bar);
       expect(find.byType(AnimalScreen), findsOneWidget);
     });
+  });
+
+  testWidgets('an animal that left is not added again', (tester) async {
+    final farm = await _farm();
+    // Its tag is all that was written down of its number.
+    await farm.addAnimal(_new.serial, species: Species.sheep);
+    await farm.animals.leave(
+      '${_new.serial}-f',
+      date: day('2026-12-01'),
+      reason: LeftReason.lost,
+    );
+    await open(tester, l10n.tabWeigh, farm: farm);
+    await _openScanner(tester);
+    await scan(tester, _new.bar);
+    expect(find.text(l10n.scanNotFound), findsOneWidget);
+    await press(tester, find.byType(LeftRow));
+    expect(find.byType(ScanScreen), findsNothing);
+    expect(
+      tester.widget<AnimalScreen>(find.byType(AnimalScreen)).id,
+      '${_new.serial}-f',
+    );
+  });
+
+  testWidgets('the badge above opens the refused changes', (tester) async {
+    final farm = await open(tester, l10n.tabHerd);
+    farm.sync.status = const SyncStatus(phase: SyncPhase.saved, failed: 2);
+    await tester.pumpAndSettle();
+    await _openScanner(tester);
+    await press(tester, find.byType(SyncBadge).hitTestable());
+    expect(find.byType(ScanScreen), findsNothing);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('the light is turned on and off', (tester) async {
@@ -510,7 +627,8 @@ void main() {
         ('0412/', false),
         ('0419', true),
         ('KZL1', false),
-        ('KZL2', true),
+        // Not a tag that somebody would add.
+        ('KZL2', false),
         // Printed large on the tag.
         ('1234567', false),
         ('1234568', true),
@@ -527,6 +645,43 @@ void main() {
       await type(tester, l10n.scanByHand, '9');
       await press(tester, find.byIcon(Icons.check));
       expect(find.text(l10n.scanNotFound), findsOneWidget);
+    });
+
+    for (final tab in [l10n.tabHerd, l10n.tabAdd]) {
+      testWidgets('without one of its digits is not taken in «$tab»', (
+        tester,
+      ) async {
+        await open(tester, tab);
+        await _openScanner(tester);
+        for (final text in ['398 07 1 1234567', 'KZL11234567']) {
+          await type(tester, l10n.scanByHand, text);
+          expect(find.text(l10n.errorInzh), findsNothing);
+          await press(tester, find.byIcon(Icons.check));
+          expect(find.text(l10n.errorInzh), findsOneWidget, reason: text);
+          expect(find.text(l10n.emptyAddOne), findsNothing);
+        }
+        await type(tester, l10n.scanByHand, 'KZL112345678');
+        expect(find.text(l10n.errorInzh), findsNothing);
+        await press(tester, find.byIcon(Icons.check));
+        expect(find.byType(ScanScreen), findsNothing);
+      });
+    }
+
+    testWidgets('leads to what is above the keyboard', (tester) async {
+      final farm = await _farm();
+      await farm.addAnimal('0500');
+      await farm.addAnimal('0500', sex: Sex.male);
+      await open(tester, l10n.tabHerd, farm: farm);
+      await _openScanner(tester);
+      final view = tester.view;
+      view.physicalSize = const Size(393, 659) * view.devicePixelRatio;
+      view.viewInsets = FakeViewPadding(bottom: 290 * view.devicePixelRatio);
+      await type(tester, l10n.scanByHand, '9');
+      await press(tester, find.byIcon(Icons.check));
+      expect(find.text(l10n.emptyAddOne).hitTestable(), findsOneWidget);
+      await type(tester, l10n.scanByHand, '0500');
+      await press(tester, find.byIcon(Icons.check));
+      expect(find.byType(AnimalRow).hitTestable(), findsNWidgets(2));
     });
 
     testWidgets('can be the digits under the bar code', (tester) async {

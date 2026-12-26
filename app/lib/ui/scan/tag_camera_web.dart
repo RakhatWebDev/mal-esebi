@@ -192,6 +192,8 @@ class PhoneCamera extends TagCamera {
 
     const angles = [0, 20, -20, 40, -40];
     for (var i = 0; turn == _turn;) {
+      await _nextPicture();
+      if (turn != _turn) return;
       final frame = _takeFrame(angles[i % angles.length]);
       if (frame != null) {
         answer = Completer();
@@ -212,6 +214,18 @@ class PhoneCamera extends TagCamera {
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
+  }
+
+  /// In the dark a camera gives only a few pictures in a second. The same one
+  /// read again proves nothing, see [CodeChecker].
+  Future<void> _nextPicture() async {
+    if (!_video.has('requestVideoFrameCallback')) return;
+    final next = Completer<void>();
+    _video.requestVideoFrameCallback(
+      ((JSAny? _, JSAny? _) => next.complete()).toJS,
+    );
+    // Better read slowly than never, if the browser does not tell.
+    await next.future.timeout(const Duration(seconds: 1), onTimeout: () {});
   }
 
   /// What is seen on the screen now, turned by [angle] degrees around the

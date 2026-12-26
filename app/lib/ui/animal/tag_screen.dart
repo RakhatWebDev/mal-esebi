@@ -44,6 +44,8 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   late final bool _isFirst = widget.animal.tagTemp;
   late CalendarDate? _registered = ref.read(todayProvider);
 
+  late final _numbers = NumberFields(tag: _tag, inzh: _inzh);
+
   /// Once given, the number stays with the animal whatever its tag is.
   late bool _asksInzh = widget.animal.inzh == null;
 
@@ -124,18 +126,23 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   Future<void> _scan(List<HerdEntry> animals) async {
     final number = await scanForNumber(context);
     if (number == null || !mounted) return;
+    final known = widget.animal.inzh;
     setState(() {
-      // Then the tag is of another animal, or the number on the card is wrong.
-      if (inzhParts(number) != null && number != widget.animal.inzh) {
-        _asksInzh = true;
+      // With another number the tag is of another animal, or the number on the
+      // card is wrong.
+      _asksInzh = known == null || inzhParts(number) != null && number != known;
+      if (!_asksInzh) {
+        _tag.clear();
+        _inzh.clear();
       }
-      fillNumber(number, tag: _tag, inzh: _asksInzh ? _inzh : null);
+      _numbers.fill(number);
       _tagError = null;
-      _inzhError = inzhError(
-        readInzh(_inzh),
-        id: widget.animal.id,
-        animals: animals,
-      );
+      _inzhError =
+          inzhError(readInzh(_inzh), id: widget.animal.id, animals: animals) ??
+          // Only a warning: the person can save it.
+          (known != null && _asksInzh
+              ? (l10n) => l10n.errorInzhOther(known)
+              : null);
     });
   }
 

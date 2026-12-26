@@ -11,6 +11,7 @@ import '../../domain/find.dart';
 import '../../domain/groups.dart';
 import '../../domain/inzh.dart';
 import '../../l10n/app_localizations.dart';
+import '../animal/leave_row.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
 import '../common/clock.dart';
@@ -58,7 +59,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   late final TagCamera _camera = ref.read(tagCameraProvider)();
   late final AppLifecycleListener _lifecycle;
   late final GoRouter _router;
-  late final Uri _address;
+
+  /// The pages under this one.
+  late final RouteMatchList _pages;
   var _checker = CodeChecker();
 
   /// A scanned number is put here too, so there is one place to look at.
@@ -67,6 +70,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   /// The number is complete: it was scanned, or the person has said so.
   bool _isWhole = false;
+
+  /// Nothing is read while it runs.
+  Timer? _pause;
 
   /// The last code was not from a tag.
   bool _isOther = false;
@@ -82,7 +88,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       onShow: _camera.start,
     );
     _router = GoRouter.of(context);
-    _address = _router.state.uri;
+    _pages = _router.routerDelegate.currentConfiguration;
     _router.routerDelegate.addListener(_closeWithPage);
     _router.routeInformationProvider.addListener(_closeWithSamePage);
   }
@@ -94,6 +100,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     _lifecycle.dispose();
     _camera.dispose();
     _text.dispose();
+    _pause?.cancel();
     super.dispose();
   }
 
@@ -102,24 +109,29 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   /// The back button of a browser changes the page under this one. Closes only
   /// the scanner, as in the installed app.
   void _closeWithPage() {
-    if (!_isOpen || _router.state.uri == _address) return;
+    if (!_isOpen || _router.state.uri == _pages.uri) return;
+    // Unless it was the badge above.
+    final isSettings = _router.state.uri.path == Routes.settings;
     Navigator.pop(context);
-    scheduleMicrotask(() => _router.go('$_address'));
+    if (!isSettings) scheduleMicrotask(() => _router.restore(_pages));
   }
 
   /// The history of a browser can have one page twice in a row.
   void _closeWithSamePage() {
     final uri = _router.routeInformationProvider.value.uri;
-    if (_isOpen && uri == _address) Navigator.pop(context);
+    if (_isOpen && uri == _pages.uri) Navigator.pop(context);
   }
 
   void _read(List<BarCode> codes) {
-    if (!_isOpen || _isAnswering) return;
+    if (!_isOpen || _isAnswering || (_pause?.isActive ?? false)) return;
     switch (_checker.add(codes)) {
       case ScannedTag(:final inzh):
         unawaited(HapticFeedback.mediumImpact());
         _text.text = inzh;
         _finish();
+        // When it is not in the herd, a tag next to it must not take its place
+        // while the person reaches for the button.
+        _pause = Timer(const Duration(seconds: 3), () {});
       case ScannedOther():
         setState(() => _isOther = true);
       case null:
@@ -134,6 +146,12 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   String get _number => readInzhFrom(_text.text) ?? _text.text.trim();
 
+  /// A digit is missing or wrong, and the person has not just begun to type.
+  bool get _isWrong =>
+      isWrongInzh(_text.text) &&
+      (_isWhole || withoutSpaces(_text.text).length >= 14) &&
+      _find().isEmpty;
+
   /// Those that the number can mean.
   List<HerdEntry> _find() => _number.isEmpty
       ? const []
@@ -142,17 +160,30 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   /// Closes the scanner when it is clear which animal or number is meant.
   void _finish() {
     if (_number.isEmpty) return;
-    if (!widget.findsAnimal) return Navigator.pop(context, _number);
-    final found = _find();
-    if (found.length == 1) return Navigator.pop(context, found.single);
+    if (widget.findsAnimal) {
+      final found = _find();
+      if (found.length == 1) return Navigator.pop(context, found.single);
+    } else if (!isWrongInzh(_text.text)) {
+      return Navigator.pop(context, _number);
+    }
     setState(() {
       _isWhole = true;
       _isOther = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final result = _result.currentContext;
-      if (result != null) Scrollable.ensureVisible(result, alignment: 1);
+      if (result == null) return;
+      Scrollable.ensureVisible(
+        result,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
     });
+  }
+
+  /// The card tells why this animal left and can bring it back.
+  void _openLeft(HerdEntry animal) {
+    Navigator.pop(context);
+    _router.go(Routes.animal(animal.id));
   }
 
   void _addNew() {
@@ -165,7 +196,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final herd = ref.watch(herdProvider).value ?? const [];
+    // They are read only while something listens to them.
+    ref.watch(herdProvider);
+    ref.watch(leftHerdProvider);
     return Scaffold(
       body: AppPage(
         title: l10n.scanTitle,
@@ -184,7 +217,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   runSpacing: _gap,
                   children: [
                     SizedBox(width: width, child: _Picture(_camera)),
-                    SizedBox(width: width, child: _answers(l10n, herd)),
+                    SizedBox(width: width, child: _answers(l10n)),
                   ],
                 );
               },
@@ -197,7 +230,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   static const _gap = 12.0;
 
-  Widget _answers(AppLocalizations l10n, List<HerdEntry> herd) => Column(
+  Widget _answers(AppLocalizations l10n) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: _gap,
     children: [
@@ -210,7 +243,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           spacing: _gap,
           children: [
             _byHand(l10n),
-            if (widget.findsAnimal && _number.isNotEmpty) ..._found(l10n, herd),
+            if (widget.findsAnimal && _number.isNotEmpty) ..._found(l10n),
           ],
         ),
       ),
@@ -248,8 +281,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
       // What is found stands under the field and has to be above the keyboard.
       scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 180),
+      decoration: InputDecoration(errorText: _isWrong ? l10n.errorInzh : null),
       onChanged: (_) => setState(() {
         _isWhole = _isOther = false;
+        _pause?.cancel();
         // Now the same tag can be scanned again.
         _checker = CodeChecker();
       }),
@@ -257,23 +292,38 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     ),
   );
 
-  List<Widget> _found(AppLocalizations l10n, List<HerdEntry> herd) {
+  List<Widget> _found(AppLocalizations l10n) {
+    final herd = ref.read(herdProvider).value ?? const [];
+    final left = ref.read(leftHerdProvider).value ?? const [];
     final found = findByNumber(herd, _number);
-    if (found.isEmpty && !_isWhole && _canGoOn(herd)) return const [];
+    if (found.isEmpty &&
+        (isWrongInzh(_text.text) || !_isWhole && _canGoOn(herd))) {
+      return const [];
+    }
     return [
       if (found.length != 1)
         Semantics(
-          key: _result,
           liveRegion: true,
           child: Text(
             found.isEmpty ? l10n.scanNotFound : l10n.scanSeveral,
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-      if (found.isEmpty)
-        OutlinedButton(onPressed: _addNew, child: Text(l10n.emptyAddOne)),
-      for (final animal in found)
-        _Animal(animal, onTap: () => Navigator.pop(context, animal)),
+      if (found.isEmpty) ...[
+        for (final animal in findByNumber(left, _number))
+          LeftRow(animal, onTap: () => _openLeft(animal)),
+        OutlinedButton(
+          key: _result,
+          onPressed: _addNew,
+          child: Text(l10n.emptyAddOne),
+        ),
+      ],
+      for (final (i, animal) in found.indexed)
+        _Animal(
+          animal,
+          key: i == 1 ? _result : null,
+          onTap: () => Navigator.pop(context, animal),
+        ),
     ];
   }
 
@@ -389,7 +439,7 @@ class _Light extends StatelessWidget {
 }
 
 class _Animal extends ConsumerWidget {
-  const _Animal(this.animal, {required this.onTap});
+  const _Animal(this.animal, {super.key, required this.onTap});
 
   final HerdEntry animal;
   final VoidCallback onTap;

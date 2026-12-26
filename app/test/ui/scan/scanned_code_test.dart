@@ -25,6 +25,25 @@ void main() {
     }
   });
 
+  group('isWrongInzh', () {
+    for (final (text, isWrong) in [
+      (_bar, false),
+      (_inzh, false),
+      ('KZL1 123456789', false),
+      ('398 07 1 1234567', true),
+      ('3980711234567890', true),
+      ('39899112345678', true),
+      ('KZL11234567', true),
+      // Can be a serial number.
+      ('398123456', false),
+      ('12345678', false),
+      ('0412/1', false),
+      ('', false),
+    ]) {
+      test('$text: $isWrong', () => expect(isWrongInzh(text), isWrong));
+    }
+  });
+
   group('CodeChecker', () {
     late CodeChecker checker;
     setUp(() => checker = CodeChecker());

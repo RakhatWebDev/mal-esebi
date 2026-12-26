@@ -8,6 +8,14 @@ String? readInzhFrom(String text) {
   return inzhFromBarcode(number) ?? (inzhParts(number) == null ? null : number);
 }
 
+/// Whether [text] was meant to be a whole number of the state register, but has
+/// a digit too few or a wrong one. A serial number alone is shorter.
+bool isWrongInzh(String text) =>
+    _wholeInzh.hasMatch(withoutSpaces(text).toUpperCase()) &&
+    readInzhFrom(text) == null;
+
+final _wholeInzh = RegExp(r'^(398[0-9]{7,}|KZ[A-Z].*)$');
+
 /// What the scanner says after a frame.
 sealed class Scan {
   const Scan();

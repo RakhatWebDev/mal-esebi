@@ -53,6 +53,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     for (final field in _Field.values) field: TextEditingController(),
   };
   final _focus = {for (final field in _Field.values) field: FocusNode()};
+  late final _numbers = NumberFields(
+    tag: _text[_Field.tag]!,
+    inzh: _text[_Field.inzh]!,
+  );
   _Errors _errors = {};
   final _parents = ParentsForm();
   late AgeForm _age = AgeForm(today: ref.read(todayProvider));
@@ -133,15 +137,18 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   }
 
   void _fillNumber(String number) {
-    // The scanned tag is on the animal already.
-    if (_noTag) _setNoTag(false);
-    final inzh = _text[_Field.inzh]!;
-    fillNumber(number, tag: _text[_Field.tag]!, inzh: inzh);
+    if (_noTag) {
+      // The scanned tag is on the animal already, instead of this number.
+      _text[_Field.tag]!.clear();
+      _suggestedTag = '';
+      _setNoTag(false);
+    }
+    _numbers.fill(number);
     if (inzhParts(number)?.species case final species?) {
       _chosenSpecies = species;
     }
     _followMother();
-    final wrongInzh = _inzhError(readInzh(inzh));
+    final wrongInzh = _inzhError(readInzh(_text[_Field.inzh]!));
     setState(() {
       _errors.remove(_Field.tag);
       wrongInzh == null
@@ -160,7 +167,13 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   );
 
   void _setNoTag(bool noTag) {
-    setState(() => _noTag = noTag);
+    setState(() {
+      _noTag = noTag;
+      if (!noTag) return;
+      // It was the tag of another animal, of the mother for example.
+      _numbers.clear();
+      _errors.remove(_Field.inzh);
+    });
     noTag ? _assumeBirth() : _forgetAssumedBirth();
     _suggestTag();
     if (noTag && _parents.mother.text.isEmpty) showField(_parents.motherFocus);
@@ -472,6 +485,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   void _clear() {
     final oldAge = _age;
     setState(() {
+      _numbers.clear();
       for (final text in _text.values) {
         text.clear();
       }
