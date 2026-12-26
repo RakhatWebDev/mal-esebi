@@ -163,8 +163,8 @@
 | Ключ | Параметры | Где | В прототипе |
 |---|---|---|---|
 | `startTitle`, `startHint` | | Первый экран | |
-| `startCreate`, `startJoin`, `startLater` | | Три кнопки | |
-| `fieldFarmName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
+| `startCreate`, `startJoin`, `startRestore`, `startLater` | | Кнопки | |
+| `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
 | `doneFarmCreated` | `code` | Код для работников | |
 | `doneJoined` | `farm` | Сообщение | |
 
@@ -174,14 +174,19 @@
 |---|---|---|---|
 | `settingsTitle`, `settingsLanguage`, `settingsFarm` | | Разделы | |
 | `settingsJoinCode`, `settingsJoinCodeShare` | | Код приглашения | |
+| `settingsJoinCodeChange`, `settingsJoinCodeChangeConfirm` | | Смена кода, только владелец | |
 | `settingsMembers` | | Участники | |
 | `memberRole` | `role` select | Владелец, работник | |
+| `memberSince` | `date` | С какого дня в ферме | |
+| `memberRemove` | | Кнопка у работника, только владелец | |
+| `memberRemoveConfirm` | `name` | Вопрос перед удалением | |
 | `settingsGroups` | | Пороги групп | |
 | `settingsCalfUntil`, `settingsSteerUntil`, `settingsHeiferUntil` | | Поля порогов | |
 | `settingsPhotosMobile` | | Фото по мобильной сети | |
 | `settingsSyncNow` | | Кнопка «Отправить» | |
 | `settingsExport`, `settingsBackup`, `settingsRestore`, `settingsRestoreConfirm` | | Экспорт и копия | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
+| `settingsRecoveryKeyReplaces`, `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
 | `settingsModel` | `version` | Версия модели веса | |
 | `failedTitle`, `failedRetry` | | Список несохранённого | |
 | `failedReason` | `code` select | Почему сервер отказал | |
@@ -196,7 +201,11 @@
 | `errorKg` | | Неверный вес | `eKg` |
 | `errorCount` | | Не от 1 до 300 | `eCount` |
 | `errorAge` | | Возраст, вписанный вручную, больше 50 лет, например год рождения в поле «Лет» | |
-| `errorJoinCode` | | Неверный код | |
+| `errorJoinCode`, `errorRecoveryKey` | | Неверный код или ключ | |
+| `errorFarmName` | | Пустое название фермы | |
+| `errorFarmTaken` | | Ферма с этого телефона уже есть на сервере, но под другим входом: так бывает после восстановления из копии | |
+| `errorMonths` | | Возраст групп не от 1 до 120 месяцев | |
+| `errorTooManyAttempts` | | После 10 неверных кодов нужно подождать | |
 | `errorNetwork` | | Нужен интернет | |
 | `errorUnknown` | | Прочее | |
 | `openFailedTitle`, `openFailedHint`, `openFailedRetry` | | Вместо приложения: база на телефоне не открылась | |
