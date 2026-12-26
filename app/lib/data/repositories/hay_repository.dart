@@ -7,7 +7,8 @@ abstract interface class HayRepository {
   /// From 0 to 366.
   Future<void> setDaysOnHay(int days);
 
-  /// First day on hay. While it is null the stock does not decrease.
+  /// First day on hay. While it is null the stock does not decrease. When it
+  /// is in the next winter, the hay that was already eaten is taken off first.
   Future<void> setFeedingFrom(CalendarDate? day);
 
   /// Tonnes that there are today, 0 or more.
@@ -17,9 +18,10 @@ abstract interface class HayRepository {
   /// tonnes.
   Future<void> setBaleKg(int? kg);
 
-  /// Kilograms per head per day, 0 or more.
+  /// Kilograms per head per day, 0 or more. Acts from today: the hay that was
+  /// already eaten is taken off the stock first.
   Future<void> setNorm(AnimalGroup group, double kg);
 
-  /// Added to the norms in frost, from 0 to 100.
+  /// Added to the norms in frost, from 0 to 100. Acts from today like a norm.
   Future<void> setFrostPercent(int percent);
 }

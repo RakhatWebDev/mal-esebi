@@ -3,6 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('order', () {
+    test('a calf goes after its mother', () {
+      final sorted = ['0413', '0412/10', '0412/2', '0412']..sort(compareTags);
+      expect(sorted, ['0412', '0412/2', '0412/10', '0413']);
+    });
+
     test('numbers by value, then tags with letters', () {
       final sorted = ['KZ2', '100', 'KZ10', '020', '3', 'kz1']
         ..sort(compareTags);

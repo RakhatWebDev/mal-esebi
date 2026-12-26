@@ -1,6 +1,8 @@
 import '../data/repositories/animal_repository.dart';
 import 'groups.dart';
+import 'inzh.dart';
 import 'models/models.dart';
+import 'tagging.dart';
 import 'tags.dart';
 import 'weight.dart';
 
@@ -25,7 +27,9 @@ enum HerdFilter {
   final AnimalGroup? group;
 }
 
-/// Animals that pass [filter] and have [query] in the tag, sorted by tag.
+/// Animals that pass [filter] and have [query] in the tag or in an old tag,
+/// sorted by tag. A number of the state register is found by its beginning or
+/// its last digits, at least four characters.
 List<HerdEntry> filterHerd(
   Iterable<HerdEntry> herd, {
   required CalendarDate today,
@@ -40,8 +44,18 @@ List<HerdEntry> filterHerd(
     HerdFilter.approxAge => entry.birthApprox,
     _ => groupOf(entry, today, settings) == filter.group,
   };
+  bool has(String number) => number.toLowerCase().contains(text);
+  // On one farm these numbers begin alike, so a few digits from the middle
+  // would find the whole herd.
+  final number = withoutSpaces(text);
+  bool isInzh(String inzh) =>
+      number.length >= 4 && (inzh.startsWith(number) || inzh.endsWith(number));
+  bool matches(HerdEntry entry) =>
+      has(entry.tag) ||
+      entry.oldTags.any(has) ||
+      isInzh((entry.inzh ?? '').toLowerCase());
   return sortedByTag(
-    herd.where((e) => e.tag.toLowerCase().contains(text) && passes(e)),
+    herd.where((entry) => matches(entry) && passes(entry)),
     (entry) => entry.tag,
   );
 }
@@ -55,6 +69,12 @@ class HerdCounts {
     required this.approxAge,
     required this.examples,
     required this.conflictingTags,
+    required this.withoutTag,
+    required this.tagsDue,
+    required this.tagsLate,
+    required this.nextTagDeadline,
+    required this.expecting,
+    required this.expectingThisMonth,
   });
 
   final int total;
@@ -67,6 +87,22 @@ class HerdCounts {
 
   /// Tags that the server found on more than one animal, each one once.
   final List<String> conflictingTags;
+
+  /// Animals with a temporary number.
+  final int withoutTag;
+
+  /// Those of them that need a tag now, see [tagDue].
+  final int tagsDue;
+
+  /// Those of them whose last day has passed.
+  final int tagsLate;
+
+  /// The nearest last day that has not passed yet. Null when there is none.
+  final CalendarDate? nextTagDeadline;
+
+  /// Animals with a month of the expected calving, also a past one.
+  final int expecting;
+  final int expectingThisMonth;
 
   int of(HerdFilter filter) => switch (filter) {
     HerdFilter.all => total,
@@ -84,6 +120,9 @@ HerdCounts countHerd(
   final byGroup = {for (final group in AnimalGroup.values) group: 0};
   final conflicts = <String>{};
   var total = 0, unweighed = 0, approx = 0, examples = 0;
+  var withoutTag = 0, tagsDue = 0, tagsLate = 0;
+  var expecting = 0, expectingThisMonth = 0;
+  CalendarDate? nextDeadline;
   for (final entry in herd) {
     total++;
     byGroup.update(groupOf(entry, today, settings), (count) => count + 1);
@@ -91,6 +130,22 @@ HerdCounts countHerd(
     if (entry.birthApprox) approx++;
     if (entry.isExample) examples++;
     if (entry.tagConflict) conflicts.add(entry.tag);
+    if (entry.tagTemp) withoutTag++;
+    if (tagDue(entry, today)) {
+      tagsDue++;
+      if (entry.birthDate case final birth?) {
+        final deadline = tagDeadline(birth);
+        if (deadline < today) {
+          tagsLate++;
+        } else if (nextDeadline == null || deadline < nextDeadline) {
+          nextDeadline = deadline;
+        }
+      }
+    }
+    if (entry.dueDate case final due?) {
+      expecting++;
+      if (due.firstOfMonth == today.firstOfMonth) expectingThisMonth++;
+    }
   }
   return HerdCounts(
     total: total,
@@ -99,5 +154,11 @@ HerdCounts countHerd(
     approxAge: approx,
     examples: examples,
     conflictingTags: conflicts.toList()..sort(compareTags),
+    withoutTag: withoutTag,
+    tagsDue: tagsDue,
+    tagsLate: tagsLate,
+    nextTagDeadline: nextDeadline,
+    expecting: expecting,
+    expectingThisMonth: expectingThisMonth,
   );
 }

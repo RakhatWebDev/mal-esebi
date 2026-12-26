@@ -28,10 +28,14 @@ abstract interface class AnimalRepository {
 
   /// Returns the id of the new animal, together with [firstWeighing] when given.
   ///
+  /// When it is the calf that its mother was expected to have, clears her
+  /// [Animal.dueDate].
+  ///
   /// Throws [EmptyTagException] or [TagTakenException].
   Future<String> add(AnimalDraft draft, {WeighingDraft? firstWeighing});
 
   /// Adds up to [maxBatch] animals in one transaction and skips taken tags.
+  /// Clears [Animal.dueDate] of the mothers like [add].
   Future<BatchResult> addBatch(List<AnimalDraft> drafts);
 
   /// Saves the fields that differ between [from] and [to].
