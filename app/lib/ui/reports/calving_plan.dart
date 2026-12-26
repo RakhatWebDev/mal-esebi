@@ -48,7 +48,7 @@ String calvingText(AppLocalizations l10n, List<CalvingPlan> plans) => [
 ].join('\n');
 
 /// The same as rows of a table, the first with the names of the columns.
-List<List<String>> calvingTable(
+List<List<Object?>> calvingTable(
   AppLocalizations l10n,
   List<CalvingPlan> plans,
 ) => [
@@ -64,8 +64,7 @@ List<List<String>> calvingTable(
         [
           formatMonth(month, l10n.localeName),
           l10n.species(species.code),
-          // With «№» it stays a text: Excel makes 412 of 0412.
-          l10n.animalTitle(animal.tag),
-          animal.inzh ?? '',
+          animal.tag,
+          animal.inzh,
         ],
 ];

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app/data/export/phone_files.dart';
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/herd/herd_screen.dart';
@@ -10,6 +11,7 @@ import 'package:app/ui/reports/calving_screen.dart';
 import 'package:app/ui/reports/mark_due_screen.dart';
 import 'package:app/ui/reports/share_report.dart';
 import 'package:app/ui/settings/share_text.dart';
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,17 +19,35 @@ import '../form_actions.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
 
+/// The other apps of the phone. The browser on it cannot share a table.
+class _PhoneFiles implements PhoneFiles {
+  final shared = <(String name, Uint8List bytes)>[];
+
+  @override
+  Future<ShareOutcome> share({
+    required String name,
+    required String mimeType,
+    required Uint8List bytes,
+  }) async {
+    shared.add((name, bytes));
+    return ShareOutcome.downloaded;
+  }
+
+  @override
+  Future<Uint8List?> choose() => throw UnimplementedError();
+}
+
 /// «График отёла».
 void main() {
   final l10n = texts('ru');
   late List<String> sentTexts;
   late Future<void> Function() onShare;
-  late List<(String name, Uint8List file)> sentTables;
+  late _PhoneFiles files;
 
   setUp(() {
     sentTexts = [];
     onShare = () async {};
-    sentTables = [];
+    files = _PhoneFiles();
   });
 
   Future<FakeFarm> herd() async {
@@ -61,9 +81,7 @@ void main() {
           sentTexts.add(text);
           return onShare();
         }),
-        shareTableProvider.overrideWithValue(
-          (csv, name, {required origin}) async => sentTables.add((name, csv)),
-        ),
+        phoneFilesProvider.overrideWithValue(files),
       ],
     );
     await openTab(tester, l10n.tabHerd);
@@ -93,12 +111,11 @@ void main() {
 март 2027: 1 голова
 № 0120''',
       [
-        'Ожидаемые роды;Вид;Бирка;ИНЖ',
-        'ноябрь 2026;КРС;№ 0410;',
-        'март 2027;КРС;№ 0412;',
-        'март 2027;КРС;№ 0413;KZL112345673',
-        'март 2027;Овца;№ 0120;',
-        '',
+        ['Ожидаемые роды', 'Вид', 'Бирка', 'ИНЖ'],
+        ['ноябрь 2026', 'КРС', '0410', null],
+        ['март 2027', 'КРС', '0412', null],
+        ['март 2027', 'КРС', '0413', 'KZL112345673'],
+        ['март 2027', 'Овца', '0120', null],
       ],
     ),
     (
@@ -121,12 +138,11 @@ void main() {
 наурыз 2027: 1 бас
 № 0120''',
       [
-        'Төлдейтін айы;Түрі;Сырға;Жеке нөмірі',
-        'қараша 2026;ІҚМ;№ 0410;',
-        'наурыз 2027;ІҚМ;№ 0412;',
-        'наурыз 2027;ІҚМ;№ 0413;KZL112345673',
-        'наурыз 2027;Қой;№ 0120;',
-        '',
+        ['Төлдейтін айы', 'Түрі', 'Сырға', 'Жеке нөмірі'],
+        ['қараша 2026', 'ІҚМ', '0410', null],
+        ['наурыз 2027', 'ІҚМ', '0412', null],
+        ['наурыз 2027', 'ІҚМ', '0413', 'KZL112345673'],
+        ['наурыз 2027', 'Қой', '0120', null],
       ],
     ),
   ]) {
@@ -164,15 +180,21 @@ void main() {
       });
 
       testWidgets('is sent as a text and as a table', (tester) async {
-        await openPlan(tester, language: language);
+        final farm = await herd();
+        await openPlan(tester, farm: farm, language: language);
         await pressText(tester, l10n.shareText);
         expect(sentTexts, [text]);
         await pressText(tester, l10n.shareTable);
-        final (name, file) = sentTables.single;
-        expect(name, 'mal-esebi-calving-2026-12-25.csv');
-        // Excel reads Cyrillic only with this mark.
-        expect(file.take(3), [0xEF, 0xBB, 0xBF]);
-        expect(utf8.decode(file).split('\r\n'), table);
+        final (name, bytes) = files.shared.single;
+        expect(name, 'mal-esebi-calving-2026-12-25.xlsx');
+        final book = ZipDecoder().decodeBytes(bytes);
+        final cells = utf8.decode(
+          book.findFile('xl/sharedStrings.xml')!.readBytes()!,
+        );
+        expect(find.text(l10n.doneDownloaded), findsOneWidget);
+        // The zero of the tag is kept.
+        expect(cells, contains('>0412<'));
+        expect(calvingTable(l10n, calvingPlans(await farm.herd)), table);
       });
 
       testWidgets('nobody is marked yet', (tester) async {
@@ -268,17 +290,5 @@ void main() {
     expect(find.byType(MarkDueScreen), findsNothing);
     expect(find.byType(CalvingScreen), findsNothing);
     expect(find.byType(HerdScreen), findsOneWidget);
-  });
-
-  test('a table with special signs stays in its columns', () {
-    expect(
-      utf8.decode(
-        toCsv([
-          ['a;b', 'say "x"', 'two\nlines', 'plain, 1'],
-        ]),
-        allowMalformed: false,
-      ),
-      '"a;b";"say ""x""";"two\nlines";plain, 1\r\n',
-    );
   });
 }

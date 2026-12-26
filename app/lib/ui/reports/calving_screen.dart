@@ -44,9 +44,10 @@ class CalvingScreen extends ConsumerWidget {
               ),
               if (plans.isNotEmpty)
                 ShareReport(
+                  title: l10n.duePlan,
                   text: () => calvingText(l10n, plans),
                   table: () => calvingTable(l10n, plans),
-                  fileName: 'mal-esebi-calving-${ref.read(todayProvider)}.csv',
+                  fileName: 'mal-esebi-calving-${ref.read(todayProvider)}',
                 ),
             ],
           ),
