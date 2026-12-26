@@ -4,16 +4,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
+import '../../domain/age.dart';
 import '../../domain/models/models.dart';
+import '../../domain/tagging.dart';
 import '../../domain/tags.dart';
 import '../../l10n/app_localizations.dart';
 import '../animal/age_form.dart';
 import '../animal/choice.dart';
+import '../animal/date_field.dart';
+import '../animal/inzh_field.dart';
+import '../animal/parents.dart';
+import '../animal/parents_form.dart';
 import '../animal/saving.dart';
 import '../animal/show_field.dart';
 import '../animal/species_sex_fields.dart';
 import '../animal/tag_field.dart';
 import '../common/clock.dart';
+import '../common/farm_data.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/toast.dart';
@@ -32,10 +39,9 @@ class AddScreen extends ConsumerStatefulWidget {
 }
 
 /// The fields that can have a mistake. The age has its own error.
-enum _Field { tag, weight, firstTag, count }
+enum _Field { tag, inzh, weight, firstTag, count }
 
-/// Not ready texts: the language can be changed while the errors are shown.
-typedef _Errors = Map<_Field, String Function(AppLocalizations l10n)>;
+typedef _Errors = Map<_Field, FieldError>;
 
 class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   final _text = {
@@ -43,11 +49,22 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
   };
   final _focus = {for (final field in _Field.values) field: FocusNode()};
   _Errors _errors = {};
-  final _mother = TextEditingController();
+  final _parents = ParentsForm();
   late AgeForm _age = AgeForm(today: ref.read(todayProvider));
   Species _species = Species.cattle;
   Sex _sex = Sex.female;
+  CalendarDate? _bought;
   bool _isOpen = false;
+
+  /// The animal has no official tag yet, so its number is temporary.
+  bool _noTag = false;
+
+  /// The temporary number as the app has made it up. Another one in the field
+  /// was typed by a person and stays.
+  String _suggestedTag = '';
+
+  /// The date of birth that the app has put in itself.
+  CalendarDate? _assumedBirth;
 
   @override
   void didChangeDependencies() {
@@ -81,14 +98,70 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     for (final focus in _focus.values) {
       focus.dispose();
     }
-    _mother.dispose();
+    _parents.dispose();
     _age.dispose();
     super.dispose();
+  }
+
+  void _setNoTag(bool noTag) {
+    setState(() => _noTag = noTag);
+    if (noTag) {
+      // Almost always it is a calf that was born today.
+      if (!_age.byHand && _age.date == null && _bought == null) {
+        _age.date = _assumedBirth = ref.read(todayProvider);
+      }
+    } else {
+      _forgetAssumedBirth();
+    }
+    _suggestTag();
+    if (noTag && _parents.mother.text.isEmpty) showField(_parents.motherFocus);
+  }
+
+  void _forgetAssumedBirth() {
+    if (_age.date != null && _age.date == _assumedBirth) _age.date = null;
+    _assumedBirth = null;
+  }
+
+  void _setBought(CalendarDate? date) {
+    setState(() => _bought = date);
+    if (date != null) _forgetAssumedBirth();
+    _suggestTag();
+  }
+
+  void _typedMother() {
+    final mother = _mother;
+    setState(() {
+      if (mother != null) _species = mother.species;
+    });
+    _suggestTag();
+  }
+
+  /// The mother in the herd whose number is typed.
+  HerdEntry? get _mother => _bought == null
+      ? _parents.motherIn(ref.read(parentsProvider(Sex.female)))
+      : null;
+
+  /// Puts the next free number after the number of the mother into the field.
+  void _suggestTag() {
+    final tag = _text[_Field.tag]!;
+    if (tag.text != _suggestedTag) return;
+    _suggestedTag = _noTag
+        ? temporaryTag(
+                _mother?.tag ?? _parents.mother.text,
+                ref.read(herdProvider).value ?? const [],
+              ) ??
+              ''
+        : '';
+    if (tag.text == _suggestedTag) return;
+    tag.text = _suggestedTag;
+    _typed(_Field.tag);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Another phone can take the number while the form is being filled in.
+    ref.listen(herdProvider, (_, _) => _suggestTag());
     return AppPage(
       title: l10n.addTitle,
       slivers: [
@@ -107,16 +180,9 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
                   () => context.go(many ? Routes.addMany : Routes.add),
                 ),
               ),
-              if (widget.many)
-                ..._groupTags(l10n)
-              else
-                TagField(
-                  label: l10n.fieldTag,
-                  controller: _text[_Field.tag]!,
-                  focusNode: _focus[_Field.tag],
-                  error: _errors[_Field.tag]?.call(l10n),
-                  onChanged: () => _typed(_Field.tag),
-                ),
+              if (widget.many) ..._groupTags(l10n) else ..._tag(l10n),
+              // A calf without a tag is called by the number of its mother.
+              if (!widget.many && _noTag) ..._parentFields(),
               SpeciesSexFields(
                 species: _species,
                 sex: _sex,
@@ -124,12 +190,16 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
                 onSex: (sex) => setState(() => _sex = sex),
               ),
               AgeFields(form: _age, today: ref.watch(todayProvider)),
+              if (!widget.many && !_noTag) ..._parentFields(),
+              _purchaseDate(l10n),
               if (!widget.many) ...[
-                TagField(
-                  label: l10n.fieldMother,
-                  hint: l10n.fieldMotherHint,
-                  controller: _mother,
-                ),
+                if (!_noTag)
+                  InzhField(
+                    controller: _text[_Field.inzh]!,
+                    focusNode: _focus[_Field.inzh]!,
+                    error: _errors[_Field.inzh]?.call(l10n),
+                    onChanged: () => _typed(_Field.inzh),
+                  ),
                 _number(l10n, _Field.weight, decimals: 1),
               ],
               FilledButton(
@@ -142,6 +212,62 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       ],
     );
   }
+
+  List<Widget> _tag(AppLocalizations l10n) => [
+    TagField(
+      label: l10n.fieldTag,
+      controller: _text[_Field.tag]!,
+      focusNode: _focus[_Field.tag],
+      // A temporary number has a slash, which is not among the digits.
+      keyboardType: _noTag ? TextInputType.datetime : TextInputType.number,
+      error: _errors[_Field.tag]?.call(l10n),
+      onChanged: () => _typed(_Field.tag),
+    ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(l10n.fieldTagTemp),
+      subtitle: _noTag ? Text(l10n.fieldTagTempHint) : null,
+      value: _noTag,
+      onChanged: _setNoTag,
+    ),
+  ];
+
+  /// They move up when the animal has no tag. With keys they stay the same
+  /// fields, so the cursor and the keyboard are not lost.
+  List<Widget> _parentFields() => [
+    MotherField(
+      key: const ValueKey(Sex.female),
+      form: _parents,
+      bought: _bought != null,
+      onChanged: _typedMother,
+    ),
+    SireField(
+      key: const ValueKey(Sex.male),
+      form: _parents,
+      species: _species,
+      bought: _bought != null,
+      onChanged: () => setState(() {}),
+    ),
+  ];
+
+  Widget _purchaseDate(AppLocalizations l10n) => ListenableBuilder(
+    listenable: _age,
+    builder: (_, _) {
+      final today = ref.watch(todayProvider);
+      return DateField(
+        label: l10n.fieldPurchaseDate,
+        date: _bought,
+        today: today,
+        // Nobody is bought before the birth that a person has entered.
+        first: switch (_age.date) {
+          final birth? when !_age.byHand && birth != _assumedBirth => birth,
+          _ => CalendarDate(today.year - maxAgeYears, 1, 1),
+        },
+        onChanged: _setBought,
+        onCleared: () => _setBought(null),
+      );
+    },
+  );
 
   List<Widget> _groupTags(AppLocalizations l10n) => [
     Row(
@@ -159,6 +285,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       NumberField(
         label: switch (field) {
           _Field.tag => l10n.fieldTag,
+          _Field.inzh => l10n.fieldInzh,
           _Field.weight => l10n.fieldFirstWeight,
           _Field.firstTag => l10n.fieldFromTag,
           _Field.count => l10n.fieldCount,
@@ -178,20 +305,48 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     final tag = _text[_Field.tag]!.text.trim();
     final weight = _text[_Field.weight]!.text;
     final kg = parseNumber(weight);
+    final inzh = _noTag ? null : readInzh(_text[_Field.inzh]!);
     final birth = _check({
       if (tag.isEmpty) _Field.tag: (l10n) => l10n.errorTagEmpty,
+      _Field.inzh: ?inzhError(
+        inzh,
+        animals: [
+          ...?ref.read(herdProvider).value,
+          ...?ref.read(leftHerdProvider).value,
+        ],
+      ),
       if (weight.isNotEmpty && !(kg != null && kg > 0 && kg < Weighing.maxKg))
         _Field.weight: (l10n) => l10n.errorKg,
     });
     if (birth == null) return;
 
-    final mother = _mother.text.trim();
+    final bought = _bought != null;
+    final sire = _parents.readSire(
+      ref.read(parentsProvider(Sex.male)),
+      _species,
+      bought: bought,
+    );
     final String id;
     try {
       id = await ref
           .read(animalRepositoryProvider)
           .add(
-            _draft(tag, birth, mother: mother.isEmpty ? null : mother),
+            AnimalDraft(
+              tag: tag,
+              tagTemp: _noTag,
+              species: _species,
+              sex: _sex,
+              birthDate: birth.date,
+              birthApprox: birth.approx,
+              motherTag: _parents.motherTag(
+                ref.read(parentsProvider(Sex.female)),
+                bought: bought,
+              ),
+              sireTag: sire.tag,
+              sireNo: sire.number,
+              inzh: inzh,
+              purchaseDate: _bought,
+            ),
             firstWeighing: kg == null
                 ? null
                 : WeighingDraft(date: ref.read(todayProvider), kg: kg),
@@ -215,7 +370,15 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     if (birth == null) return;
 
     final result = await ref.read(animalRepositoryProvider).addBatch([
-      for (final tag in tagRange(first, count.toInt())) _draft(tag, birth),
+      for (final tag in tagRange(first, count.toInt()))
+        AnimalDraft(
+          tag: tag,
+          species: _species,
+          sex: _sex,
+          birthDate: birth.date,
+          birthApprox: birth.approx,
+          purchaseDate: _bought,
+        ),
     ]);
     if (!mounted) return;
     ref.read(herdViewProvider.notifier).show();
@@ -234,21 +397,13 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       for (final field in [_Field.tag, _Field.firstTag, _Field.count])
         if (errors.containsKey(field)) _focus[field]!,
       if (birth == null) _age.yearsFocus,
-      if (errors.containsKey(_Field.weight)) _focus[_Field.weight]!,
+      for (final field in [_Field.inzh, _Field.weight])
+        if (errors.containsKey(field)) _focus[field]!,
     ];
     if (wrong.isEmpty) return birth;
     showField(wrong.first);
     return null;
   }
-
-  AnimalDraft _draft(String tag, Birth birth, {String? mother}) => AnimalDraft(
-    tag: tag,
-    species: _species,
-    sex: _sex,
-    birthDate: birth.date,
-    birthApprox: birth.approx,
-    motherTag: mother,
-  );
 
   /// Empties the form for the next animal and shows what was added.
   void _leave(String message, String address) {
@@ -257,7 +412,11 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       for (final text in _text.values) {
         text.clear();
       }
-      _mother.clear();
+      _parents.clear();
+      _bought = null;
+      _noTag = false;
+      _suggestedTag = '';
+      _assumedBirth = null;
       _age = AgeForm(today: ref.read(todayProvider));
       _species = Species.cattle;
       _sex = Sex.female;

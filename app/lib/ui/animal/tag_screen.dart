@@ -1,0 +1,147 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/providers.dart';
+import '../../data/repositories/animal_repository.dart';
+import '../../domain/models/models.dart';
+import '../../l10n/app_localizations.dart';
+import '../common/clock.dart';
+import '../common/farm_data.dart';
+import '../common/toast.dart';
+import '../shell/app_page.dart';
+import 'date_field.dart';
+import 'dates.dart';
+import 'inzh_field.dart';
+import 'parents.dart';
+import 'saving.dart';
+import 'show_field.dart';
+import 'tag_field.dart';
+
+/// Gives an official tag to an animal with a temporary number, or a new tag to
+/// one that has lost its own. Its weighings and its card stay.
+class TagScreen extends ConsumerStatefulWidget {
+  const TagScreen(this.animal, {super.key});
+
+  /// As it was when the form was opened.
+  final Animal animal;
+
+  @override
+  ConsumerState<TagScreen> createState() => _TagScreenState();
+}
+
+class _TagScreenState extends ConsumerState<TagScreen> with Saving {
+  final _tag = TextEditingController();
+  final _inzh = TextEditingController();
+  final _tagFocus = FocusNode();
+  final _inzhFocus = FocusNode();
+  FieldError? _tagError;
+  FieldError? _inzhError;
+
+  /// The vet enters an animal into the register when its first tag is put on.
+  late final bool _isFirst = widget.animal.tagTemp;
+  late CalendarDate? _registered = ref.read(todayProvider);
+
+  @override
+  void dispose() {
+    _tag.dispose();
+    _inzh.dispose();
+    _tagFocus.dispose();
+    _inzhFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final today = ref.watch(todayProvider);
+    return Scaffold(
+      body: AppPage(
+        title: _isFirst ? l10n.tagPlaced : l10n.tagReplace,
+        backLabel: l10n.cancel,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Text(
+                  l10n.animalTitle(widget.animal.tag),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                TagField(
+                  label: l10n.fieldNewTag,
+                  controller: _tag,
+                  focusNode: _tagFocus,
+                  error: _tagError?.call(l10n),
+                  onChanged: () => setState(() => _tagError = null),
+                ),
+                // Once given, it stays with the animal whatever its tag is.
+                if (widget.animal.inzh == null)
+                  InzhField(
+                    controller: _inzh,
+                    focusNode: _inzhFocus,
+                    error: _inzhError?.call(l10n),
+                    onChanged: () => setState(() => _inzhError = null),
+                  ),
+                if (_isFirst)
+                  DateField(
+                    label: l10n.fieldRegisteredDate,
+                    date: _registered,
+                    today: today,
+                    first: firstDayOf(widget.animal, today),
+                    onChanged: (date) => setState(() => _registered = date),
+                    onCleared: () => setState(() => _registered = null),
+                  ),
+                FilledButton(
+                  onPressed: () => save(_setTag),
+                  child: Text(l10n.save),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setTag() async {
+    final id = widget.animal.id;
+    final tag = _tag.text.trim();
+    final inzh = readInzh(_inzh);
+    final tagError = tag.isEmpty
+        ? (AppLocalizations l10n) => l10n.errorTagEmpty
+        : null;
+    final wrongInzh = inzhError(
+      inzh,
+      id: id,
+      animals: [
+        ...?ref.read(herdProvider).value,
+        ...?ref.read(leftHerdProvider).value,
+      ],
+    );
+    if (tagError != null || wrongInzh != null) {
+      setState(() {
+        _tagError = tagError;
+        _inzhError = wrongInzh;
+      });
+      return showField(tagError != null ? _tagFocus : _inzhFocus);
+    }
+    try {
+      await ref
+          .read(animalRepositoryProvider)
+          .setTag(
+            id,
+            tag,
+            inzh: inzh,
+            registeredDate: _isFirst ? _registered : null,
+          );
+    } on TagTakenException {
+      if (!mounted) return;
+      setState(() => _tagError = (l10n) => l10n.errorTagTaken(tag));
+      return showField(_tagFocus);
+    }
+    if (!mounted) return;
+    showToast(context, AppLocalizations.of(context).doneTag(tag));
+    Navigator.pop(context);
+  }
+}

@@ -19,7 +19,9 @@ import '../shell/app_page.dart';
 import '../shell/router.dart';
 import 'animal_access.dart';
 import 'dates.dart';
+import 'due_card.dart';
 import 'edit_animal_screen.dart';
+import 'no_tag_card.dart';
 import 'weight_form.dart';
 import 'weight_history.dart';
 import 'weight_texts.dart';
@@ -56,9 +58,16 @@ class AnimalScreen extends ConsumerWidget {
               spacing: 12,
               children: [
                 _About(animal, settings),
+                if (animal.isInHerd && animal.tagTemp) NoTagCard(animal),
                 _AgeAndWeight(animal, history),
                 WeightForm(animal, key: ValueKey(animal.id)),
+                if (animal.isInHerd &&
+                    canGiveBirth(animal, ref.watch(todayProvider), settings))
+                  DueCard(animal),
                 if (history.isNotEmpty) WeightHistory(history),
+                if (_paperLines(l10n, animal) case final lines
+                    when lines.isNotEmpty)
+                  _Papers(lines),
                 OutlinedButton(
                   onPressed: () => Navigator.push(
                     context,
@@ -68,6 +77,11 @@ class AnimalScreen extends ConsumerWidget {
                   ),
                   child: Text(l10n.animalEdit),
                 ),
+                if (animal.isInHerd && !animal.tagTemp)
+                  OutlinedButton(
+                    onPressed: () => openTagScreen(context, animal),
+                    child: Text(l10n.tagReplace),
+                  ),
                 if (ref.watch(canDeleteAnimalsProvider))
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
@@ -110,7 +124,14 @@ class AnimalScreen extends ConsumerWidget {
   }
 }
 
-/// The drawing, the group, the breed and the mother.
+/// Whether to ask when [animal] is expected to give birth. A month that was
+/// marked is always shown, so that it can be corrected.
+bool canGiveBirth(Animal animal, CalendarDate today, FarmSettings settings) =>
+    animal.dueDate != null ||
+    animal.sex == Sex.female &&
+        groupOfAnimal(animal, today, settings) != AnimalGroup.calf;
+
+/// The drawing, the group, the breed and the parents.
 class _About extends ConsumerWidget {
   const _About(this.animal, this.settings);
 
@@ -145,12 +166,42 @@ class _About extends ConsumerWidget {
               if (breed != null) Text(breed, style: text.bodySmall),
               if (animal.motherTag case final mother?)
                 Text(l10n.animalMother(mother), style: text.bodySmall),
+              if (animal.sireTag case final sire?)
+                Text(l10n.animalSire(sire), style: text.bodySmall),
             ],
           ),
         ),
       ],
     );
   }
+}
+
+/// What the state registers and the applications for subsidies ask for, as far
+/// as it is known.
+List<String> _paperLines(AppLocalizations l10n, Animal animal) => [
+  if (animal.inzh case final inzh?) '${l10n.fieldInzh}: $inzh',
+  if (animal.registeredDate case final date?)
+    '${l10n.fieldRegisteredDate}: ${formatDate(date)}',
+  if (animal.ibsprNo case final number?) '${l10n.fieldIbsprNo}: $number',
+  if (animal.sireNo case final number?) '${l10n.fieldSireNo}: $number',
+  if (animal.purchaseDate case final date?)
+    '${l10n.importColumn('purchase_date')}: ${formatDate(date)}',
+  if (animal.oldTags.isNotEmpty) l10n.animalOldTags(animal.oldTags.join(', ')),
+];
+
+class _Papers extends StatelessWidget {
+  const _Papers(this.lines);
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [for (final line in lines) Text(line)],
+    ),
+  );
 }
 
 class _AgeAndWeight extends ConsumerWidget {

@@ -102,15 +102,15 @@ class DateField extends StatelessWidget {
   Future<void> _choose(BuildContext context) async {
     // The keyboard would cover the calendar and come back after it.
     FocusScope.of(context).unfocus();
-    final date = this.date;
+    final opened = date ?? today;
     final chosen = await showDatePicker(
       context: context,
-      initialDate: _toLocal(date ?? today),
+      initialDate: _toLocal(opened),
       currentDate: _toLocal(today),
       // An older date can come from another phone.
-      firstDate: _toLocal(date != null && date < first ? date : first),
+      firstDate: _toLocal(opened < first ? opened : first),
       // And a later one from a phone with a wrong clock.
-      lastDate: _toLocal(date != null && date > today ? date : today),
+      lastDate: _toLocal(opened > today ? opened : today),
     );
     if (chosen != null) {
       onChanged(CalendarDate(chosen.year, chosen.month, chosen.day));

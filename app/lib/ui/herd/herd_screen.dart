@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/repositories/animal_repository.dart';
 import '../../domain/groups.dart';
+import '../../domain/herd.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
@@ -14,6 +15,7 @@ import '../common/labeled_field.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 import 'herd_filters.dart';
+import 'herd_marks.dart';
 import 'herd_view.dart';
 
 class HerdScreen extends ConsumerWidget {
@@ -24,6 +26,7 @@ class HerdScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final counts = ref.watch(herdCountsProvider);
     final animals = ref.watch(herdListProvider);
+    final filter = ref.watch(herdViewProvider).filter;
     return AppPage(
       title: l10n.tabHerd,
       slivers: [
@@ -40,6 +43,7 @@ class HerdScreen extends ConsumerWidget {
                   children: [
                     const _Search(),
                     HerdFilters(counts: counts),
+                    if (filter == HerdFilter.due) const _CalvingButtons(),
                   ],
                 ),
               ),
@@ -47,7 +51,9 @@ class HerdScreen extends ConsumerWidget {
             if (animals.isEmpty)
               SliverToBoxAdapter(
                 child: Text(
-                  l10n.herdNothing,
+                  counts.expecting == 0 && filter == HerdFilter.due
+                      ? l10n.duePlanEmpty
+                      : l10n.herdNothing,
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
@@ -119,6 +125,36 @@ class _SearchState extends ConsumerState<_Search> {
   }
 }
 
+class _CalvingButtons extends StatelessWidget {
+  const _CalvingButtons();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          for (final (name, address) in [
+            (l10n.duePlan, Routes.calving),
+            (l10n.markMany, Routes.markDue),
+          ])
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: () => context.go(address),
+                child: Text(name, textAlign: TextAlign.center),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Row extends ConsumerWidget {
   const _Row(this.animal);
 
@@ -134,7 +170,15 @@ class _Row extends ConsumerWidget {
       species: animal.species,
       tag: animal.tag,
       group: l10n.groupSingle(groupOf(animal, today, settings).code),
-      details: animalDetails(l10n, animal, today: today),
+      details: [
+        ...herdMarks(
+          l10n,
+          animal,
+          filter: ref.watch(herdViewProvider).filter,
+          today: today,
+        ),
+        animalDetails(l10n, animal, today: today),
+      ].join(' · '),
       isExample: animal.isExample,
       onTap: () => context.go(Routes.animal(animal.id)),
     );

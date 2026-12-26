@@ -19,6 +19,27 @@ class TagConflictTask extends TodayTask {
   final String tag;
 }
 
+/// Animals that need an official tag now.
+class TagsTask extends TodayTask {
+  const TagsTask(this.count, {this.late = 0, this.deadline});
+  final int count;
+
+  /// How many of them should have got it already.
+  final int late;
+
+  /// The nearest last day of the others. Null when no date of birth is known.
+  final CalendarDate? deadline;
+}
+
+/// Animals that are expected to give birth this month.
+class CalvingTask extends TodayTask {
+  const CalvingTask(this.count, {required this.expecting});
+  final int count;
+
+  /// In any month.
+  final int expecting;
+}
+
 /// Animals that were not weighed for a long time or ever.
 class WeighTask extends TodayTask {
   const WeighTask(this.count);
@@ -57,6 +78,14 @@ List<TodayTask> todayTasks(
   if (herd.total > 0) ...[
     if (herd.examples > 0) ExamplesTask(herd.examples),
     for (final tag in herd.conflictingTags) TagConflictTask(tag),
+    if (herd.tagsDue > 0)
+      TagsTask(
+        herd.tagsDue,
+        late: herd.tagsLate,
+        deadline: herd.nextTagDeadline,
+      ),
+    if (herd.expectingThisMonth > 0)
+      CalvingTask(herd.expectingThisMonth, expecting: herd.expecting),
     if (herd.needsWeighing > 0) WeighTask(herd.needsWeighing),
     HayTask(hayPlan ?? hayCalc(herd.byGroup, hay)),
     if (herd.approxAge > 0) ApproxAgeTask(herd.approxAge),
