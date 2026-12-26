@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -58,13 +59,36 @@ void main() {
     expect(await share(), ShareOutcome.cancelled);
   });
 
-  test('does not take a second tap for a saved file', () async {
-    // What the plugin answers to the first call when another one comes.
+  test('does not take an unknown answer for a saved file', () async {
+    // What the plugin answers when the join code is shared meanwhile.
     phone(
       'dev.fluttercommunity.plus/share',
       (_) => 'dev.fluttercommunity.plus/share/unavailable',
     );
     expect(await share(), ShareOutcome.cancelled);
+  });
+
+  test('keeps the file of an open «Поделиться»', () async {
+    final opened = Completer<File>();
+    final sent = Completer<String>();
+    phone('dev.fluttercommunity.plus/share', (arguments) {
+      opened.complete(
+        File((arguments['paths']! as List<Object?>).single! as String),
+      );
+      return sent.future;
+    });
+    final first = share();
+    expect(await share(), ShareOutcome.cancelled);
+    final file = await opened.future;
+    expect(await share(), ShareOutcome.cancelled);
+    expect(file.existsSync(), isTrue);
+    sent.complete('com.whatsapp');
+    expect(await first, ShareOutcome.shared);
+
+    phone('dev.fluttercommunity.plus/share', (_) => throw StateError('no app'));
+    await expectLater(share(), throwsA(anything));
+    phone('dev.fluttercommunity.plus/share', (_) => 'com.whatsapp');
+    expect(await share(), ShareOutcome.shared);
   });
 
   test('leaves one file on the phone, not one for every copy', () async {
