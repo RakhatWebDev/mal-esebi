@@ -274,6 +274,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     ),
     child: TextField(
       controller: _text,
+      cursorOpacityAnimates: false,
       // Tags are numbers; letters can still be pasted.
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,

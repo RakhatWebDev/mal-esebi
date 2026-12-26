@@ -27,6 +27,7 @@ class TextLine extends StatelessWidget {
     label: label,
     child: TextField(
       controller: controller,
+      cursorOpacityAnimates: false,
       autocorrect: !isCode,
       enableSuggestions: !isCode,
       textCapitalization: isCode

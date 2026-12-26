@@ -123,6 +123,7 @@ class _SearchState extends ConsumerState<_Search> {
           trailing: ScanButton(onPressed: _scan),
           child: TextField(
             controller: _text,
+            cursorOpacityAnimates: false,
             // Tags are numbers; letters can still be pasted.
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.search,

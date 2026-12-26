@@ -239,6 +239,17 @@ void main() {
           expect((await farm.history(number)).first.kg, 530, reason: number);
         }
       });
+
+      testWidgets('the screen is drawn only when it changes', (tester) async {
+        await pumpWeigh(tester);
+        // While animals are weighed the cursor is always in a field.
+        for (final name in [tag, kg]) {
+          await tester.showKeyboard(field(name));
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.binding.transientCallbackCount, 0, reason: name);
+        }
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     });
 
     testWidgets('asks for what is missing', (tester) async {

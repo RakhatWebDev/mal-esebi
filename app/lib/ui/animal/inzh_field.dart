@@ -31,6 +31,7 @@ class InzhField extends StatelessWidget {
       child: TextField(
         controller: controller,
         focusNode: focusNode,
+        cursorOpacityAnimates: false,
         autocorrect: false,
         enableSuggestions: false,
         textCapitalization: TextCapitalization.characters,

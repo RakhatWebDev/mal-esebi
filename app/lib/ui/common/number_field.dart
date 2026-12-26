@@ -42,6 +42,7 @@ class NumberField extends StatelessWidget {
     child: TextField(
       controller: controller,
       focusNode: focusNode,
+      cursorOpacityAnimates: false,
       textInputAction: textInputAction,
       keyboardType: decimals == 0
           ? TextInputType.number

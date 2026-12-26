@@ -271,6 +271,7 @@ class _WeighFormState extends ConsumerState<WeighForm>
               child: TextField(
                 controller: _tag,
                 focusNode: _tagFocus,
+                cursorOpacityAnimates: false,
                 // Tags are numbers; letters can still be pasted.
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.next,
