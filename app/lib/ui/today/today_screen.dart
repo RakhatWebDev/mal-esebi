@@ -1,6 +1,7 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/sync_service.dart';
 import '../../domain/models/models.dart';
@@ -9,7 +10,9 @@ import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
 import '../common/empty_herd.dart';
 import '../common/farm_data.dart';
+import '../common/theme.dart';
 import '../shell/app_page.dart';
+import '../shell/router.dart';
 import '../shell/sync_badge.dart';
 import 'head_counts.dart';
 import 'task_view.dart';
@@ -30,6 +33,15 @@ class TodayScreen extends ConsumerWidget {
     return AppPage(
       title: l10n.tabToday,
       overline: _dateText(ref.watch(todayProvider), l10n.localeName),
+      actions: [
+        IconButton(
+          onPressed: () => context.go(Routes.settings),
+          tooltip: l10n.settingsTitle,
+          color: AppColors.accent,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+      ],
       slivers: [
         if (counts != null && hay != null)
           if (counts.total == 0)
