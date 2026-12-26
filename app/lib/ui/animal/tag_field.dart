@@ -11,7 +11,10 @@ class TagField extends StatelessWidget {
     this.focusNode,
     this.hint,
     this.error,
+    this.helper,
+    this.keyboardType = TextInputType.number,
     this.onChanged,
+    this.onSubmitted,
   });
 
   final String label;
@@ -19,7 +22,14 @@ class TagField extends StatelessWidget {
   final FocusNode? focusNode;
   final String? hint;
   final String? error;
+
+  /// Stands under the field while there is no [error].
+  final String? helper;
+  final TextInputType keyboardType;
   final VoidCallback? onChanged;
+
+  /// With it, the key of the keyboard does not close it.
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) => LabeledField(
@@ -28,10 +38,18 @@ class TagField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       // Tags are numbers; letters can still be pasted.
-      keyboardType: TextInputType.number,
+      keyboardType: keyboardType,
+      textInputAction: onSubmitted == null ? null : TextInputAction.next,
+      autocorrect: false,
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(hintText: hint, errorText: error),
+      decoration: InputDecoration(
+        hintText: hint,
+        errorText: error,
+        helperText: helper,
+        helperMaxLines: 4,
+      ),
       onChanged: (_) => onChanged?.call(),
+      onSubmitted: (_) => onSubmitted?.call(),
     ),
   );
 }

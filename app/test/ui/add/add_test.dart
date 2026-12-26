@@ -102,7 +102,7 @@ void main() {
     testWidgets('the date of birth is chosen in the calendar', (tester) async {
       final farm = await pumpAdd(tester);
       await type(tester, l10n.fieldTag, '0801');
-      await press(tester, find.byIcon(Icons.calendar_today_outlined));
+      await press(tester, find.byIcon(Icons.calendar_today_outlined).first);
       await tester.tap(find.text('10'));
       await tester.tap(find.text('ОК'));
       await tester.pumpAndSettle();
