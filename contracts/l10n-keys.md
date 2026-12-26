@@ -6,7 +6,7 @@
 
 - `count` с окончаниями пишется через ICU `plural`, выбор из списка через `select`. Значения для `select` это коды из `app/lib/domain/models/`. Если такого списка там нет, коды стоят в самом тексте.
 - Числа и вес приходят в надпись уже готовой строкой в формате `ru-RU`, например `1 000,5`.
-- В `valueKg`, `valueTonnes`, `valueDays` и `weightRange` перед единицей стоит неразрывный пробел, чтобы «кг» не уезжало на другую строку.
+- В `valueKg`, `valueTonnes` и `weightRange` перед единицей стоит неразрывный пробел, чтобы «кг» не уезжало на другую строку.
 - Названия дней недели и месяцев берутся из `intl`, отдельных ключей для них нет.
 
 ## Общие
@@ -24,7 +24,6 @@
 | `breedDefault` | | Порода, если не указана другая | `breed` |
 | `valueKg` | `kg` | «412,5 кг» | |
 | `valueTonnes` | `tonnes` | «6,6 т» | |
-| `valueDays` | `days` | «136 дн.» | `dn` |
 | `valueHeads` | `count` plural | «5 голов» | |
 | `valuePercent` | `percent` | «10 %» | |
 | `save`, `cancel` | | Кнопки | `save`, `cancel` |
@@ -258,7 +257,6 @@
 | `hayGroup`, `hayHeads`, `hayNorm`, `hayPerDay` | | Заголовки таблицы | `grp`, `heads`, `perHead`, `tDay` |
 | `hayDaily` | | Расход в день | `daily` |
 | `hayNeed` | `days` | Нужно на срок | `needFor` |
-| `hayLasts` | | Запаса хватит на | `lasts` |
 | `hayShort`, `hayEnough` | `tonnes` | Итог | `short`, `enough` |
 | `hayNormsHint` | | Пояснение про нормы | `hayNote` |
 | `hayStockUnit` | `unit` select | В чём вписать запас | |

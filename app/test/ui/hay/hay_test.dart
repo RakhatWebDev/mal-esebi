@@ -643,6 +643,7 @@ void main() {
       testWidgets('$language, $size, text x$textScale: all of it fits', (
         tester,
       ) async {
+        final l10n = texts(language);
         final farm = await winterFarm(baleKg: 400);
         await farm.hay.setFrostPercent(30);
         await pumpApp(
@@ -652,7 +653,7 @@ void main() {
           size: size,
           textScale: textScale,
         );
-        await openTab(tester, texts(language).tabHay);
+        await openTab(tester, l10n.tabHay);
         // Not torn in the middle.
         for (final text in ['01.11.2026', '20\u00a0%', '30\u00a0%']) {
           final line = tester.renderObject<RenderParagraph>(find.text(text));
@@ -662,6 +663,11 @@ void main() {
             reason: text,
           );
         }
+        // The longest error, in half a line.
+        await type(tester, l10n.fieldBaleKg, '');
+        await pressText(tester, l10n.save);
+        expect(find.text(l10n.errorBaleKg), findsOneWidget);
+        expect(cutTexts(tester), isEmpty);
       });
     }
   }

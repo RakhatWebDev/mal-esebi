@@ -37,6 +37,7 @@ void main() {
         ]) {
           await openTab(tester, label);
           await _expectReadable(tester);
+          expect(cutTexts(tester), isEmpty);
         }
         semantics.dispose();
       }

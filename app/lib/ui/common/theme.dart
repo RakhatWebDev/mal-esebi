@@ -107,7 +107,11 @@ ThemeData buildTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       hintStyle: body.copyWith(color: AppColors.muted),
       errorStyle: body.copyWith(color: AppColors.danger),
-      errorMaxLines: 3,
+      // Enough for the longest one in a narrow field, also when the text is
+      // enlarged in the phone settings. What is cut cannot be read at all.
+      hintMaxLines: 12,
+      helperMaxLines: 12,
+      errorMaxLines: 12,
       border: field(AppColors.lineStrong),
       enabledBorder: field(AppColors.lineStrong),
       focusedBorder: field(AppColors.accent, 2),
