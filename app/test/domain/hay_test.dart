@@ -2,6 +2,8 @@ import 'package:app/domain/hay.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers.dart';
+
 HayConfig _config({
   double stock = 0,
   int days = 180,
@@ -42,5 +44,7 @@ void main() {
   test('knows whether the stock was entered', () {
     expect(hayCalc({}, _config()).hasStock, isFalse);
     expect(hayCalc({}, _config(stock: 1)).hasStock, isTrue);
+    final empty = _config().copyWith(stockDate: day('2026-12-25'));
+    expect(hayCalc({}, empty).hasStock, isTrue, reason: 'there is none left');
   });
 }

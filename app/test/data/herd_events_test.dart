@@ -1,9 +1,11 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/local/local_farm.dart';
 import 'package:app/data/repositories/animal_repository.dart';
+import 'package:app/data/repositories/farm_repository.dart';
 import 'package:app/data/repositories/hay_repository.dart';
 import 'package:app/data/repositories/weighing_repository.dart';
 import 'package:app/data/schema/app_database.dart';
+import 'package:app/domain/hay.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
@@ -13,6 +15,7 @@ typedef _Farm = ({
   AnimalRepository animals,
   WeighingRepository weighings,
   HayRepository hay,
+  FarmRepository farm,
 });
 
 /// Tags, calving, leaving and hay. The farm in memory must do the same as the
@@ -20,27 +23,40 @@ typedef _Farm = ({
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
-  DateTime Function() clock() {
-    // 22:00 UTC is already the next day at the farm.
-    var now = DateTime.utc(2026, 12, 24, 22);
-    return () => now = now.add(const Duration(seconds: 1));
-  }
-
-  _tests('in memory', () async {
-    final farm = FakeFarm(now: clock());
-    return (animals: farm.animals, weighings: farm.weighings, hay: farm.hay);
+  _tests('in memory', (now) async {
+    final farm = FakeFarm(now: now);
+    return (
+      animals: farm.animals,
+      weighings: farm.weighings,
+      hay: farm.hay,
+      farm: farm.farm,
+    );
   });
-  _tests('in the database', () async {
+  _tests('in the database', (now) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final farm = await LocalFarm.open(db, farmName: 'Ферма', now: clock());
-    return (animals: farm.animals, weighings: farm.weighings, hay: farm.hay);
+    final farm = await LocalFarm.open(db, farmName: 'Ферма', now: now);
+    return (
+      animals: farm.animals,
+      weighings: farm.weighings,
+      hay: farm.hay,
+      farm: farm.farm,
+    );
   });
 }
 
-void _tests(String name, Future<_Farm> Function() open) => group(name, () {
+void _tests(
+  String name,
+  Future<_Farm> Function(DateTime Function() now) open,
+) => group(name, () {
+  late DateTime now;
   late _Farm farm;
-  setUp(() async => farm = await open());
+  setUp(() async {
+    // 22:00 UTC is already the next day at the farm.
+    now = DateTime.utc(2026, 12, 24, 22);
+    farm = await open(() => now = now.add(const Duration(seconds: 1)));
+  });
+  void wait({required int days}) => now = now.add(Duration(days: days));
 
   final today = CalendarDate(2026, 12, 25);
   AnimalDraft cow(String tag, {bool tagTemp = false}) => AnimalDraft(
@@ -154,6 +170,69 @@ void _tests(String name, Future<_Farm> Function() open) => group(name, () {
     expect((await animal(id)).dueDate, CalendarDate(2027, 4, 1));
     await farm.animals.setDueDate(id, null);
     expect((await animal(id)).dueDate, isNull);
+  });
+
+  group('a birth', () {
+    final april = CalendarDate(2027, 4, 1);
+    AnimalDraft calf(
+      String tag, {
+      String? mother = '0412',
+      CalendarDate? born,
+      bool isExample = false,
+    }) => AnimalDraft(
+      tag: tag,
+      species: Species.cattle,
+      sex: Sex.male,
+      motherTag: mother,
+      birthDate: born,
+      isExample: isExample,
+    );
+    Future<String> expecting(String tag) async {
+      final id = await farm.animals.add(cow(tag));
+      await farm.animals.setDueDate(id, april);
+      return id;
+    }
+
+    test('clears the month in which the mother was expected', () async {
+      final mother = await expecting('0412');
+      final other = await expecting('0413');
+      await farm.animals.add(calf('0412/1', born: CalendarDate(2027, 3, 28)));
+      expect((await animal(mother)).dueDate, isNull);
+      expect((await animal(other)).dueDate, april);
+    });
+
+    test('finds the mother by an old tag, also after she left', () async {
+      final mother = await expecting('0412');
+      await farm.animals.setTag(mother, '0517');
+      await farm.animals.leave(mother, date: today, reason: LeftReason.died);
+      await farm.animals.add(calf('0412/1', born: today));
+      expect((await animal(mother)).dueDate, isNull);
+    });
+
+    test('in a list clears it for every mother', () async {
+      final mothers = [await expecting('0412'), await expecting('0413')];
+      final missed = await expecting('0414');
+      final result = await farm.animals.addBatch([
+        calf('1', born: today),
+        calf('2', born: today, mother: '0413'),
+        calf('0412', born: today, mother: '0414'), // The number is taken.
+      ]);
+      expect((result.added, result.skipped), (2, 1));
+      for (final id in mothers) {
+        expect((await animal(id)).dueDate, isNull);
+      }
+      expect((await animal(missed)).dueDate, april);
+    });
+
+    test('of another year, on an unknown day or in an example '
+        'leaves it', () async {
+      final mother = await expecting('0412');
+      await farm.animals.add(calf('1', born: CalendarDate(2025, 4, 10)));
+      await farm.animals.add(calf('2'));
+      await farm.animals.add(calf('3', born: today, isExample: true));
+      await farm.animals.add(calf('4', born: today, mother: null));
+      expect((await animal(mother)).dueDate, april);
+    });
   });
 
   group('an animal that left', () {
@@ -343,6 +422,76 @@ void _tests(String name, Future<_Farm> Function() open) => group(name, () {
       await farm.hay.setBaleKg(null);
       final cleared = await farm.hay.watch().first;
       expect((cleared.feedingFrom, cleared.baleKg), (null, null));
+    });
+
+    group('that was already eaten', () {
+      Future<HayConfig> hay() => farm.hay.watch().first;
+      Future<HayPlan> plan() async => hayPlan(
+        await hay(),
+        herd: await farm.animals.watchHerd().first,
+        left: await farm.animals.watchLeft().first,
+        settings: (await farm.farm.watch().first).settings,
+        today: CalendarDate.onFarm(now),
+      );
+
+      setUp(() async {
+        await farm.animals.add(cow('1'));
+        final sold = await farm.animals.add(cow('2'));
+        await farm.hay.setStock(1);
+        await farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
+        await farm.animals.leave(
+          sold,
+          date: CalendarDate(2026, 12, 28),
+          reason: LeftReason.sold,
+        );
+        wait(days: 7);
+      });
+
+      // One cow ate 10 kg for 7 days, the other one for 3.
+      test('is taken off before a new norm', () async {
+        expect((await plan()).stockT, 0.9);
+        await farm.hay.setNorm(AnimalGroup.cow, 20);
+        final after = await hay();
+        expect(
+          (after.stockT, after.stockDate, after.norms.cow),
+          (0.9, CalendarDate(2027, 1, 1), 20),
+        );
+        expect(((await plan()).stockT, (await plan()).dailyT), (0.9, 0.02));
+      });
+
+      test('is taken off before an addition for frost', () async {
+        await farm.hay.setFrostPercent(30);
+        expect((await hay()).stockT, 0.9);
+        wait(days: 10);
+        await farm.hay.setFrostPercent(0);
+        final after = await hay();
+        expect(
+          (after.stockT, after.stockDate, after.frostPercent),
+          (0.77, CalendarDate(2027, 1, 11), 0),
+        );
+      });
+
+      test('stays in the stock when the norm is the same', () async {
+        await farm.hay.setNorm(AnimalGroup.cow, 10);
+        await farm.hay.setFrostPercent(0);
+        await farm.hay.setBaleKg(250);
+        final after = await hay();
+        expect((after.stockT, after.stockDate), (1, today));
+      });
+
+      test('by the groups that the farm has set', () async {
+        await farm.animals.add(
+          AnimalDraft(
+            tag: '3',
+            species: Species.cattle,
+            sex: Sex.female,
+            birthDate: CalendarDate(2026, 6, 1),
+          ),
+        );
+        await farm.farm.saveSettings(const FarmSettings(calfUntilMonths: 0));
+        await farm.hay.setNorm(AnimalGroup.cow, 11);
+        expect((await hay()).stockT, 0.851, reason: 'a heifer eats 7 kg');
+      });
     });
 
     test('refuses impossible numbers', () async {

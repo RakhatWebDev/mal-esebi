@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
 
+import '../../domain/calving.dart';
+import '../../domain/hay.dart';
 import '../../domain/models/models.dart';
 import '../providers.dart';
 import '../remote/auth_client.dart';
@@ -40,7 +42,8 @@ class FakeFarm {
   late HayConfig _hay = HayConfig(farmId: _farmId);
   List<FarmMember> _members = const [];
 
-  late final AnimalRepository animals = _FakeAnimals(this);
+  late final _fakeAnimals = _FakeAnimals(this);
+  AnimalRepository get animals => _fakeAnimals;
   late final WeighingRepository weighings = _FakeWeighings(this);
   late final HayRepository hay = _FakeHay(this);
   late final FarmRepository farm = _FakeFarmRepository(this);
@@ -96,18 +99,21 @@ class _FakeAnimals implements AnimalRepository {
   final FakeFarm _f;
 
   @override
-  Stream<List<HerdEntry>> watchHerd() =>
-      _f._watch(() => [for (final a in _f._herd) _entry(a)]);
+  Stream<List<HerdEntry>> watchHerd() => _f._watch(() => _herd);
 
   @override
-  Stream<List<HerdEntry>> watchLeft() => _f._watch(() {
+  Stream<List<HerdEntry>> watchLeft() => _f._watch(() => _left);
+
+  List<HerdEntry> get _herd => [for (final a in _f._herd) _entry(a)];
+
+  List<HerdEntry> get _left {
     final left = _f._kept.where((a) => !a.isInHerd).toList()
       ..sort((a, b) {
         final byDate = b.leftDate!.compareTo(a.leftDate!);
         return byDate != 0 ? byDate : b.updatedAt.compareTo(a.updatedAt);
       });
     return [for (final a in left) _entry(a)];
-  });
+  }
 
   HerdEntry _entry(Animal a) => HerdEntry(
     id: a.id,
@@ -151,6 +157,7 @@ class _FakeAnimals implements AnimalRepository {
     if (firstWeighing != null) {
       await _f.weighings.add(id, firstWeighing);
     }
+    _clearDueDates([id]);
     _f._changes.add(null);
     return id;
   }
@@ -160,16 +167,31 @@ class _FakeAnimals implements AnimalRepository {
     if (drafts.length > AnimalRepository.maxBatch) {
       throw ArgumentError.value(drafts.length, 'drafts.length');
     }
-    var skipped = 0;
+    final added = <String>[];
     for (final draft in drafts) {
       try {
-        _insert(draft, _freeTag(draft.tag));
+        added.add(_insert(draft, _freeTag(draft.tag)));
       } on TagTakenException {
-        skipped++;
+        // Skipped.
       }
     }
+    _clearDueDates(added);
     _f._changes.add(null);
-    return BatchResult(added: drafts.length - skipped, skipped: skipped);
+    return BatchResult(
+      added: added.length,
+      skipped: drafts.length - added.length,
+    );
+  }
+
+  void _clearDueDates(List<String> calves) {
+    final calved = mothersThatCalved(
+      [for (final id in calves) _f._animals[id]!],
+      herd: _herd,
+      left: _left,
+    );
+    for (final id in calved) {
+      _f._animals.update(id, (mother) => mother.copyWith(dueDate: null));
+    }
   }
 
   @override
@@ -393,21 +415,34 @@ class _FakeHay implements HayRepository {
   );
 
   @override
-  Future<void> setFrostPercent(int percent) => _save(
-    _f._hay.copyWith(
+  Future<void> setFrostPercent(int percent) => _saveFromToday(
+    (hay) => hay.copyWith(
       frostPercent: RangeError.checkValueInInterval(percent, 0, 100),
     ),
   );
 
   @override
-  Future<void> setNorm(AnimalGroup group, double kg) => _save(
-    _f._hay.copyWith(
+  Future<void> setNorm(AnimalGroup group, double kg) => _saveFromToday(
+    (hay) => hay.copyWith(
       norms: HayNorms.fromJson({
-        ..._f._hay.norms.toJson(),
+        ...hay.norms.toJson(),
         group.code: _notNegative(kg),
       }),
     ),
   );
+
+  /// The days before today were eaten by the old norms.
+  Future<void> _saveFromToday(HayConfig Function(HayConfig hay) change) async {
+    if (change(_f._hay) == _f._hay) return;
+    final settled = withStockOfToday(
+      _f._hay,
+      herd: _f._fakeAnimals._herd,
+      left: _f._fakeAnimals._left,
+      settings: _f._farm.settings,
+      today: CalendarDate.onFarm(_f._now()),
+    );
+    await _save(change(settled));
+  }
 
   double _notNegative(double value) =>
       value >= 0 ? value : throw ArgumentError.value(value);

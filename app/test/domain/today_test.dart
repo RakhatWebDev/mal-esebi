@@ -1,4 +1,5 @@
 import 'package:app/data/repositories/animal_repository.dart';
+import 'package:app/domain/hay.dart';
 import 'package:app/domain/herd.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/domain/today.dart';
@@ -51,5 +52,26 @@ void main() {
         'pending 12',
       ],
     );
+  });
+
+  test('the hay is the same as on its own screen when it is given', () {
+    final config = HayConfig(
+      farmId: 'farm',
+      stockT: 1,
+      stockDate: day('2026-12-15'),
+      feedingFrom: day('2026-12-15'),
+    );
+    final herd = [entry('1')];
+    final plan = hayPlan(
+      config,
+      herd: herd,
+      left: const [],
+      settings: settings,
+      today: today,
+    );
+    final counts = countHerd(herd, today: today, settings: settings);
+    final only = todayTasks(counts, config, hayPlan: plan).single as HayTask;
+    expect(only.plan, plan);
+    expect(only.plan.lastsDays, 90);
   });
 }
