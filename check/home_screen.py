@@ -43,6 +43,9 @@ def stop(name):
 
 
 def put_on_home_screen():
+    # The first time Safari of iOS 26 shows a tip over everything.
+    ask(do="tap", x=200, y=35)
+    time.sleep(3)
     if not touch("Share", "ShareButton", limit=2):
         touch("More", "MoreMenuButton", "More Menu", "Page Menu", "PageMenuButton", limit=5)
         time.sleep(2)
@@ -57,8 +60,9 @@ def put_on_home_screen():
     time.sleep(4)
     shot("add")
     # It is grey until Safari has read the name of the app.
-    touch("Add", limit=60) or tree()
+    is_added = touch("Add", limit=60) or tree()
     time.sleep(5)
+    return is_added
 
 
 def leave():
@@ -134,7 +138,8 @@ def main():
     if not touches.begin():
         return tell("no fingers")
     time.sleep(5)
-    put_on_home_screen()
+    if not put_on_home_screen():
+        return tell("RESULT the app was NOT put on the home screen")
     ask(do="home")
     ask(do="use", name="com.apple.springboard")
     time.sleep(3)
