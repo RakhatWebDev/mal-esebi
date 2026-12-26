@@ -42,6 +42,10 @@ class LocalFarm {
   late final HayRepository hay = LocalHayRepository(_store);
   late final FarmRepository farm = LocalFarmRepository(_store);
 
+  /// Whether the farm has been created on the server or joined by code.
+  Future<bool> isOnServer() async =>
+      (await _store.db.select(_store.db.syncStates).getSingle()).userId != null;
+
   /// Joining and creating a farm through the server.
   FarmMembership membership(AuthClient auth) =>
       LocalFarmMembership(_store, auth);

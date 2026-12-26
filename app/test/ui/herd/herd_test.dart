@@ -4,7 +4,10 @@ import 'package:app/ui/animal/animal_screen.dart';
 import 'package:app/ui/common/animal_row.dart';
 import 'package:app/ui/herd/herd_filters.dart';
 import 'package:app/ui/herd/herd_screen.dart';
+import 'package:app/ui/shell/app_bottom_bar.dart';
+import 'package:app/ui/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../pump_app.dart';
@@ -45,6 +48,16 @@ void main() {
     await tester.tap(chip(label));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('an animal opens before the list was ever shown', (tester) async {
+    await pumpApp(tester, farm: await sampleFarm());
+    GoRouter.of(tester.element(find.byType(AppBottomBar)))
+        .go(Routes.animal('0412-f'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AnimalScreen), findsOneWidget);
+    await openTab(tester, l10n.tabHerd);
+    expect(tags(tester), isNotEmpty);
+  });
 
   testWidgets('shows the herd in the order of tags', (tester) async {
     final farm = FakeFarm(now: () => noon);

@@ -7,7 +7,10 @@ import 'ui/shell/language.dart';
 import 'ui/shell/router.dart';
 
 class MalEsebiApp extends ConsumerWidget {
-  const MalEsebiApp({super.key});
+  const MalEsebiApp({super.key, this.problem});
+
+  /// Shown instead of the screens when there is no data for them.
+  final Widget? problem;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,11 +21,9 @@ class MalEsebiApp extends ConsumerWidget {
       locale: ref.watch(languageProvider),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      localeResolutionCallback: (phone, supported) => supported.firstWhere(
-        (l) => l.languageCode == phone?.languageCode,
-        orElse: () => const Locale('ru'),
-      ),
+      localeResolutionCallback: (phone, _) => phoneLanguage(phone),
       routerConfig: ref.watch(routerProvider),
+      builder: (_, screens) => problem ?? screens!,
     );
   }
 }

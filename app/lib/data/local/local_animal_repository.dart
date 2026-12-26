@@ -14,7 +14,8 @@ class LocalAnimalRepository implements AnimalRepository {
   AppDatabase get _db => _store.db;
 
   /// Fields that [edit] may change. The server sets the others itself or, like
-  /// `deleted_at`, they have their own method.
+  /// `deleted_at`, they have their own method. An example stays an example:
+  /// what was saved about it before was not sent.
   static const _editable = {
     'tag',
     'species',
@@ -30,7 +31,6 @@ class LocalAnimalRepository implements AnimalRepository {
     'photo_id',
     'avatar',
     'notes',
-    'is_example',
   };
 
   @override
@@ -228,7 +228,8 @@ class LocalAnimalRepository implements AnimalRepository {
           batch.insertAll(_db.animals, [for (final a in animals) a.toRow()]),
     );
     await write.queueAll(OpEntity.animals, {
-      for (final a in animals) a.id: _filled(a),
+      for (final a in animals)
+        if (!a.isExample) a.id: _filled(a),
     });
   }
 
@@ -247,6 +248,7 @@ class LocalAnimalRepository implements AnimalRepository {
       updatedBy: write.userId,
     );
     await _db.update(_db.animals).replace(changed.toRow());
+    if (changed.isExample) return;
     await write.queue(OpEntity.animals, changed.id, patch, at: at);
   }
 }

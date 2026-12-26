@@ -1,5 +1,6 @@
 import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/services/sync_service.dart';
+import 'package:app/domain/examples.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/add/add_screen.dart';
 import 'package:app/ui/common/animal_row.dart';
@@ -63,6 +64,24 @@ void main() {
       await pumpApp(tester);
       await press(tester, l10n.emptyAddMany);
       expect(tester.widget<AddScreen>(find.byType(AddScreen)).many, isTrue);
+    });
+
+    testWidgets('shows examples, also after a double tap', (tester) async {
+      final farm = await pumpApp(tester);
+      await tester.tap(find.text(l10n.emptyAddExamples));
+      await tester.tap(find.text(l10n.emptyAddExamples));
+      await tester.pumpAndSettle();
+      final herd = (await tester.runAsync(
+        () => farm.animals.watchHerd().first,
+      ))!;
+      expect(
+        {for (final animal in herd) animal.tag: animal.lastWeighing?.kg},
+        {
+          for (final example in exampleHerd(day('2026-12-25')))
+            example.animal.tag: example.weighings.lastOrNull?.kg,
+        },
+      );
+      expect(find.text(l10n.todayExamples(herd.length)), findsOneWidget);
     });
   });
 

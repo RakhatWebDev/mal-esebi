@@ -91,7 +91,8 @@ void main() {
     await press(tester, l10n.startCreate);
     expect(find.text('NEW234'), findsOneWidget);
     expect((await farmOf(tester, farm)).joinCode, 'NEW234');
-    await press(tester, l10n.back);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.byType(TodayScreen), findsOneWidget);
   });
 
@@ -186,7 +187,8 @@ void main() {
 
   testWidgets('the language can be chosen', (tester) async {
     await open(tester);
-    await tester.tap(find.byType(SegmentedButton<String>));
+    await tester.ensureVisible(find.byType(SegmentedButton<String>));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(SegmentedButton<String>),
@@ -194,7 +196,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(texts('kk').settingsTitle), findsOneWidget);
+    expect(find.text(texts('kk').settingsLanguage), findsOneWidget);
   });
 
   testWidgets('a sync can be started by hand', (tester) async {
@@ -257,6 +259,7 @@ void main() {
     expect(await readPhotosMobile(), isFalse);
     final choice = find.byType(Switch);
     await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
     await tester.tap(choice);
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(choice).value, isTrue);

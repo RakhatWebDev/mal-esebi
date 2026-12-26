@@ -291,6 +291,10 @@
   "@emptyAddMany": {
     "description": "Button"
   },
+  "emptyAddExamples": "Посмотреть на примерах",
+  "@emptyAddExamples": {
+    "description": "Button that adds example animals; they can be deleted at once later"
+  },
   "herdSearch": "Поиск по номеру бирки",
   "@herdSearch": {
     "description": "Label of the search field"
@@ -1017,5 +1021,25 @@
   "errorUnknown": "Что-то пошло не так. Попробуйте ещё раз.",
   "@errorUnknown": {
     "description": "Any other error"
+  },
+  "openFailedTitle": "Не получилось открыть записи",
+  "@openFailedTitle": {
+    "description": "The database cannot be opened"
+  },
+  "openFailedHint": "Попробуйте ещё раз. Не удаляйте приложение: записи хранятся в нём.",
+  "@openFailedHint": {
+    "description": "What to do when the database cannot be opened"
+  },
+  "openFailedRetry": "Попробовать ещё раз",
+  "@openFailedRetry": {
+    "description": "Button"
+  },
+  "noStorageTitle": "Здесь записи не сохранятся",
+  "@noStorageTitle": {
+    "description": "The browser cannot store data"
+  },
+  "noStorageHint": "Этот браузер не может хранить данные. Откройте приложение в Safari или Chrome.",
+  "@noStorageHint": {
+    "description": "What to do when the browser cannot store data"
   }
 }

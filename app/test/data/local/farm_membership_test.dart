@@ -102,6 +102,7 @@ void main() {
 
   test('before anything the farm is only on this phone', () async {
     expect(await membership.watchUserId().first, isNull);
+    expect(await local.isOnServer(), isFalse);
   });
 
   group('creating the farm', () {
@@ -121,6 +122,7 @@ void main() {
       expect(server.created.single.$1.name, 'Новая');
       expect(server.created.single.$2, 'Иван');
       expect(await membership.watchUserId().first, _me);
+      expect(await local.isOnServer(), isTrue);
       expect((await phone()).serverSeq, 0);
       expect(await members(), [(_me, MemberRole.owner)]);
       expect(await owners(), {before.id});

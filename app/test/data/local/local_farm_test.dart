@@ -320,8 +320,44 @@ void main() {
         () async => deleted = await farm.animals.deleteExamples(),
       );
       expect(deleted, 2);
-      expect(queued, hasLength(2));
+      expect(queued, isEmpty);
       expect((await farm.animals.watchHerd().first).single.tag, '1');
+    });
+  });
+
+  group('an example', () {
+    test('and its weighings are never sent', () async {
+      final queued = await newOps(() async {
+        final id = await farm.animals.add(
+          cow('1', isExample: true),
+          firstWeighing: kg(400, 1),
+        );
+        await farm.weighings.delete(await farm.weighings.add(id, kg(410, 25)));
+        final opened = await animal(id);
+        await farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(motherTag: '7'),
+        );
+        expect((await animal(id)).motherTag, '7');
+        await farm.animals.delete(id);
+        await farm.animals.addBatch([cow('2', isExample: true)]);
+      });
+      expect(queued, isEmpty);
+    });
+
+    // Its changes were not sent, so the server would get a part of it.
+    test('cannot become a real animal', () async {
+      final opened = await animal(
+        await farm.animals.add(cow('1', isExample: true)),
+      );
+      final queued = await newOps(
+        () => farm.animals.edit(
+          from: opened,
+          to: opened.copyWith(isExample: false),
+        ),
+      );
+      expect(queued, isEmpty);
+      expect(await animal(opened.id), opened);
     });
   });
 

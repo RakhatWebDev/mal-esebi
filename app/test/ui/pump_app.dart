@@ -31,7 +31,7 @@ Future<FakeFarm> pumpApp(
 }) async {
   final data = farm ?? FakeFarm(now: () => noon);
   final start = tester.binding.clock.now();
-  _usePhone(tester, size, textScale);
+  usePhone(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -56,8 +56,9 @@ Future<void> pumpWidgetInApp(
   Widget child, {
   String language = 'ru',
   Size size = iPhonePro,
+  double textScale = 1,
 }) async {
-  _usePhone(tester, size, 1);
+  usePhone(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
     MaterialApp(
       theme: buildTheme(),
@@ -70,7 +71,12 @@ Future<void> pumpWidgetInApp(
   await tester.pumpAndSettle();
 }
 
-void _usePhone(WidgetTester tester, Size size, double textScale) {
+/// Gives the test the screen of a phone.
+void usePhone(
+  WidgetTester tester, {
+  Size size = iPhonePro,
+  double textScale = 1,
+}) {
   tester.view
     ..devicePixelRatio = 2
     ..physicalSize = size * 2;
