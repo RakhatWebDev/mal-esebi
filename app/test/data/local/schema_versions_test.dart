@@ -27,8 +27,9 @@ AppDatabase _phone({int? from, String rows = ''}) => AppDatabase(
 );
 
 /// The schema and its version after the app has opened the database.
-Future<(String, int)> _open({int? from}) async {
-  final db = _phone(from: from);
+Future<(String, int)> _open({int? from}) => _schemaOf(_phone(from: from));
+
+Future<(String, int)> _schemaOf(AppDatabase db) async {
   final rows = await db
       .customSelect(
         'SELECT sql FROM sqlite_master WHERE sql IS NOT NULL '
@@ -59,6 +60,43 @@ void main() {
       expect(upgraded, schema, reason: 'from version $version');
     }
   });
+
+  for (final from in [null, 1, 2]) {
+    final phone = from == null ? 'a new phone' : 'a phone with version $from';
+    test('$phone opens after a start that was cut off', () async {
+      final (schema, _) = await _open();
+      final folder = Directory.systemTemp.createTempSync('cut_off');
+      addTearDown(() => folder.deleteSync(recursive: true));
+
+      var started = false;
+      for (var saved = 0; !started; saved++) {
+        // The person closes the app when it has saved so many changes.
+        var left = saved;
+        final file = File('${folder.path}/$saved.db');
+        final cutOff = AppDatabase(
+          NativeDatabase(
+            file,
+            setup: (raw) {
+              if (from != null) {
+                raw
+                  ..execute(_file(from).readAsStringSync())
+                  ..userVersion = from;
+              }
+              raw.commitFilter = () => left-- > 0;
+            },
+          ),
+        );
+        started = await cutOff
+            .customSelect('SELECT 1')
+            .get()
+            .then((_) => true, onError: (_) => false);
+        await cutOff.close().catchError((_) {});
+
+        final (again, _) = await _schemaOf(AppDatabase(NativeDatabase(file)));
+        expect(again, schema, reason: 'closed after $saved changes');
+      }
+    });
+  }
 
   test('what was saved in version 1 stays', () async {
     final db = _phone(
