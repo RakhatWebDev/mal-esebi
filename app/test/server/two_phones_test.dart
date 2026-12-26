@@ -57,6 +57,13 @@ void main() {
     }
   }
 
+  Future<void> exchangeAndGoOffline() async {
+    await owner.online();
+    await worker.online();
+    owner.goOffline();
+    worker.goOffline();
+  }
+
   /// The two people work without a network, then their phones get it again:
   /// once the owner first and once the worker first. The outcome must not
   /// depend on it.
@@ -70,10 +77,7 @@ void main() {
         '$what, the ${ownerFirst ? 'owner' : 'worker'} is back first',
         () async {
           final cowId = await owner.addCow('0412');
-          await owner.online();
-          await worker.online();
-          owner.goOffline();
-          worker.goOffline();
+          await exchangeAndGoOffline();
 
           await work(cowId);
           final [first, second] = ownerFirst
@@ -94,12 +98,15 @@ void main() {
     'different records',
     work: (cowId) async {
       await owner.addCow('0413', kg: 410);
-      await owner.farm.hay.setStock(120);
+      await owner.farm.hay.setStock(120.25);
+      await owner.farm.hay.setBaleKg(250);
       await owner.farm.hay.setNorm(AnimalGroup.cow, 12);
       await owner.farm.farm.rename('Ақжол');
       await worker.addCow('0414', kg: 395.5);
       await worker.weigh(cowId, 402);
       await worker.farm.hay.setDaysOnHay(170);
+      await worker.farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
+      await worker.farm.hay.setFrostPercent(10);
       await worker.farm.hay.setNorm(AnimalGroup.sheep, 2);
     },
     outcome: (cowId) async {
@@ -109,8 +116,10 @@ void main() {
         {'0412': 402, '0413': 410, '0414': 395.5},
       );
       final hay = await owner.farm.hay.watch().first;
-      expect(hay.stockT, 120);
-      expect(hay.daysOnHay, 170);
+      expect((hay.stockT, hay.baleKg), (120.25, 250));
+      expect(hay.stockDate, isNotNull);
+      expect((hay.daysOnHay, hay.frostPercent), (170, 10));
+      expect(hay.feedingFrom, CalendarDate(2026, 11, 15));
       expect(hay.norms, const HayNorms(cow: 12, sheep: 2));
       expect((await worker.farm.farm.watch().first).name, 'Ақжол');
     },
@@ -192,13 +201,90 @@ void main() {
   );
 
   bothOffline(
+    'an animal leaves the herd here and is changed there',
+    work: (cowId) async {
+      await owner.farm.animals.leave(
+        cowId,
+        date: CalendarDate(2026, 12, 25),
+        reason: LeftReason.sold,
+        salePrice: 450000,
+        kg: 480,
+      );
+      await worker.edit(cowId, (a) => a.copyWith(notes: 'хромает'));
+    },
+    outcome: (cowId) async {
+      for (final phone in [owner, worker]) {
+        expect(await phone.farm.animals.watchHerd().first, isEmpty);
+        final cow = (await phone.farm.animals.watchLeft().first).single;
+        expect((cow.leftReason, cow.salePrice), (LeftReason.sold, 450000));
+        expect(cow.lastWeighing!.kg, 480);
+        expect((await phone.animal(cowId)).notes, 'хромает');
+      }
+    },
+  );
+
+  bothOffline(
+    'an animal leaves the herd on different days for different reasons',
+    work: (cowId) async {
+      await owner.farm.animals.leave(
+        cowId,
+        date: CalendarDate(2026, 12, 25),
+        reason: LeftReason.lost,
+      );
+      await worker.farm.animals.leave(
+        cowId,
+        date: CalendarDate(2026, 12, 24),
+        reason: LeftReason.died,
+      );
+    },
+    outcome: (cowId) async {
+      final cow = await owner.animal(cowId);
+      expect(cow.leftDate, CalendarDate(2026, 12, 24));
+      expect(cow.leftReason, LeftReason.died);
+    },
+  );
+
+  bothOffline(
+    'an animal comes back here while its tag is given to another there',
+    work: (cowId) async {
+      await owner.farm.animals.leave(
+        cowId,
+        date: CalendarDate(2026, 12, 25),
+        reason: LeftReason.lost,
+      );
+      await exchangeAndGoOffline();
+      await owner.farm.animals.returnToHerd(cowId);
+      await worker.addCow('0412');
+    },
+    outcome: (cowId) async {
+      for (final phone in [owner, worker]) {
+        final herd = await phone.farm.animals.watchHerd().first;
+        expect(herd.map((a) => (a.tag, a.tagConflict)), [
+          ('0412', true),
+          ('0412', true),
+        ]);
+      }
+    },
+  );
+
+  bothOffline(
+    'an animal gets two new tags instead of a lost one',
+    work: (cowId) async {
+      await owner.farm.animals.setTag(cowId, '0998');
+      await worker.farm.animals.setTag(cowId, '0999', inzh: 'KZL112345678');
+    },
+    outcome: (cowId) async {
+      final cow = await owner.animal(cowId);
+      expect((cow.tag, cow.inzh), ('0999', 'KZL112345678'));
+      expect(cow.oldTags, ['0412']);
+    },
+  );
+
+  bothOffline(
     'one weighing is deleted by both',
     work: (cowId) async {
       await owner.weigh(cowId, 400);
-      await owner.online();
-      await worker.online();
-      owner.goOffline();
-      worker.goOffline();
+      await exchangeAndGoOffline();
       for (final phone in [owner, worker]) {
         final history = await phone.farm.weighings.watchHistory(cowId).first;
         await phone.farm.weighings.delete(history.single.id);
@@ -304,6 +390,9 @@ void main() {
       }
       for (final a in herd) {
         expect(a.tagConflict, byTag[a.tag]! > 1, reason: a.tag);
+      }
+      for (final a in await owner.farm.animals.watchLeft().first) {
+        expect(a.tagConflict, isFalse, reason: a.tag);
       }
     });
   }
@@ -426,45 +515,61 @@ class _Phone {
     required bool mayDeleteAnimals,
   }) async {
     final herd = await farm.animals.watchHerd().first;
+    final left = await farm.animals.watchLeft().first;
     final tag = '${random.nextInt(30)}';
-    if (herd.isEmpty || random.nextInt(4) == 0) {
-      try {
+    final day = CalendarDate(2026, 12, 1 + random.nextInt(26));
+    final hay = farm.hay;
+    try {
+      if (herd.isEmpty || random.nextInt(4) == 0) {
         await addCow(tag, kg: random.nextBool() ? 400 : null);
-      } on TagTakenException {
-        // The screen says so.
+        return;
       }
-      return;
-    }
-    final id = herd[random.nextInt(herd.length)].id;
-    switch (random.nextInt(9)) {
-      case 0:
-        try {
+      final id = herd[random.nextInt(herd.length)].id;
+      switch (random.nextInt(15)) {
+        case 0:
           await edit(id, (a) => a.copyWith(tag: tag));
-        } on TagTakenException {
-          // The screen says so.
-        }
-      case 1:
-        await edit(id, (a) => a.copyWith(notes: 'заметка $tag'));
-      case 2:
-        await edit(id, (a) => a.copyWith(breed: tag, sex: Sex.male));
-      case 3:
-        await weigh(id, 300 + random.nextInt(2000) / 10);
-      case 4:
-        final history = await farm.weighings.watchHistory(id).first;
-        if (history.isNotEmpty) await farm.weighings.delete(history.first.id);
-      case 5:
-        await farm.hay.setNorm(
-          AnimalGroup.values[random.nextInt(AnimalGroup.values.length)],
-          random.nextInt(200) / 10,
-        );
-      case 6:
-        await farm.hay.setStock(random.nextInt(2000) / 10);
-      case 7:
-        await farm.farm.saveSettings(
-          FarmSettings(calfUntilMonths: 6 + random.nextInt(6)),
-        );
-      case 8:
-        if (mayDeleteAnimals) await farm.animals.delete(id);
+        case 1:
+          await edit(id, (a) => a.copyWith(notes: 'заметка $tag'));
+        case 2:
+          await edit(id, (a) => a.copyWith(breed: tag, sex: Sex.male));
+        case 3:
+          await weigh(id, 300 + random.nextInt(2000) / 10);
+        case 4:
+          final history = await farm.weighings.watchHistory(id).first;
+          if (history.isNotEmpty) await farm.weighings.delete(history.first.id);
+        case 5:
+          await hay.setNorm(
+            AnimalGroup.values[random.nextInt(AnimalGroup.values.length)],
+            random.nextInt(200) / 10,
+          );
+        case 6:
+          await hay.setStock(random.nextInt(2000) / 10);
+        case 7:
+          await farm.farm.saveSettings(
+            FarmSettings(calfUntilMonths: 6 + random.nextInt(6)),
+          );
+        case 8:
+          if (mayDeleteAnimals) await farm.animals.delete(id);
+        case 9 || 10:
+          await farm.animals.leave(
+            id,
+            date: day,
+            reason: LeftReason.values[random.nextInt(LeftReason.values.length)],
+            salePrice: random.nextInt(500000),
+          );
+        case 11:
+          if (left.isNotEmpty) await farm.animals.returnToHerd(left.first.id);
+        case 12:
+          await farm.animals.setTag(id, tag);
+        case 13:
+          await farm.animals.setDueDate(id, random.nextBool() ? day : null);
+        case 14:
+          await hay.setFeedingFrom(random.nextBool() ? day : null);
+          await hay.setBaleKg(200 + random.nextInt(100));
+          await hay.setFrostPercent(random.nextInt(20));
+      }
+    } on TagTakenException {
+      // The screen says so.
     }
   }
 
