@@ -6,18 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
-  safari:
+  web:
     if: contains(github.event.head_commit.message, 'iPhone')
-    runs-on: macos-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Boot the simulator
-        run: |
-          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          (xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID") > boot.log 2>&1 &
-          (brew install facebook/fb/idb-companion && python3 -m venv idb && idb/bin/pip install -q fb-idb) > idb.log 2>&1 &
       - name: Build
         run: |
           git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -25,10 +19,30 @@ jobs:
           (cd app && flutter pub get) | tail -1
           make gen | tail -1
           make build-web | tail -1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: app/build/web
+          include-hidden-files: true
+  safari:
+    needs: web
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          (brew install facebook/fb/idb-companion && python3 -m venv idb && idb/bin/pip install -q fb-idb) > idb.log 2>&1 || tail -5 idb.log
+          xcrun simctl bootstatus "$UDID" | tail -1
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
+          path: app/build/web
       - name: Check in Safari
         run: |
-          xcrun simctl bootstatus "$UDID" | tail -1
-          tail -2 idb.log
           python3 check/serve.py app/build/web 8123 > /dev/null 2>&1 &
           sudo safaridriver --enable
           safaridriver -p 4444 > driver.log 2>&1 &

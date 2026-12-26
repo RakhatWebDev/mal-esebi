@@ -110,14 +110,23 @@ def screen():
         return []
 
 
-def touch(label):
+def touch(label, quiet=False):
     for name, frame in screen():
         if label in name:
             print("touch", name, idb("ui", "tap", str(int(frame["x"] + frame["width"] / 2)), str(int(frame["y"] + frame["height"] / 2)))[:200], flush=True)
             time.sleep(3)
             return True
+    if quiet:
+        return False
     print("no", label, "among", [n for n, _ in screen()][:80], flush=True)
     return False
+
+
+def settings():
+    if js("return location.href").rstrip("/").endswith("settings"):
+        print("already in the settings")
+    else:
+        press(T["settingsTitle"])
 
 
 WATCH = """window.log = [];
@@ -132,7 +141,8 @@ ready()
 print("agent", js("return navigator.userAgent"))
 press(T["emptyAddExamples"])
 time.sleep(3)
-press(T["settingsTitle"])
+settings()
+touch("Close", quiet=True)
 js(WATCH)
 press(T["settingsBackup"], tap=True)
 time.sleep(3)
@@ -147,7 +157,7 @@ if touch("Save to Files") or touch("Сохранить в"):
 
 call("POST", f"{base}/refresh", {})
 ready()
-press(T["settingsTitle"])
+settings()
 js(WATCH)
 press(T["settingsExport"], tap=True)
 time.sleep(3)
@@ -157,7 +167,7 @@ print("log", js("return window.log"), flush=True)
 # A phone with nothing on it.
 call("POST", f"{base}/url", {"url": URL.replace("localhost", "127.0.0.1")})
 ready()
-press(T["settingsTitle"])
+settings()
 press(T["settingsRestore"], tap=True)
 time.sleep(3)
 shot("i5-picker")
@@ -172,7 +182,7 @@ if touch("Choose File") or touch("Выбрать"):
 
 call("POST", f"{base}/refresh", {})
 ready()
-press(T["settingsTitle"])
+settings()
 js("""const text = arguments[0];
     HTMLInputElement.prototype.click = function () {
         const t = new DataTransfer(); t.items.add(new File([text], 'mal-esebi-2026-12-26.json', {type: 'application/json'}));
@@ -187,4 +197,5 @@ call("POST", f"{base}/refresh", {})
 ready()
 press(T["tabHerd"])
 print("herd", texts()[:900], flush=True)
+print("at", js("return location.href"))
 call("DELETE", base)
