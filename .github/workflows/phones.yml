@@ -26,8 +26,12 @@ jobs:
           include-hidden-files: true
   safari:
     needs: web
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
     steps:
       - uses: actions/checkout@v7
       - name: Boot the simulator

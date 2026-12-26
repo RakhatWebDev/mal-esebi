@@ -60,7 +60,8 @@ def find(label, seconds=20, part=False, scroll=False):
     while time.time() < end:
         seen = nodes()
         for name, x, y in seen:
-            if name == label or part and label in name:
+            # The bar of the app covers what is at the bottom of the list.
+            if (name == label or part and label in name) and not (scroll and y > 2000):
                 return x, y
         if scroll:
             shell("input swipe 540 1700 540 1100 400")
@@ -103,13 +104,13 @@ copy = adb("exec-out", "run-as", APP, "cat", files[0], text=False)
 rows = json.loads(copy)["tables"]
 print("in the copy:", {name: len(r) for name, r in rows.items()}, flush=True)
 shell("input keyevent BACK")
-time.sleep(2)
+time.sleep(1)
 shot("a2-after-share")
 print("after:", " | ".join(n for n, _, _ in nodes()).replace("\n", " ")[:900], flush=True)
 tap(T["settingsExport"], scroll=True, seconds=60)
 time.sleep(4)
 print("excel sheet:", " | ".join(n for n, _, _ in nodes()).replace("\n", " ")[:500], flush=True)
-print(shell(f"run-as {APP} find . -name '*.xlsx'"))
+print(shell(f"run-as {APP} find . -path '*export*' -type f"))
 shell("input keyevent BACK")
 
 name = files[0].rsplit("/", 1)[-1]
@@ -127,7 +128,7 @@ if not any(name in label for label, _, _ in nodes()):
     tap("Downloads")
     time.sleep(2)
     shot("a4-downloads")
-tap(name, part=True)
+tap(name)
 find(T["settingsRestoreConfirm"])
 shot("a5-confirm")
 tap(T["settingsRestoreAction"])
