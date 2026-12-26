@@ -177,6 +177,55 @@ void main() {
     expect(find.text(l10n.settingsJoinCodeChange), findsOneWidget);
   });
 
+  testWidgets('a copy of the farm goes on only with that farm', (tester) async {
+    final neighbour = newPhone(tester);
+    await neighbour.open();
+    final otherCode = await createFarm(tester);
+
+    final lost = newPhone(tester);
+    await lost.open();
+    final itsCode = await createFarm(tester);
+    // The settings are open after that.
+    await openTab(tester, l10n.tabToday);
+    await addCow(tester);
+    await lost.waitUntilSent();
+    final copy = await lost.copy();
+    await weigh(tester, '398');
+    await lost.waitUntilSent();
+    await openSettings(tester);
+    await pressText(tester, l10n.settingsRecoveryKeyCreate);
+    await waitFor(tester, key);
+    final written = textOf(tester, key);
+
+    final worker = newPhone(tester);
+    await worker.open();
+    await pressText(tester, l10n.startLater);
+    await worker.openCopy(copy);
+    await openSettings(tester);
+    await pressText(tester, l10n.startJoin);
+    await enterCode(tester, otherCode);
+    await waitFor(tester, find.text(l10n.errorJoinOther));
+    await enterCode(tester, itsCode);
+    await waitFor(tester, today);
+    await waitForWeight(tester, '398');
+    await weigh(tester, '405');
+    await worker.waitUntilSent();
+
+    final bought = newPhone(tester);
+    await bought.open();
+    await pressText(tester, l10n.startLater);
+    await bought.openCopy(copy);
+    await openSettings(tester);
+    await pressText(tester, l10n.startRestore);
+    await type(tester, l10n.settingsRecoveryKey, written);
+    await pressText(tester, l10n.startRestore);
+    await waitFor(tester, today);
+    await waitForWeight(tester, '405');
+    await openSettings(tester);
+    // Only the owner has this button.
+    expect(find.text(l10n.settingsJoinCodeChange), findsOneWidget);
+  });
+
   test('a phone that has to stay learns whose code it is', () async {
     final owner = await server.signInAsOwner();
     addTearDown(owner.dispose);
