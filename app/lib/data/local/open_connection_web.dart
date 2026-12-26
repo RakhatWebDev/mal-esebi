@@ -32,8 +32,34 @@ Future<DatabaseConnection> _open() async {
         // A browser that blocks storage throws here.
         .catchError((_) => false),
   );
-  final connection = await probe.open(storage, databaseName);
+  final connection = (await probe.open(
+    storage,
+    databaseName,
+  )).interceptWith(_EndsFailedTransactions());
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
   return connection;
+}
+
+/// Ends a transaction that could not begin.
+///
+/// Drift does not, and keeps the lock that stops two tabs from using the herd at
+/// once. After that nothing is read or saved any more, and without an error,
+/// until the app is closed.
+class _EndsFailedTransactions extends QueryInterceptor {
+  @override
+  Future<bool> ensureOpen(
+    QueryExecutor executor,
+    QueryExecutorUser user,
+  ) async {
+    try {
+      return await executor.ensureOpen(user);
+    } catch (_) {
+      if (executor is TransactionExecutor) {
+        // Fails too, because there is nothing to roll back.
+        await executor.rollback().onError((_, _) {});
+      }
+      rethrow;
+    }
+  }
 }

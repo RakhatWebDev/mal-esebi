@@ -65,6 +65,7 @@ Future<void> start(
       db,
       farmName: lookupAppLocalizations(language).settingsFarm,
     );
+    if (reload != null) _reloadWhenLost(db, reload);
     final auth = await _connectOrNull(connect);
     final membership = auth == null ? null : farm.membership(auth);
     show(const MalEsebiApp(), [
@@ -105,6 +106,24 @@ Future<void> start(
       ),
     );
   }
+}
+
+/// Reads the records whenever the person comes back to the app. When that fails,
+/// loads the page again.
+///
+/// While nobody looks at the app, an iPhone may stop the process of the browser
+/// that opens its files. The app gets them back only in a new page:
+/// https://bugs.webkit.org/show_bug.cgi?id=230805
+void _reloadWhenLost(AppDatabase db, VoidCallback reload) {
+  AppLifecycleListener(
+    onShow: () async {
+      try {
+        await db.customSelect('SELECT 1 FROM sqlite_schema').get();
+      } catch (_) {
+        reload();
+      }
+    },
+  );
 }
 
 /// Works from the first screen with the badge until the app is closed.
