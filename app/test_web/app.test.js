@@ -61,7 +61,7 @@ test('the herd is there without a network', async (t) => {
 });
 
 test('a tag is scanned without a network', async (t) => {
-  // A drawing of a tag, no animal has this number.
+  // A drawing of a tag that hangs askew, no animal has this number.
   const tag = {inzh: 'KZL112345678', number: '12345678'};
   const {site, elsewhere, open} = await start(t, [
     '--use-fake-ui-for-media-stream',
