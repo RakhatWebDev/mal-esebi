@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(35);
 
 -- The local database starts with the farm from seed.sql.
 delete from public.farms;
@@ -8,10 +8,10 @@ delete from public.farms;
 -- with contracts/sync.schema.json. Keep one table per statement.
 select columns_are('public', 'farms', array['id', 'name', 'region', 'join_code', 'settings', 'field_ts', 'created_at']);
 select columns_are('public', 'farm_members', array['farm_id', 'user_id', 'role', 'display_name', 'created_at']);
-select columns_are('public', 'animals', array['id', 'farm_id', 'tag', 'species', 'sex', 'breed', 'birth_date', 'birth_approx', 'mother_tag', 'inzh', 'purchase_date', 'sale_date', 'breeding_status', 'photo_id', 'avatar', 'notes', 'is_example', 'tag_conflict', 'deleted_at', 'field_ts', 'updated_at', 'updated_by', 'server_seq']);
+select columns_are('public', 'animals', array['id', 'farm_id', 'tag', 'tag_temp', 'old_tags', 'species', 'sex', 'breed', 'birth_date', 'birth_approx', 'mother_tag', 'sire_tag', 'sire_no', 'inzh', 'registered_date', 'ibspr_no', 'due_date', 'purchase_date', 'left_date', 'left_reason', 'sale_price', 'breeding_status', 'photo_id', 'avatar', 'notes', 'is_example', 'tag_conflict', 'deleted_at', 'field_ts', 'updated_at', 'updated_by', 'server_seq']);
 select columns_are('public', 'weighings', array['id', 'farm_id', 'animal_id', 'date', 'kg', 'kg_low', 'kg_high', 'source', 'photo_id', 'measurements', 'model_version', 'deleted_at', 'created_at', 'created_by', 'server_seq']);
 select columns_are('public', 'photos', array['id', 'farm_id', 'animal_id', 'storage_path', 'taken_at', 'kind', 'width', 'height', 'deleted_at', 'server_seq']);
-select columns_are('public', 'hay_config', array['farm_id', 'days_on_hay', 'stock_t', 'norms', 'field_ts', 'server_seq']);
+select columns_are('public', 'hay_config', array['farm_id', 'days_on_hay', 'feeding_from', 'stock_t', 'stock_date', 'bale_kg', 'frost_percent', 'norms', 'field_ts', 'server_seq']);
 
 select is_empty(
   $$ select tablename from pg_tables where schemaname = 'public' and not rowsecurity $$,
@@ -64,6 +64,18 @@ select throws_ok(
   $$ insert into public.animals (id, farm_id, tag, species, sex) values (gen_random_uuid(), '00000000-0000-7000-8000-0000000000a1', ' 1', 'sheep', 'f') $$,
   '23514', null, 'a tag with spaces around it is refused'
 );
+select throws_ok(
+  $$ update public.animals set left_date = '2026-12-25' where id = '00000000-0000-7000-8000-0000000000a2' $$,
+  '23514', null, 'a day of leaving without a reason is refused'
+);
+select throws_ok(
+  $$ update public.animals set left_reason = 'sold' where id = '00000000-0000-7000-8000-0000000000a2' $$,
+  '23514', null, 'a reason of leaving without a day is refused'
+);
+select throws_ok(
+  $$ update public.animals set sale_price = -1 where id = '00000000-0000-7000-8000-0000000000a2' $$,
+  '23514', null, 'a negative price is refused'
+);
 
 -- weighings
 prepare weigh as insert into public.weighings (id, farm_id, animal_id, date, kg, kg_low, kg_high, source, created_at)
@@ -104,6 +116,14 @@ select results_eq(
 select throws_ok(
   $$ update public.hay_config set stock_t = -1 $$,
   '23514', null, 'a negative stock is refused'
+);
+select throws_ok(
+  $$ update public.hay_config set bale_kg = 0 $$,
+  '23514', null, 'a bale without weight is refused'
+);
+select results_eq(
+  $$ update public.hay_config set stock_t = 0.25 returning stock_t $$,
+  $$ values (0.25) $$, 'the stock is kept to a kilogram'
 );
 
 -- op_log

@@ -6,8 +6,8 @@ import 'package:drift/drift.dart';
 import '../../domain/models/models.dart';
 import 'converters.dart';
 
-// Column names and checks repeat backend/supabase/migrations/0001_init.sql, so
-// the server never refuses a row that the phone accepted.
+// Column names and checks repeat backend/supabase/migrations/, so the server
+// never refuses a row that the phone accepted.
 //
 // There are no foreign keys: rows from the server come in pages, and a weighing
 // can arrive before its animal.
@@ -48,6 +48,8 @@ class Animals extends Table {
   TextColumn get tag => text().check(
     tag.trim().equalsExp(tag) & tag.length.isBetweenValues(1, 40),
   )();
+  BoolColumn get tagTemp => boolean()();
+  TextColumn get oldTags => text().map(const TextListConverter())();
   TextColumn get species => text().map(const CodeConverter(Species.values))();
   TextColumn get sex => text().map(const CodeConverter(Sex.values))();
   TextColumn get breed => text().nullable()();
@@ -55,11 +57,22 @@ class Animals extends Table {
       text().map(const CalendarDateConverter()).nullable()();
   BoolColumn get birthApprox => boolean()();
   TextColumn get motherTag => text().nullable()();
+  TextColumn get sireTag => text().nullable()();
+  TextColumn get sireNo => text().nullable()();
   TextColumn get inzh => text().nullable()();
+  TextColumn get registeredDate =>
+      text().map(const CalendarDateConverter()).nullable()();
+  TextColumn get ibsprNo => text().nullable()();
+  TextColumn get dueDate =>
+      text().map(const CalendarDateConverter()).nullable()();
   TextColumn get purchaseDate =>
       text().map(const CalendarDateConverter()).nullable()();
-  TextColumn get saleDate =>
+  TextColumn get leftDate =>
       text().map(const CalendarDateConverter()).nullable()();
+  TextColumn get leftReason =>
+      text().map(const CodeConverter(LeftReason.values)).nullable()();
+  IntColumn get salePrice =>
+      integer().nullable().check(salePrice.isBiggerOrEqualValue(0))();
   TextColumn get breedingStatus => text().nullable()();
   TextColumn get photoId => text().nullable()();
   TextColumn get avatar => text().nullable()();
@@ -73,6 +86,11 @@ class Animals extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((left_date IS NULL) = (left_reason IS NULL))',
+  ];
 }
 
 @UseRowClass(Weighing)
@@ -135,7 +153,15 @@ class HayConfigs extends Table {
   TextColumn get farmId => text()();
   IntColumn get daysOnHay =>
       integer().check(daysOnHay.isBetweenValues(0, 366))();
+  TextColumn get feedingFrom =>
+      text().map(const CalendarDateConverter()).nullable()();
   RealColumn get stockT => real().check(stockT.isBiggerOrEqualValue(0))();
+  TextColumn get stockDate =>
+      text().map(const CalendarDateConverter()).nullable()();
+  IntColumn get baleKg =>
+      integer().nullable().check(baleKg.isBetweenValues(1, 2000))();
+  IntColumn get frostPercent =>
+      integer().check(frostPercent.isBetweenValues(0, 100))();
   TextColumn get norms =>
       text().map(const JsonTextConverter(HayNorms.fromJson))();
   TextColumn get fieldTs => text().map(const FieldTsConverter())();

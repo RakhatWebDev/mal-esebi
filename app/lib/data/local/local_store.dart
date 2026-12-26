@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../domain/models/models.dart';
 import '../schema/app_database.dart';
 import 'rows.dart';
@@ -110,5 +112,14 @@ Map<String, dynamic> changedFields(
   Map<String, dynamic> after,
 ) => {
   for (final MapEntry(key: field, :value) in after.entries)
-    if (value != before[field]) field: value,
+    if (!_same(value, before[field])) field: value,
+};
+
+bool _same(Object? a, Object? b) => switch ((a, b)) {
+  (final List<Object?> a, final List<Object?> b) => listEquals(a, b),
+  (final Map<String, Object?> a, final Map<String, Object?> b) => mapEquals(
+    a,
+    b,
+  ),
+  _ => a == b,
 };

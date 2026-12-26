@@ -325,6 +325,73 @@ void main() {
     });
   });
 
+  group('leaving', () {
+    test('is one operation with the weighing after it', () async {
+      final id = await farm.animals.add(cow('1'));
+      final queued = await newOps(
+        () => farm.animals.leave(
+          id,
+          date: CalendarDate(2026, 12, 25),
+          reason: LeftReason.sold,
+          salePrice: 450000,
+          kg: 412.5,
+        ),
+      );
+      expect(queued.map((o) => o.entity), [
+        OpEntity.animals,
+        OpEntity.weighings,
+      ]);
+      expect(queued.first.patch, {
+        'left_date': '2026-12-25',
+        'left_reason': 'sold',
+        'sale_price': 450000,
+      });
+    });
+
+    test('sends the day and the reason together', () async {
+      final id = await farm.animals.add(cow('1'));
+      Future<void> leave(int day) => farm.animals.leave(
+        id,
+        date: CalendarDate(2026, 12, day),
+        reason: LeftReason.died,
+      );
+      await leave(24);
+      final queued = await newOps(() async {
+        await leave(25);
+        await leave(25); // No change.
+      });
+      expect(queued.single.patch, {
+        'left_date': '2026-12-25',
+        'left_reason': 'died',
+      });
+      expect(queued.single.clientTs, (await animal(id)).fieldTs['left_reason']);
+    });
+
+    test('is undone without a new tag', () async {
+      final id = await farm.animals.add(cow('1'));
+      await farm.animals.leave(
+        id,
+        date: CalendarDate(2026, 12, 25),
+        reason: LeftReason.lost,
+      );
+      final queued = await newOps(() => farm.animals.returnToHerd(id));
+      expect(queued.single.patch, {'left_date': null, 'left_reason': null});
+    });
+  });
+
+  test('a new tag is one operation', () async {
+    final id = await farm.animals.add(cow('0412'));
+    final queued = await newOps(() async {
+      await farm.animals.setTag(id, '0517', inzh: 'KZL112345678');
+      await farm.animals.setTag(id, '0517'); // No change.
+    });
+    expect(queued.single.patch, {
+      'tag': '0517',
+      'old_tags': ['0412'],
+      'inzh': 'KZL112345678',
+    });
+  });
+
   group('an example', () {
     test('and its weighings are never sent', () async {
       final queued = await newOps(() async {
@@ -339,6 +406,15 @@ void main() {
           to: opened.copyWith(motherTag: '7'),
         );
         expect((await animal(id)).motherTag, '7');
+        await farm.animals.setTag(id, '3');
+        await farm.animals.setDueDate(id, CalendarDate(2027, 4, 1));
+        await farm.animals.leave(
+          id,
+          date: CalendarDate(2026, 12, 25),
+          reason: LeftReason.sold,
+          kg: 400,
+        );
+        await farm.animals.returnToHerd(id);
         await farm.animals.delete(id);
         await farm.animals.addBatch([cow('2', isExample: true)]);
       });
@@ -436,16 +512,31 @@ void main() {
       await farm.hay.setNorm(AnimalGroup.sheep, 1.8);
       await farm.hay.setNorm(AnimalGroup.sheep, 1.8); // No change.
       final hay = await farm.hay.watch().first;
-      expect((hay.daysOnHay, hay.stockT), (200, 900.5));
+      expect((hay.daysOnHay, hay.stockT), (200, 900.54));
       expect((hay.norms.sheep, hay.norms.cow), (1.8, 10));
-      expect(hay.fieldTs.keys, ['days_on_hay', 'stock_t', 'norms.sheep']);
+      expect(hay.fieldTs.keys, [
+        'days_on_hay',
+        'stock_t',
+        'stock_date',
+        'norms.sheep',
+      ]);
       expect((await ops()).map((o) => o.patch), [
         {'days_on_hay': 200},
-        {'stock_t': 900.5},
+        {'stock_t': 900.54, 'stock_date': '2026-12-25'},
         {
           'norms': {'sheep': 1.8},
         },
       ]);
+    });
+
+    test('the same stock on another day is sent with its day', () async {
+      await farm.hay.setStock(300);
+      now = now.add(const Duration(days: 7));
+      final queued = await newOps(() => farm.hay.setStock(300));
+      expect(queued.single.patch, {
+        'stock_t': 300.0,
+        'stock_date': '2027-01-01',
+      });
     });
 
     test('impossible numbers are refused', () async {
@@ -513,8 +604,27 @@ void main() {
       to: opened.copyWith(notes: 'Хромает', birthDate: null),
     );
     await farm.weighings.delete(await farm.weighings.add(id, kg(400, 1)));
+    await farm.animals.setDueDate(id, CalendarDate(2027, 4, 1));
+    await farm.animals.setTag(
+      id,
+      '0517',
+      inzh: 'KZL112345678',
+      registeredDate: CalendarDate(2026, 12, 25),
+    );
+    await farm.animals.leave(
+      id,
+      date: CalendarDate(2026, 12, 25),
+      reason: LeftReason.sold,
+      salePrice: 450000,
+      kg: 412.5,
+    );
+    await farm.animals.returnToHerd(id, tag: '0999');
     await farm.animals.delete(id);
     await farm.hay.setNorm(AnimalGroup.cow, 11);
+    await farm.hay.setFeedingFrom(CalendarDate(2026, 11, 15));
+    await farm.hay.setStock(75.25);
+    await farm.hay.setBaleKg(250);
+    await farm.hay.setFrostPercent(20);
     await farm.farm.saveSettings(const FarmSettings(calfUntilMonths: 10));
 
     final schema = jsonDecode(
@@ -526,12 +636,12 @@ void main() {
       r'$ref': r'#/$defs/op',
     });
     final queued = await ops();
-    expect(queued, hasLength(8));
+    expect(queued, hasLength(17));
     for (final queuedOp in queued) {
       final json = jsonDecode(jsonEncode(queuedOp.toJson()));
       expect(op.validate(json).errors, isEmpty, reason: '$json');
     }
-    expect(queued.map((o) => o.opId).toSet(), hasLength(8));
+    expect(queued.map((o) => o.opId).toSet(), hasLength(17));
     expect(queued.map((o) => o.deviceId).toSet(), hasLength(1));
   });
 }
@@ -541,6 +651,8 @@ Insertable<Animal> _copy(Animal a, {required String id}) =>
       id: id,
       farmId: a.farmId,
       tag: a.tag,
+      tagTemp: a.tagTemp,
+      oldTags: a.oldTags,
       species: a.species,
       sex: a.sex,
       birthApprox: a.birthApprox,
