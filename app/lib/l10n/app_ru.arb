@@ -1797,6 +1797,15 @@
       }
     }
   },
+  "errorInzhOther": "На карточке другой ИНЖ: {inzh}",
+  "@errorInzhOther": {
+    "description": "Under the field, when the scanned tag has another number than the card of the animal",
+    "placeholders": {
+      "inzh": {
+        "type": "String"
+      }
+    }
+  },
   "errorPrice": "Впишите цену в тенге целым числом",
   "@errorPrice": {
     "description": "Under the field"

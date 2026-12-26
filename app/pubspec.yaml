@@ -55,6 +55,7 @@ dependencies:
   path_provider: ^2.1.5
   web: ^1.1.2
   archive: ^4.8.0
+  mobile_scanner: ^7.5.1
   xml: ^7.4.0
 
 dev_dependencies:

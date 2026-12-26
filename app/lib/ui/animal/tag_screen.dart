@@ -3,11 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
+import '../../domain/inzh.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../common/toast.dart';
+import '../scan/new_number.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import 'date_field.dart';
 import 'dates.dart';
@@ -39,6 +43,11 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   /// The vet enters an animal into the register when its first tag is put on.
   late final bool _isFirst = widget.animal.tagTemp;
   late CalendarDate? _registered = ref.read(todayProvider);
+
+  late final _numbers = NumberFields(tag: _tag, inzh: _inzh);
+
+  /// Once given, the number stays with the animal whatever its tag is.
+  late bool _asksInzh = widget.animal.inzh == null;
 
   @override
   void dispose() {
@@ -78,9 +87,9 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
                   focusNode: _tagFocus,
                   error: _tagError?.call(l10n),
                   onChanged: () => setState(() => _tagError = null),
+                  trailing: ScanButton(onPressed: () => _scan(animals)),
                 ),
-                // Once given, it stays with the animal whatever its tag is.
-                if (widget.animal.inzh == null)
+                if (_asksInzh)
                   InzhField(
                     controller: _inzh,
                     focusNode: _inzhFocus,
@@ -111,6 +120,30 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
         ],
       ),
     );
+  }
+
+  /// [animals] are all that can have the same number already.
+  Future<void> _scan(List<HerdEntry> animals) async {
+    final number = await scanForNumber(context);
+    if (number == null || !mounted) return;
+    final known = widget.animal.inzh;
+    setState(() {
+      // With another number the tag is of another animal, or the number on the
+      // card is wrong.
+      _asksInzh = known == null || inzhParts(number) != null && number != known;
+      if (!_asksInzh) {
+        _tag.clear();
+        _inzh.clear();
+      }
+      _numbers.fill(number);
+      _tagError = null;
+      _inzhError =
+          inzhError(readInzh(_inzh), id: widget.animal.id, animals: animals) ??
+          // Only a warning: the person can save it.
+          (known != null && _asksInzh
+              ? (l10n) => l10n.errorInzhOther(known)
+              : null);
+    });
   }
 
   /// [animals] are all that can have the same number already.

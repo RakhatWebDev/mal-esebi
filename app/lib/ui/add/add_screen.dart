@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
+import '../../domain/inzh.dart';
 import '../../domain/models/models.dart';
 import '../../domain/tagging.dart';
 import '../../domain/tags.dart';
@@ -26,6 +27,9 @@ import '../common/numbers.dart';
 import '../common/toast.dart';
 import '../herd/herd_view.dart';
 import '../import/herd_list_screen.dart';
+import '../scan/new_number.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 
@@ -49,6 +53,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     for (final field in _Field.values) field: TextEditingController(),
   };
   final _focus = {for (final field in _Field.values) field: FocusNode()};
+  late final _numbers = NumberFields(
+    tag: _text[_Field.tag]!,
+    inzh: _text[_Field.inzh]!,
+  );
   _Errors _errors = {};
   final _parents = ParentsForm();
   late AgeForm _age = AgeForm(today: ref.read(todayProvider));
@@ -77,7 +85,14 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     // animations, so this is how it learns that it was opened.
     final isOpen = TickerMode.valuesOf(context).enabled;
     if (isOpen && !_isOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _startTyping());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final number = ref.read(newNumberProvider.notifier).take();
+        if (number == null) return _startTyping();
+        // The number is not of the animal that was being added before.
+        _clear();
+        _fillNumber(number);
+      });
     } else if (!isOpen && _isOpen) {
       // Otherwise the keyboard would stay over the next section, and here it
       // would not open again. Not after the frame: by then the next section can
@@ -116,8 +131,49 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     super.dispose();
   }
 
+  Future<void> _scan() async {
+    final number = await scanForNumber(context);
+    if (number != null && mounted) _fillNumber(number);
+  }
+
+  void _fillNumber(String number) {
+    if (_noTag) {
+      // The scanned tag is on the animal already, instead of this number.
+      _text[_Field.tag]!.clear();
+      _suggestedTag = '';
+      _setNoTag(false);
+    }
+    _numbers.fill(number);
+    if (inzhParts(number)?.species case final species?) {
+      _chosenSpecies = species;
+    }
+    _followMother();
+    final wrongInzh = _inzhError(readInzh(_text[_Field.inzh]!));
+    setState(() {
+      _errors.remove(_Field.tag);
+      wrongInzh == null
+          ? _errors.remove(_Field.inzh)
+          : _errors[_Field.inzh] = wrongInzh;
+    });
+    if (wrongInzh != null) showField(_focus[_Field.inzh]!);
+  }
+
+  FieldError? _inzhError(String? inzh) => inzhError(
+    inzh,
+    animals: [
+      ...?ref.read(herdProvider).value,
+      ...?ref.read(leftHerdProvider).value,
+    ],
+  );
+
   void _setNoTag(bool noTag) {
-    setState(() => _noTag = noTag);
+    setState(() {
+      _noTag = noTag;
+      if (!noTag) return;
+      // It was the tag of another animal, of the mother for example.
+      _numbers.clear();
+      _errors.remove(_Field.inzh);
+    });
     noTag ? _assumeBirth() : _forgetAssumedBirth();
     _suggestTag();
     if (noTag && _parents.mother.text.isEmpty) showField(_parents.motherFocus);
@@ -236,6 +292,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       keyboardType: _noTag ? TextInputType.datetime : TextInputType.number,
       error: _errors[_Field.tag]?.call(l10n),
       onChanged: () => _typed(_Field.tag),
+      trailing: ScanButton(onPressed: _scan),
     ),
     // Its splashes are painted on this. When a screen opens over this one, the
     // animation has a background of its own that would hide them.
@@ -327,13 +384,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     final inzh = _noTag ? null : readInzh(_text[_Field.inzh]!);
     final birth = _check({
       if (tag.isEmpty) _Field.tag: (l10n) => l10n.errorTagEmpty,
-      _Field.inzh: ?inzhError(
-        inzh,
-        animals: [
-          ...?ref.read(herdProvider).value,
-          ...?ref.read(leftHerdProvider).value,
-        ],
-      ),
+      _Field.inzh: ?_inzhError(inzh),
       if (weight.isNotEmpty && !(kg != null && kg > 0 && kg < Weighing.maxKg))
         _Field.weight: (l10n) => l10n.errorKg,
     });
@@ -426,11 +477,19 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
 
   /// Empties the form for the next animal and shows what was added.
   void _leave(String message, String address) {
+    _clear();
+    showToast(context, message);
+    Router.neglect(context, () => context.go(address));
+  }
+
+  void _clear() {
     final oldAge = _age;
     setState(() {
+      _numbers.clear();
       for (final text in _text.values) {
         text.clear();
       }
+      _errors = {};
       _parents.clear();
       _bought = null;
       _noTag = false;
@@ -441,9 +500,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       _sex = Sex.female;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => oldAge.dispose());
-    showToast(context, message);
     final top = _focus[widget.many ? _Field.firstTag : _Field.tag]!.context;
     if (top != null) Scrollable.of(top).position.jumpTo(0);
-    Router.neglect(context, () => context.go(address));
   }
 }

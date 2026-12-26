@@ -22,6 +22,8 @@ import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../common/toast.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 
@@ -173,6 +175,20 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
     setState(() => _checked = true);
     showField(_numberFocus);
     return false;
+  }
+
+  /// The animal is only filled in: the person has to see which one it is.
+  Future<void> _scan() async {
+    final animal = await scanForAnimal(context);
+    if (animal == null || !mounted) return;
+    setState(() {
+      _number.text = animal.tag;
+      _chosenId = animal.id;
+      _checked = false;
+    });
+    // The message about the last one lies over the button.
+    hideToast(context);
+    if (_form.asksForKg) _moveTo(_form.kgFocus);
   }
 
   /// The number of [animal] is ready.
@@ -355,6 +371,7 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
           _showNext();
         },
         onSubmitted: () => _afterNumber(animal),
+        trailing: ScanButton(onPressed: _scan),
       ),
       if (found.length > 1)
         for (final animal in found)
