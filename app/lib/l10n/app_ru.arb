@@ -89,6 +89,25 @@
       }
     }
   },
+  "valueHeads": "{count, plural, one{{count} голова} few{{count} головы} many{{count} голов} other{{count} головы}}",
+  "@valueHeads": {
+    "description": "How many animals",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "valuePercent": "{percent}\u00a0%",
+  "@valuePercent": {
+    "description": "Percent; the value is already formatted",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "save": "Сохранить",
   "@save": {
     "description": "Button"
@@ -112,6 +131,18 @@
   "back": "Назад",
   "@back": {
     "description": "Screen reader label of the back button"
+  },
+  "share": "Поделиться",
+  "@share": {
+    "description": "Button that opens the two ways below"
+  },
+  "shareText": "Отправить текстом",
+  "@shareText": {
+    "description": "Button: as a message"
+  },
+  "shareTable": "Отправить таблицей",
+  "@shareTable": {
+    "description": "Button: as a CSV file"
   },
   "syncSaved": "Сохранено",
   "@syncSaved": {
@@ -234,6 +265,45 @@
   "@todayApproxHint": {
     "description": "Task card text"
   },
+  "todayTags": "Пора ставить бирки: {count}",
+  "@todayTags": {
+    "description": "Task card title: animals that still have a temporary number",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayTagsSoon": "Ближайший срок: {date}",
+  "@todayTagsSoon": {
+    "description": "Under the title: the nearest deadline",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todayTagsLate": "Срок вышел: {count}",
+  "@todayTagsLate": {
+    "description": "Under the title: animals whose deadline has passed",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "todayDue": "Отёл в этом месяце: {count}",
+  "@todayDue": {
+    "description": "Task card title: cows and sheep expected to give birth this month",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "todayPending": "Ждут отправки: {count}",
   "@todayPending": {
     "description": "Task card title",
@@ -315,6 +385,18 @@
   "@filterApprox": {
     "description": "Filter"
   },
+  "filterDue": "Ждут отёл",
+  "@filterDue": {
+    "description": "Filter"
+  },
+  "filterNoTag": "Без бирки",
+  "@filterNoTag": {
+    "description": "Filter"
+  },
+  "filterLeft": "Выбыли",
+  "@filterLeft": {
+    "description": "Filter: animals that are no longer in the herd"
+  },
   "herdMore": "Показать ещё ({count})",
   "@herdMore": {
     "description": "Button that shows the next page; count is how many animals are not shown yet",
@@ -332,6 +414,24 @@
   "herdExample": "пример",
   "@herdExample": {
     "description": "Mark on an example animal"
+  },
+  "herdNoTag": "без бирки",
+  "@herdNoTag": {
+    "description": "Mark next to a temporary number"
+  },
+  "markMany": "Отметить подряд",
+  "@markMany": {
+    "description": "Button and title: the same mark for many tags one after another"
+  },
+  "markedMany": "Отмечено: {count}",
+  "@markedMany": {
+    "description": "How many are marked so far",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
   },
   "animalTitle": "№ {tag}",
   "@animalTitle": {
@@ -351,6 +451,37 @@
     "description": "Tag of the mother",
     "placeholders": {
       "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "animalSire": "Отец: {name}",
+  "@animalSire": {
+    "description": "Father of the animal; name is a tag or a nickname",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "animalNoTag": "Номер временный, бирки ещё нет",
+  "@animalNoTag": {
+    "description": "Under the title while the animal has no official tag"
+  },
+  "animalTagDue": "Поставить бирку до {date}",
+  "@animalTagDue": {
+    "description": "The deadline for the official tag",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "animalOldTags": "Прежние бирки: {tags}",
+  "@animalOldTags": {
+    "description": "Earlier tags, already joined with commas",
+    "placeholders": {
+      "tags": {
         "type": "String"
       }
     }
@@ -486,6 +617,15 @@
   "@animalDelete": {
     "description": "Button"
   },
+  "animalChangedBy": "Последним изменил: {name}",
+  "@animalChangedBy": {
+    "description": "Name of the person who changed the animal last",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "addTitle": "Новое животное",
   "@addTitle": {
     "description": "Screen title"
@@ -556,6 +696,51 @@
   "@fieldMotherHint": {
     "description": "Placeholder of fieldMother"
   },
+  "fieldSire": "{species, select, cattle{Бык-отец, если известен} sheep{Баран-отец, если известен} other{Отец, если известен}}",
+  "@fieldSire": {
+    "description": "Field; species is a Species code",
+    "placeholders": {
+      "species": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldSireHint": "Бирка или кличка",
+  "@fieldSireHint": {
+    "description": "Hint inside the empty field"
+  },
+  "fieldSireNo": "Номер быка в ИБСПР",
+  "@fieldSireNo": {
+    "description": "Field: number of the sire in the state breeding database"
+  },
+  "fieldIbsprNo": "Номер в ИБСПР",
+  "@fieldIbsprNo": {
+    "description": "Field: the animal's own number in the state breeding database"
+  },
+  "fieldTagTemp": "Бирки ещё нет",
+  "@fieldTagTemp": {
+    "description": "Switch: the number is temporary"
+  },
+  "fieldTagTempHint": "Номер временный, его можно поправить. Когда поставят бирку, откройте животное и нажмите «Поставили бирку».",
+  "@fieldTagTempHint": {
+    "description": "Explains the switch; quotes the button tagPlaced"
+  },
+  "fieldInzh": "ИНЖ",
+  "@fieldInzh": {
+    "description": "Field: number of the animal in the state database"
+  },
+  "fieldInzhHint": "Например, KZL112345678",
+  "@fieldInzhHint": {
+    "description": "Hint inside the empty field"
+  },
+  "fieldRegisteredDate": "Дата регистрации",
+  "@fieldRegisteredDate": {
+    "description": "Field: the day the vet entered the animal in the state database"
+  },
+  "fieldPurchaseDate": "Дата покупки, если купили",
+  "@fieldPurchaseDate": {
+    "description": "Field"
+  },
   "fieldFirstWeight": "Вес с весов, кг (если взвешивали)",
   "@fieldFirstWeight": {
     "description": "Field"
@@ -598,6 +783,290 @@
         "format": "decimalPattern"
       }
     }
+  },
+  "tagPlaced": "Поставили бирку",
+  "@tagPlaced": {
+    "description": "Button and title: write the official tag instead of a temporary number"
+  },
+  "tagReplace": "Заменить бирку",
+  "@tagReplace": {
+    "description": "Button and title: a new tag instead of a lost one"
+  },
+  "fieldNewTag": "Новый номер бирки",
+  "@fieldNewTag": {
+    "description": "Field"
+  },
+  "doneTag": "Бирка № {tag} записана",
+  "@doneTag": {
+    "description": "Short message at the bottom",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "dueLabel": "{species, select, cattle{Ожидаемый отёл} sheep{Ожидаемый окот} other{Ожидаемые роды}}",
+  "@dueLabel": {
+    "description": "Label of the month; species is a Species code",
+    "placeholders": {
+      "species": {
+        "type": "String"
+      }
+    }
+  },
+  "dueChoose": "Выбрать месяц",
+  "@dueChoose": {
+    "description": "Button while no month is marked"
+  },
+  "dueNone": "Не ждём",
+  "@dueNone": {
+    "description": "Button that clears the month"
+  },
+  "doneDue": "№ {tag}: {month}",
+  "@doneDue": {
+    "description": "Short message at the bottom: the marked month",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "duePlan": "График отёла",
+  "@duePlan": {
+    "description": "Button and title: how many are expected in each month"
+  },
+  "duePlanHint": "Сколько голов ждут в каждом месяце. Отправьте график ветврачу: по нему ставят бирки молодняку.",
+  "@duePlanHint": {
+    "description": "Under the title"
+  },
+  "duePlanEmpty": "Месяц отёла ещё никому не отмечен",
+  "@duePlanEmpty": {
+    "description": "Instead of an empty plan"
+  },
+  "duePast": "месяц уже прошёл",
+  "@duePast": {
+    "description": "Mark next to a month in the past: the animal has not been updated"
+  },
+  "leaveTitle": "Выбытие",
+  "@leaveTitle": {
+    "description": "Button and title"
+  },
+  "leftReason": "{reason, select, sold{Продажа} slaughtered{Забой} died{Падёж} lost{Потеря} other{Другое}}",
+  "@leftReason": {
+    "description": "reason is a LeftReason code",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldSalePrice": "Цена за голову, ₸ (можно не вписывать)",
+  "@fieldSalePrice": {
+    "description": "Field"
+  },
+  "leaveSubmit": "Отметить выбытие",
+  "@leaveSubmit": {
+    "description": "Button"
+  },
+  "doneLeft": "№ {tag}: выбытие отмечено",
+  "@doneLeft": {
+    "description": "Short message at the bottom",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "leftOn": "{reason, select, sold{Продано {date}} slaughtered{Забито {date}} died{Пало {date}} lost{Потерялось {date}} other{Выбыло {date}}}",
+  "@leftOn": {
+    "description": "Why and when the animal left; reason is a LeftReason code",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "animalSalePrice": "Цена: {price}\u00a0₸",
+  "@animalSalePrice": {
+    "description": "Price per head; already formatted",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "animalReturn": "Вернуть в стадо",
+  "@animalReturn": {
+    "description": "Button: the animal was marked as gone by mistake"
+  },
+  "animalReturnTag": "Номер {tag} уже у другого животного. Впишите новый.",
+  "@animalReturnTag": {
+    "description": "Asks for another number before the animal returns",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "doneReturned": "№ {tag} снова в стаде",
+  "@doneReturned": {
+    "description": "Short message at the bottom",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "movementTitle": "Движение за месяц",
+  "@movementTitle": {
+    "description": "Button and title: how the herd changed in a month"
+  },
+  "movementRow": "{row, select, start{На начало месяца} born{Родилось} bought{Куплено} sold{Продано} slaughtered{Забито} died{Пало} lost{Потерялось} end{На конец месяца} other{Другое}}",
+  "@movementRow": {
+    "description": "Rows of the report; the reasons are LeftReason codes",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      }
+    }
+  },
+  "movementEmpty": "В этом месяце стадо не менялось",
+  "@movementEmpty": {
+    "description": "Instead of an empty list"
+  },
+  "monthPrevious": "Предыдущий месяц",
+  "@monthPrevious": {
+    "description": "Screen reader label of the arrow"
+  },
+  "monthNext": "Следующий месяц",
+  "@monthNext": {
+    "description": "Screen reader label of the arrow"
+  },
+  "importTitle": "Загрузить список",
+  "@importTitle": {
+    "description": "Button and title"
+  },
+  "importHint": "Подойдёт файл Excel или CSV. В нём нужны пол и номер животного: бирка или ИНЖ.",
+  "@importHint": {
+    "description": "Under the title"
+  },
+  "importChoose": "Выбрать файл",
+  "@importChoose": {
+    "description": "Button"
+  },
+  "importColumns": "Проверьте колонки",
+  "@importColumns": {
+    "description": "Title of the second step"
+  },
+  "importColumnsHint": "Показаны первые пять строк. Если колонка названа неверно, нажмите на название и выберите другое.",
+  "@importColumnsHint": {
+    "description": "Under the title of the second step"
+  },
+  "importColumn": "{field, select, tag{Бирка} inzh{ИНЖ} species{Вид} sex{Пол} birth_date{Дата рождения} mother_tag{Мать} sire_tag{Отец} registered_date{Дата регистрации} purchase_date{Дата покупки} other{Не загружать}}",
+  "@importColumn": {
+    "description": "field is a column of the table animals; other leaves the column out",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "importSpecies": "Вид всех животных в файле",
+  "@importSpecies": {
+    "description": "Label of the choice when the file has no species"
+  },
+  "importNew": "Новых: {count}",
+  "@importNew": {
+    "description": "Animals that will be added",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importUpdate": "Дополнить: {count}",
+  "@importUpdate": {
+    "description": "Animals that will get their missing data",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importErrors": "С ошибками: {count}",
+  "@importErrors": {
+    "description": "Rows that will not be loaded",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importRowError": "{reason, select, noNumber{Строка {row}: нет ни бирки, ни ИНЖ} noSex{Строка {row}: не понятен пол} noSpecies{Строка {row}: не понятен вид} badDate{Строка {row}: не понятна дата} badInzh{Строка {row}: неверный ИНЖ} repeated{Строка {row}: такой номер уже есть выше} tagTaken{Строка {row}: бирка у другого животного} other{Строка {row}: не читается}}",
+  "@importRowError": {
+    "description": "Why a row is not loaded; row is its number in the file",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "row": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importErrorsHint": "Эти строки не загрузятся. Исправьте их в файле и загрузите его ещё раз.",
+  "@importErrorsHint": {
+    "description": "Under the list of errors"
+  },
+  "importSubmit": "Загрузить",
+  "@importSubmit": {
+    "description": "Button"
+  },
+  "importProgress": "Загружено {done} из {total}",
+  "@importProgress": {
+    "description": "While the animals are being saved",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doneImported": "Добавлено: {added}, дополнено: {updated}",
+  "@doneImported": {
+    "description": "Short message at the bottom",
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "updated": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importStopped": "Загрузка прервалась. Выберите этот же файл ещё раз: повторов не будет.",
+  "@importStopped": {
+    "description": "What to do when the loading did not finish"
+  },
+  "importNothing": "Всё из этого файла уже есть в стаде",
+  "@importNothing": {
+    "description": "The file has nothing new"
   },
   "weighTitle": "Взвешивание",
   "@weighTitle": {
@@ -712,6 +1181,38 @@
   "@fieldConditionHint": {
     "description": "Text under fieldCondition"
   },
+  "scanTitle": "Сканировать бирку",
+  "@scanTitle": {
+    "description": "Screen reader label of the button and the title"
+  },
+  "scanHint": "Наведите камеру на штрих-код бирки",
+  "@scanHint": {
+    "description": "Next to the frame"
+  },
+  "scanLight": "Фонарик",
+  "@scanLight": {
+    "description": "Button"
+  },
+  "scanByHand": "Бирка или ИНЖ вручную",
+  "@scanByHand": {
+    "description": "Field under the camera"
+  },
+  "scanNotFound": "Такого номера нет в стаде",
+  "@scanNotFound": {
+    "description": "No animal has the scanned number"
+  },
+  "scanSeveral": "Подходят несколько. Выберите животное.",
+  "@scanSeveral": {
+    "description": "Above the list of animals that fit"
+  },
+  "scanNotTag": "Это штрих-код не с бирки",
+  "@scanNotTag": {
+    "description": "The code is not one of an animal"
+  },
+  "scanNoCamera": "Камера не работает. Впишите номер.",
+  "@scanNoCamera": {
+    "description": "The device has no camera or it does not start"
+  },
   "hayTitle": "Расход сена",
   "@hayTitle": {
     "description": "Screen title"
@@ -778,6 +1279,124 @@
   "hayNormsHint": "Количество голов берётся из учёта. Норму на голову можно менять. Сейчас стоят примерные нормы, около 2 % от веса животного: замените их своими.",
   "@hayNormsHint": {
     "description": "Text under the table"
+  },
+  "hayStockUnit": "{unit, select, bales{Рулоны} other{Тонны}}",
+  "@hayStockUnit": {
+    "description": "Switch: the stock in bales or in tonnes",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldBales": "Запас сена, рулонов",
+  "@fieldBales": {
+    "description": "Field"
+  },
+  "fieldBaleKg": "Вес одного рулона, кг",
+  "@fieldBaleKg": {
+    "description": "Field"
+  },
+  "fieldFeedingFrom": "Кормим сеном с",
+  "@fieldFeedingFrom": {
+    "description": "Date field: the first day on hay"
+  },
+  "fieldFrost": "Добавка на мороз",
+  "@fieldFrost": {
+    "description": "Choice of a percent"
+  },
+  "fieldFrostHint": "При −20\u00a0°C корове нужно на 20–35\u00a0% больше корма. Когда потеплеет, верните 0.",
+  "@fieldFrostHint": {
+    "description": "Under the choice"
+  },
+  "hayFrostOn": "С добавкой на мороз {percent}\u00a0%",
+  "@hayFrostOn": {
+    "description": "Shown while the addition is on",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "hayLastsUntil": "Сена хватит до {date}",
+  "@hayLastsUntil": {
+    "description": "The day the hay runs out",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hayLeft": "Осталось {tonnes} т",
+  "@hayLeft": {
+    "description": "What is left today",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "hayLeftBales": "{bales, plural, one{Осталось {tonnes} т, это {bales} рулон} few{Осталось {tonnes} т, это {bales} рулона} many{Осталось {tonnes} т, это {bales} рулонов} other{Осталось {tonnes} т, это {bales} рулона}}",
+  "@hayLeftBales": {
+    "description": "What is left today",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      },
+      "bales": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "haySeasonShort": "До конца зимовки не хватит {tonnes} т",
+  "@haySeasonShort": {
+    "description": "The hay runs out before the season ends",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "haySeasonSpare": "До конца зимовки хватит, останется {tonnes} т",
+  "@haySeasonSpare": {
+    "description": "There is more hay than needed",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "haySeasonStarts": "Расход начнётся {date}",
+  "@haySeasonStarts": {
+    "description": "Before the first day on hay",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "haySeasonOver": "Зимовка закончилась, осталось {tonnes} т. Когда привезёте новое сено, впишите запас и дату.",
+  "@haySeasonOver": {
+    "description": "After the last day on hay",
+    "placeholders": {
+      "tonnes": {
+        "type": "String"
+      }
+    }
+  },
+  "hayRunOut": "Сено закончилось",
+  "@hayRunOut": {
+    "description": "Nothing is left"
+  },
+  "hayStockOn": "Запас вписан {date}",
+  "@hayStockOn": {
+    "description": "The day the stock was entered",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "startTitle": "Ваша ферма",
   "@startTitle": {
@@ -1113,6 +1732,39 @@
   "errorAge": "Впишите возраст в годах, не больше 50",
   "@errorAge": {
     "description": "Form error; often the year of birth was typed instead of the age"
+  },
+  "errorInzh": "Проверьте ИНЖ. В нём 12 знаков, например KZL112345678.",
+  "@errorInzh": {
+    "description": "Under the field"
+  },
+  "errorInzhTaken": "Этот ИНЖ уже у № {tag}",
+  "@errorInzhTaken": {
+    "description": "Under the field",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPrice": "Впишите цену в тенге целым числом",
+  "@errorPrice": {
+    "description": "Under the field"
+  },
+  "errorBaleKg": "Впишите вес рулона от 1 до 2000 кг",
+  "@errorBaleKg": {
+    "description": "Under the field"
+  },
+  "errorImportFile": "Файл не читается. Выберите .xlsx или .csv.",
+  "@errorImportFile": {
+    "description": "The chosen file is not a table"
+  },
+  "errorImportNumber": "Покажите, в какой колонке бирка или ИНЖ",
+  "@errorImportNumber": {
+    "description": "No column with a number is chosen"
+  },
+  "errorImportSex": "Покажите, в какой колонке пол",
+  "@errorImportSex": {
+    "description": "No column with the sex is chosen"
   },
   "errorJoinCode": "Код не подошёл. Проверьте его у владельца.",
   "@errorJoinCode": {

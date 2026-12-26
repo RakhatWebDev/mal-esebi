@@ -4,7 +4,7 @@
 
 Правила:
 
-- `count` с окончаниями пишется через ICU `plural`, выбор из списка через `select`. Значения для `select` это коды из `app/lib/domain/models/`.
+- `count` с окончаниями пишется через ICU `plural`, выбор из списка через `select`. Значения для `select` это коды из `app/lib/domain/models/`. Если такого списка там нет, коды стоят в самом тексте.
 - Числа и вес приходят в надпись уже готовой строкой в формате `ru-RU`, например `1 000,5`.
 - В `valueKg`, `valueTonnes`, `valueDays` и `weightRange` перед единицей стоит неразрывный пробел, чтобы «кг» не уезжало на другую строку.
 - Названия дней недели и месяцев берутся из `intl`, отдельных ключей для них нет.
@@ -25,10 +25,15 @@
 | `valueKg` | `kg` | «412,5 кг» | |
 | `valueTonnes` | `tonnes` | «6,6 т» | |
 | `valueDays` | `days` | «136 дн.» | `dn` |
+| `valueHeads` | `count` plural | «5 голов» | |
+| `valuePercent` | `percent` | «10 %» | |
 | `save`, `cancel` | | Кнопки | `save`, `cancel` |
 | `deleteConfirm` | | Повторное нажатие на удаление | `delSure` |
 | `doneSaved`, `doneDeleted` | | Короткое сообщение внизу | `changed`, `deleted` |
 | `back` | | Кнопка «Назад», для чтения вслух | |
+| `share` | | Отправить список или таблицу | |
+| `shareText` | | Там же: сообщением | |
+| `shareTable` | | Там же: файлом CSV | |
 
 ## Плашка синхронизации
 
@@ -54,6 +59,10 @@
 | `todayHayDaily` | `tonnes` | Расход сейчас | `hayDaily` |
 | `todayOpenHay` | | Ссылка на расчёт | `openCalc` |
 | `todayApprox`, `todayApproxHint` | `count` | Карточка «Возраст примерно» | `approxN`, `approxSub` |
+| `todayTags` | `count` | Карточка «Пора ставить бирки» | |
+| `todayTagsSoon` | `date` | Там же, пока срок не вышел | |
+| `todayTagsLate` | `count` | Там же, когда срок вышел | |
+| `todayDue` | `count` | Карточка отёла | |
 | `todayPending`, `todayPendingHint` | `count` | Карточка «Ждут отправки» | `pendN`, `pendSub` |
 | `todayTagConflict`, `todayTagConflictHint` | `tag` | Одна бирка у двух животных | |
 | `todayExamples` | `count` | Баннер примеров | `exBanner` |
@@ -68,9 +77,15 @@
 |---|---|---|---|
 | `herdSearch`, `herdSearchHint` | | Поиск по бирке | `search`, `searchPh` |
 | `filterAll`, `filterWeigh`, `filterApprox` | | Фильтры | `all`, `fNeed`, `fApprox` |
+| `filterDue` | | Фильтр: отмечен месяц отёла | |
+| `filterNoTag` | | Фильтр: номер временный | |
+| `filterLeft` | | Фильтр: нет в стаде | |
 | `herdMore` | `count` | Показать ещё | `more` |
 | `herdNothing` | | Ничего не найдено | `nothing` |
 | `herdExample` | | Метка «пример» | `ex` |
+| `herdNoTag` | | Метка у временного номера | |
+| `markMany` | | Отёл или выбытие по списку номеров | |
+| `markedMany` | `count` | Там же: сколько уже отмечено | |
 
 ## Карточка животного
 
@@ -79,6 +94,10 @@
 | `animalTitle` | `tag` | «№ 0412» | |
 | `animalBackToHerd` | | Назад к стаду | `back` |
 | `animalMother` | `tag` | Мать | `mother` |
+| `animalSire` | `name` | Отец: бирка или кличка | |
+| `animalNoTag` | | Временный номер | |
+| `animalTagDue` | `date` | Срок бирки | |
+| `animalOldTags` | `tags` | Прежние номера | |
 | `ageLabel` | | Возраст | `age` |
 | `ageYears` | `count` plural | «5 лет» | `y` |
 | `ageMonths` | `count` plural | «2 мес» | `mo` |
@@ -98,6 +117,7 @@
 | `weightAdd` | | Вписать вес с весов | `addW` |
 | `weightDelete` | | Удалить взвешивание | `delW` |
 | `animalEdit`, `animalDelete` | | Кнопки | `edit`, `del` |
+| `animalChangedBy` | `name` | Кто изменил карточку последним | |
 
 ## Добавить и изменить
 
@@ -113,12 +133,81 @@
 | `fieldYears`, `fieldMonths` | | Возраст вручную | `years`, `months` |
 | `ageByHandHint` | | Пояснение | `approxNote` |
 | `fieldMother`, `fieldMotherHint` | | Бирка матери | `mom`, `momPh` |
-| `fieldFirstWeight` | | Вес, если взвешивали | `wOpt` |
+| `fieldSire` | `species` select | Отец | |
+| `fieldSireHint` | | Там же | |
+| `fieldSireNo` | | Отца нет в стаде | |
+| `fieldIbsprNo` | | Карточка быка | |
+| `fieldTagTemp` | | Переключатель | |
+| `fieldTagTempHint` | | Пояснение к нему | |
+| `fieldInzh` | | Номер в государственной базе | |
+| `fieldInzhHint` | | Там же | |
+| `fieldRegisteredDate` | | Когда ветврач внёс в базу | |
+| `fieldPurchaseDate` | | Купленные животные | |
+| `fieldFirstWeight` | | Вес, если взвешивали: «Добавить» и «Выбытие» | `wOpt` |
 | `fieldFromTag`, `fieldCount` | | Добавление группой | `fromTag`, `count` |
 | `addManyHint` | | Пояснение | `bulkNote` |
 | `addManySubmit` | | Кнопка | `addN` |
 | `doneAdded` | `tag` | Сообщение | `added` |
 | `doneAddedMany` | `added`, `skipped` | Сообщение | `bulkDone` |
+
+## Бирка и отёл
+
+| Ключ | Параметры | Где | В прототипе |
+|---|---|---|---|
+| `tagPlaced` | | Кнопка у временного номера | |
+| `tagReplace` | | Кнопка: бирка потерялась | |
+| `fieldNewTag` | | Поле | |
+| `doneTag` | `tag` | Сообщение | |
+| `dueLabel` | `species` select | Месяц отёла | |
+| `dueChoose` | | Кнопка | |
+| `dueNone` | | Кнопка: убрать отметку | |
+| `doneDue` | `tag`, `month` | Сообщение | |
+| `duePlan` | | Число голов по месяцам | |
+| `duePlanHint` | | Пояснение | |
+| `duePlanEmpty` | | График пуст | |
+| `duePast` | | Пометка у прошедшего месяца | |
+
+## Выбытие
+
+| Ключ | Параметры | Где | В прототипе |
+|---|---|---|---|
+| `leaveTitle` | | Кнопка на карточке и заголовок | |
+| `leftReason` | `reason` select | Выбор причины | |
+| `fieldSalePrice` | | Только для продажи | |
+| `leaveSubmit` | | Кнопка | |
+| `doneLeft` | `tag` | Сообщение | |
+| `leftOn` | `reason` select, `date` | На карточке и в списке выбывших | |
+| `animalSalePrice` | `price` | Цена продажи | |
+| `animalReturn` | | Кнопка на карточке выбывшего | |
+| `animalReturnTag` | `tag` | Там же: номер занят | |
+| `doneReturned` | `tag` | Сообщение | |
+| `movementTitle` | | Отчёт за месяц | |
+| `movementRow` | `row` select | Строки отчёта | |
+| `movementEmpty` | | Изменений не было | |
+| `monthPrevious` | | Стрелка, для чтения вслух | |
+| `monthNext` | | Стрелка, для чтения вслух | |
+
+## Загрузка списком
+
+| Ключ | Параметры | Где | В прототипе |
+|---|---|---|---|
+| `importTitle` | | Кнопка в «Добавить» и в пустом стаде, заголовок | |
+| `importHint` | | Пояснение | |
+| `importChoose` | | Кнопка | |
+| `importColumns` | | Второй шаг | |
+| `importColumnsHint` | | Пояснение | |
+| `importColumn` | `field` select | Что в колонке | |
+| `importSpecies` | | Колонки с видом нет | |
+| `importNew` | `count` | Итог до записи | |
+| `importUpdate` | `count` | Итог до записи | |
+| `importErrors` | `count` | Итог до записи | |
+| `importRowError` | `reason` select, `row` | Список ошибок | |
+| `importErrorsHint` | | Под списком ошибок | |
+| `importSubmit` | | Кнопка | |
+| `importProgress` | `done`, `total` | Идёт запись | |
+| `doneImported` | `added`, `updated` | Сообщение | |
+| `importStopped` | | Запись прервалась | |
+| `importNothing` | | Нечего загружать | |
 
 ## Вес
 
@@ -146,6 +235,19 @@
 | `cameraNoAccess`, `cameraOpenSettings` | | Нет доступа к камере | |
 | `fieldCondition`, `fieldConditionHint` | | Упитанность от 1 до 5 | |
 
+## Сканер
+
+| Ключ | Параметры | Где | В прототипе |
+|---|---|---|---|
+| `scanTitle` | | Кнопка у поля номера, для чтения вслух, и заголовок | |
+| `scanHint` | | Подсказка у рамки | |
+| `scanLight` | | Кнопка | |
+| `scanByHand` | | Поле под камерой | |
+| `scanNotFound` | | Никого не нашлось | |
+| `scanSeveral` | | Нашлось несколько | |
+| `scanNotTag` | | Чужой штрих-код | |
+| `scanNoCamera` | | Камеры нет | |
+
 ## Сено
 
 | Ключ | Параметры | Где | В прототипе |
@@ -158,6 +260,22 @@
 | `hayLasts` | | Запаса хватит на | `lasts` |
 | `hayShort`, `hayEnough` | `tonnes` | Итог | `short`, `enough` |
 | `hayNormsHint` | | Пояснение про нормы | `hayNote` |
+| `hayStockUnit` | `unit` select | В чём вписать запас | |
+| `fieldBales` | | Поле | |
+| `fieldBaleKg` | | Поле | |
+| `fieldFeedingFrom` | | Поле: начало зимовки | |
+| `fieldFrost` | | Выбор: 0, 10, 20, 30 % | |
+| `fieldFrostHint` | | Пояснение | |
+| `hayFrostOn` | `percent` | Итог и карточка сена на «Сегодня» | |
+| `hayLastsUntil` | `date` | Итог и карточка сена на «Сегодня» | |
+| `hayLeft` | `tonnes` | Остаток, вес рулона не вписан | |
+| `hayLeftBales` | `tonnes`, `bales` plural | Остаток | |
+| `haySeasonShort` | `tonnes` | Итог: не хватит | |
+| `haySeasonSpare` | `tonnes` | Итог: хватит | |
+| `haySeasonStarts` | `date` | Зимовка ещё не началась | |
+| `haySeasonOver` | `tonnes` | Зимовка закончилась | |
+| `hayRunOut` | | Запас закончился | |
+| `hayStockOn` | `date` | Когда вписали запас | |
 
 ## Первый запуск и ферма
 
@@ -211,6 +329,13 @@
 | `errorKg` | | Неверный вес | `eKg` |
 | `errorCount` | | Не от 1 до 300 | `eCount` |
 | `errorAge` | | Возраст, вписанный вручную, больше 50 лет, например год рождения в поле «Лет» | |
+| `errorInzh` | | Неверный ИНЖ | |
+| `errorInzhTaken` | `tag` | ИНЖ занят | |
+| `errorPrice` | | Неверная цена | |
+| `errorBaleKg` | | Неверный вес рулона | |
+| `errorImportFile` | | Загрузка списком | |
+| `errorImportNumber` | | Там же | |
+| `errorImportSex` | | Там же | |
 | `errorJoinCode`, `errorRecoveryKey` | | Неверный код или ключ | |
 | `errorBackupDamaged`, `errorBackupNewer` | | Файл не подошёл для восстановления | |
 | `errorFarmName` | | Пустое название фермы | |
