@@ -7,9 +7,19 @@ abstract interface class HayRepository {
   /// From 0 to 366.
   Future<void> setDaysOnHay(int days);
 
-  /// Tonnes, 0 or more.
+  /// First day on hay. While it is null the stock does not decrease.
+  Future<void> setFeedingFrom(CalendarDate? day);
+
+  /// Tonnes that there are today, 0 or more.
   Future<void> setStock(double tonnes);
+
+  /// Weight of one bale, from 1 to 2000 kg. Null while the stock is entered in
+  /// tonnes.
+  Future<void> setBaleKg(int? kg);
 
   /// Kilograms per head per day, 0 or more.
   Future<void> setNorm(AnimalGroup group, double kg);
+
+  /// Added to the norms in frost, from 0 to 100.
+  Future<void> setFrostPercent(int percent);
 }
