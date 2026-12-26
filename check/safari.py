@@ -56,10 +56,12 @@ def ready():
     js("""const p = document.querySelector('flt-semantics-placeholder'); if (!p) return;
         const r = p.getBoundingClientRect();
         p.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2}));""")
-    for _ in range(20):
-        if js("return document.querySelectorAll('flt-semantics').length > 3"):
+    for i in range(150):
+        if len(texts()) > 60:
+            print("opened after", i, "s more", flush=True)
             break
-        time.sleep(0.5)
+        time.sleep(1)
+    touch("Close", quiet=True)
 
 
 def texts():

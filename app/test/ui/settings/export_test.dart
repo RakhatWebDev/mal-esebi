@@ -156,6 +156,33 @@ void main() {
       expect(find.text(lastCopy), findsOneWidget);
     });
 
+    testWidgets('opens alone, without another file over it', (tester) async {
+      final backup = _SlowBackup(db);
+      bool isOn(String label) => tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          )
+          .enabled;
+      await open(tester, backup: backup);
+      expect(isOn(l10n.settingsExport), isTrue);
+      await pressText(tester, l10n.settingsBackup);
+      expect(isOn(l10n.settingsExport), isFalse);
+      expect(isOn(l10n.settingsExportCsv), isFalse);
+
+      // The person may leave without waiting for the file.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsExport), findsNothing);
+      backup.waiting.complete();
+      await tester.pumpAndSettle();
+      expect(files.shared, isEmpty);
+      await press(tester, find.byTooltip(l10n.settingsTitle));
+      expect(isOn(l10n.settingsExport), isTrue);
+    });
+
     testWidgets('waits for another tap when the browser asks for it', (
       tester,
     ) async {

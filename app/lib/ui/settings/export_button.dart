@@ -10,6 +10,25 @@ import '../common/toast.dart';
 
 typedef ExportFile = ({String name, String mimeType, Uint8List bytes});
 
+/// Whether some button is making its file. The others wait: a second file would
+/// open its «Поделиться» over the first one and take its place on the phone, and
+/// Android would mix up which of the two was sent.
+final _busyProvider = NotifierProvider<_Busy, bool>(_Busy.new);
+
+class _Busy extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  Future<ExportFile> during(Future<ExportFile> Function() make) async {
+    state = true;
+    try {
+      return await make();
+    } finally {
+      state = false;
+    }
+  }
+}
+
 /// Makes a file and opens «Поделиться» with it.
 class ExportButton extends ConsumerStatefulWidget {
   const ExportButton({
@@ -53,7 +72,10 @@ class _ExportButtonState extends ConsumerState<ExportButton> {
           _making = true;
           _ready = null;
         });
-        ready = (file: await widget.make!(), madeAt: now);
+        ready = (
+          file: await ref.read(_busyProvider.notifier).during(widget.make!),
+          madeAt: now,
+        );
         if (!mounted) return;
       }
       final (:file, :madeAt) = ready;
@@ -85,17 +107,19 @@ class _ExportButtonState extends ConsumerState<ExportButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final onPressed = ref.watch(_busyProvider) || widget.make == null
+        ? null
+        : _press;
     if (_ready != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
           Semantics(liveRegion: true, child: Text(l10n.exportReady)),
-          FilledButton(onPressed: _press, child: Text(l10n.exportSend)),
+          FilledButton(onPressed: onPressed, child: Text(l10n.exportSend)),
         ],
       );
     }
-    final onPressed = _making || widget.make == null ? null : _press;
     final label = Text(
       _making ? l10n.exportWait : widget.label,
       textAlign: TextAlign.center,
