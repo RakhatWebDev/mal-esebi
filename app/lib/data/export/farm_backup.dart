@@ -13,7 +13,18 @@ typedef _Tables = Map<String, List<_Row>>;
 
 /// Brings the rows of version N of the database to version N + 1, the same way
 /// as the migration in [AppDatabase] does on a phone.
-const _upgrades = <int, void Function(_Tables tables)>{};
+const _upgrades = <int, void Function(_Tables tables)>{1: _toVersion2};
+
+void _toVersion2(_Tables tables) {
+  for (final animal in tables['animals']!) {
+    animal
+      ..remove('sale_date')
+      ..addAll({'tag_temp': 0, 'old_tags': '[]'});
+  }
+  for (final hay in tables['hay_config']!) {
+    hay['frost_percent'] = 0;
+  }
+}
 
 /// Copies the farm of this phone to a file and back.
 ///
@@ -68,7 +79,7 @@ class FarmBackup {
   BackupFile read(Uint8List file) {
     try {
       final json = jsonDecode(utf8.decode(file)) as Map<String, dynamic>;
-      if (json['format'] != _format) throw const DamagedBackupException();
+      if (json['format'] != _format) throw const FormatException('format');
       final version = json['version'] as int;
       if (version > _db.schemaVersion) throw const NewerBackupException();
       final tables = {
@@ -84,14 +95,14 @@ class FarmBackup {
         createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
         tables: tables,
         heads: tables[_db.animals.actualTableName]!
-            .where((animal) => animal['deleted_at'] == null)
+            .where((a) => a['deleted_at'] == null && a['left_date'] == null)
             .length,
       );
     } on NewerBackupException {
       rethrow;
-    } on Object {
+    } on Object catch (error) {
       // Any other shape of the file ends in a failed cast or conversion.
-      throw const DamagedBackupException();
+      throw DamagedBackupException(error);
     }
   }
 
@@ -103,7 +114,7 @@ class FarmBackup {
           if (!table.columnsByName.containsKey(column) ||
               value is Map ||
               value is List) {
-            throw const DamagedBackupException();
+            throw FormatException('${table.actualTableName}.$column', value);
           }
         }
         table.map(row);
@@ -172,7 +183,12 @@ class BackupFile {
 
 /// Not a copy of the farm, or a spoiled one.
 class DamagedBackupException implements Exception {
-  const DamagedBackupException();
+  const DamagedBackupException(this.reason);
+
+  final Object reason;
+
+  @override
+  String toString() => 'Not a copy of a farm: $reason';
 }
 
 /// Made by a newer version of the app.

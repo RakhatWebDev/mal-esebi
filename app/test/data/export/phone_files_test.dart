@@ -1,0 +1,57 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:app/data/export/phone_files.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The app for Android and iPhone. The web version is checked in a browser, see
+/// `test_web/backup.test.js`.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  /// Answers calls of a plugin the way the phone does.
+  void phone(String channel, Object? Function(Map<Object?, Object?>) answer) {
+    final methods = MethodChannel(channel);
+    messenger.setMockMethodCallHandler(
+      methods,
+      (call) async => answer(call.arguments as Map<Object?, Object?>? ?? {}),
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(methods, null));
+  }
+
+  setUp(() {
+    final folder = Directory.systemTemp.createTempSync();
+    addTearDown(() => folder.deleteSync(recursive: true));
+    phone('plugins.flutter.io/path_provider', (_) => folder.path);
+  });
+
+  Future<ShareOutcome> share() => const PhoneFiles().share(
+    name: 'mal-esebi-2026-12-26.json',
+    mimeType: 'application/json',
+    bytes: utf8.encode('{"tag": "0412"}'),
+  );
+
+  test('shares a file under its name', () async {
+    late String name, content;
+    late Object? types;
+    phone('dev.fluttercommunity.plus/share', (arguments) {
+      final file = File((arguments['paths']! as List<Object?>).single! as String);
+      name = file.uri.pathSegments.last;
+      content = file.readAsStringSync();
+      types = arguments['mimeTypes'];
+      return 'com.whatsapp';
+    });
+    expect(await share(), ShareOutcome.shared);
+    expect(name, 'mal-esebi-2026-12-26.json');
+    expect(content, '{"tag": "0412"}');
+    expect(types, ['application/json']);
+  });
+
+  test('knows when «Поделиться» was closed', () async {
+    phone('dev.fluttercommunity.plus/share', (_) => '');
+    expect(await share(), ShareOutcome.cancelled);
+  });
+}

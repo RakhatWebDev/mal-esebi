@@ -33,15 +33,21 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
     id: cowId,
     farmId: farmId,
     tag: '0412',
+    tagTemp: true,
+    oldTags: ['0399', '0,400'],
     species: Species.cattle,
     sex: Sex.female,
     breed: 'әулиекөл',
     birthDate: CalendarDate(2021, 10, 20),
     birthApprox: true,
     motherTag: '0077',
+    sireTag: 'Буран',
+    sireNo: 'KZ-7788',
     inzh: 'KZL112345678',
+    registeredDate: CalendarDate(2021, 10, 30),
+    ibsprNo: 'KZ-9911',
+    dueDate: CalendarDate(2027, 3, 1),
     purchaseDate: CalendarDate(2022, 5, 1),
-    saleDate: CalendarDate(2026, 12, 1),
     breedingStatus: 'elite',
     photoId: _id(30),
     avatar: '<svg xmlns="http://www.w3.org/2000/svg"/>',
@@ -58,6 +64,17 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
     species: Species.sheep,
     sex: Sex.male,
     isExample: true,
+    updatedAt: at,
+  );
+  final sold = Animal(
+    id: _id(13),
+    farmId: farmId,
+    tag: '0300',
+    species: Species.cattle,
+    sex: Sex.male,
+    leftDate: CalendarDate(2026, 12, 1),
+    leftReason: LeftReason.sold,
+    salePrice: 450000,
     updatedAt: at,
   );
   final deleted = Animal(
@@ -94,7 +111,7 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
         ),
       )
       ..insertAll(db.animals, [
-        for (final animal in [cow, example, deleted]) animal.toRow(),
+        for (final animal in [cow, example, sold, deleted]) animal.toRow(),
       ])
       ..insertAll(db.weighings, [
         Weighing(
@@ -150,7 +167,11 @@ Future<void> fillFarm(AppDatabase db, {bool connected = false}) async {
         HayConfig(
           farmId: farmId,
           daysOnHay: 200,
+          feedingFrom: CalendarDate(2026, 11, 1),
           stockT: 310.5,
+          stockDate: CalendarDate(2026, 12, 20),
+          baleKg: 250,
+          frostPercent: 20,
           norms: const HayNorms(cow: 11.5),
           fieldTs: {'stock_t': at, 'norms.cow': at},
         ).toRow(),
