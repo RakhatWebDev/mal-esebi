@@ -163,7 +163,7 @@
 | Ключ | Параметры | Где | В прототипе |
 |---|---|---|---|
 | `startTitle`, `startHint` | | Первый экран | |
-| `startCreate`, `startJoin`, `startLater` | | Три кнопки | |
+| `startCreate`, `startJoin`, `startRestore`, `startLater` | | Кнопки | |
 | `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
 | `doneFarmCreated` | `code` | Код для работников | |
 | `doneJoined` | `farm` | Сообщение | |
@@ -177,6 +177,7 @@
 | `settingsJoinCodeChange`, `settingsJoinCodeChangeConfirm` | | Смена кода, только владелец | |
 | `settingsMembers` | | Участники | |
 | `memberRole` | `role` select | Владелец, работник | |
+| `memberSince` | `date` | С какого дня в ферме | |
 | `memberRemove` | | Кнопка у работника, только владелец | |
 | `memberRemoveConfirm` | `name` | Вопрос перед удалением | |
 | `settingsGroups` | | Пороги групп | |
@@ -185,7 +186,7 @@
 | `settingsSyncNow` | | Кнопка «Отправить» | |
 | `settingsExport`, `settingsBackup`, `settingsRestore`, `settingsRestoreConfirm` | | Экспорт и копия | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
-| `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
+| `settingsRecoveryKeyReplaces`, `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
 | `settingsModel` | `version` | Версия модели веса | |
 | `failedTitle`, `failedRetry` | | Список несохранённого | |
 | `failedReason` | `code` select | Почему сервер отказал | |

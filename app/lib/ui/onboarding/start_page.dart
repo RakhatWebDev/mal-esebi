@@ -1,6 +1,12 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shell/app_page.dart';
+
+/// Opens [route] of the app instead of the first start. A browser forgets it,
+/// so that Back does not return there.
+void leaveStart(BuildContext context, String route) =>
+    Router.neglect(context, () => context.go(route));
 
 /// A page of the first start. It has no bottom bar, because the app is not open
 /// yet.

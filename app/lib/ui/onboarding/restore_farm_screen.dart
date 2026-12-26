@@ -45,7 +45,7 @@ class _RestoreFarmScreenState extends ConsumerState<RestoreFarmScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return StartPage(
-      title: l10n.startTitle,
+      title: l10n.startRestore,
       backLabel: l10n.back,
       children: [
         TextLine(
@@ -58,7 +58,7 @@ class _RestoreFarmScreenState extends ConsumerState<RestoreFarmScreen>
         ),
         FilledButton(
           onPressed: busy ? null : _restore,
-          child: Text(l10n.joinSubmit, textAlign: TextAlign.center),
+          child: Text(l10n.startRestore, textAlign: TextAlign.center),
         ),
       ],
     );

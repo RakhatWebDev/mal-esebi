@@ -44,7 +44,8 @@ class _RecoveryCardState extends ConsumerState<RecoveryCard>
             onPressed: () => Clipboard.setData(ClipboardData(text: key)),
             child: Text(MaterialLocalizations.of(context).copyButtonLabel),
           ),
-        ] else
+        ] else ...[
+          Text(l10n.settingsRecoveryKeyReplaces, style: text.bodySmall),
           OutlinedButton(
             onPressed: busy ? null : _create,
             child: Text(
@@ -52,6 +53,7 @@ class _RecoveryCardState extends ConsumerState<RecoveryCard>
               textAlign: TextAlign.center,
             ),
           ),
+        ],
       ],
     );
   }

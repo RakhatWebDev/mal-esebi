@@ -117,15 +117,26 @@ class LocalFarmMembership implements FarmMembership {
         );
   }
 
-  /// Puts the rows of this phone into [farm]. Its name, settings and hay stay
-  /// as the owner has set them, so changes of the old ones are not sent.
+  /// Opens [farm] on this phone. Its name, settings and hay stay as the owner
+  /// has set them.
   Future<void> _moveTo(Farm farm) async {
-    if ((await _farm()).id == farm.id) return _saveCode(farm.joinCode);
+    final phone = await _db.select(_db.syncStates).getSingle();
+    if (phone.farmId == farm.id) return _saveCode(farm.joinCode);
 
+    if (phone.userId == null) {
+      await _takeAnimalsTo(farm);
+    } else {
+      await _forgetAnimals();
+    }
     await _db.delete(_db.farms).go();
     await _db.into(_db.farms).insert(farm.toRow());
     await _db.delete(_db.hayConfigs).go();
     await _db.into(_db.hayConfigs).insert(HayConfig(farmId: farm.id).toRow());
+  }
+
+  /// The farm was only on this phone, so its animals go to the new one. Their
+  /// changes wait in the queue without the id of a farm.
+  Future<void> _takeAnimalsTo(Farm farm) async {
     await (_db.delete(_db.ops)..where(
           (op) =>
               op.entity.equalsValue(OpEntity.farms) |
@@ -136,5 +147,23 @@ class LocalFarmMembership implements FarmMembership {
     await _db.update(_db.animals).write(AnimalsCompanion(farmId: id));
     await _db.update(_db.weighings).write(WeighingsCompanion(farmId: id));
     await _db.update(_db.photos).write(PhotosCompanion(farmId: id));
+  }
+
+  /// The animals belong to another farm of the server and stay there.
+  Future<void> _forgetAnimals() async {
+    final waiting = await (_db.select(
+      _db.ops,
+    )..where((op) => op.status.equalsValue(OpStatus.failed).not())).get();
+    if (waiting.isNotEmpty) {
+      // They go to the server by themselves in a minute, then this will work.
+      throw const AuthFailure(
+        AuthFailureKind.unknown,
+        'Changes of the previous farm are not sent yet',
+      );
+    }
+    await _db.delete(_db.ops).go();
+    await _db.delete(_db.animals).go();
+    await _db.delete(_db.weighings).go();
+    await _db.delete(_db.photos).go();
   }
 }

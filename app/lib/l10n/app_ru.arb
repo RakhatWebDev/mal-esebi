@@ -786,6 +786,10 @@
   "@startJoin": {
     "description": "Button"
   },
+  "startRestore": "Восстановить по ключу",
+  "@startRestore": {
+    "description": "Button and title: opens the farm of a lost phone"
+  },
   "startLater": "Позже",
   "@startLater": {
     "description": "Button"
@@ -865,6 +869,15 @@
       }
     }
   },
+  "memberSince": "с {date}",
+  "@memberSince": {
+    "description": "When a person joined the farm; date is already formatted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "memberRemove": "Убрать из фермы",
   "@memberRemove": {
     "description": "Button next to a worker, only the owner sees it"
@@ -926,11 +939,15 @@
   "@settingsRecoveryKeyHint": {
     "description": "Text under settingsRecoveryKey"
   },
+  "settingsRecoveryKeyReplaces": "Новый ключ отменяет прежний.",
+  "@settingsRecoveryKeyReplaces": {
+    "description": "Warning above the button that creates a key"
+  },
   "settingsRecoveryKeyCreate": "Создать ключ",
   "@settingsRecoveryKeyCreate": {
     "description": "Button"
   },
-  "settingsRecoveryKeyOnce": "Запишите ключ сейчас: второй раз его не показать. Прежний ключ больше не работает.",
+  "settingsRecoveryKeyOnce": "Запишите ключ сейчас: второй раз его не показать.",
   "@settingsRecoveryKeyOnce": {
     "description": "Text under a new key"
   },

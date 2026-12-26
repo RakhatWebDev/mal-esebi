@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
@@ -11,6 +12,7 @@ import '../common/toast.dart';
 import '../onboarding/server_request.dart';
 import '../onboarding/start_screen.dart';
 import '../onboarding/text_line.dart';
+import '../shell/router.dart';
 import 'section_card.dart';
 import 'share_text.dart';
 
@@ -65,8 +67,11 @@ class _NameState extends ConsumerState<_Name> {
     setState(() => _empty = name == null);
     if (name == null) return;
     FocusScope.of(context).unfocus();
-    showToast(context, AppLocalizations.of(context).doneSaved);
+    final done = AppLocalizations.of(context).doneSaved;
+    // This widget is replaced when the name changes.
+    final navigator = Navigator.of(context);
     await ref.read(farmRepositoryProvider).rename(name);
+    if (navigator.mounted) showToast(navigator.context, done);
   }
 
   @override
@@ -121,6 +126,7 @@ class _CodeState extends ConsumerState<_Code> with ServerRequest {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    final role = ref.watch(myRoleProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -149,13 +155,19 @@ class _CodeState extends ConsumerState<_Code> with ServerRequest {
             ),
           ),
         ),
-        if (ref.watch(myRoleProvider) == MemberRole.owner)
+        if (role == MemberRole.owner)
           TextButton(
             onPressed: busy ? null : _change,
             child: Text(
               l10n.settingsJoinCodeChange,
               textAlign: TextAlign.center,
             ),
+          ),
+        // For someone who was removed by mistake, or has come back.
+        if (role == MemberRole.worker)
+          TextButton(
+            onPressed: () => context.push(Routes.joinFarm),
+            child: Text(l10n.startJoin, textAlign: TextAlign.center),
           ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
+import '../../domain/models/models.dart';
 import '../add/add_screen.dart';
 import '../animal/animal_screen.dart';
 import '../common/farm_data.dart';
@@ -38,7 +39,7 @@ abstract final class Routes {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  ref.listen(accountProvider, (_, _) {}); // For `redirect`.
+  ref.listen(myRoleProvider, (_, _) {}); // Keeps it ready for `redirect`.
   StatefulShellBranch section(
     String path,
     Widget Function(GoRouterState state) screen, [
@@ -57,11 +58,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (ref.read(firstStartOpenProvider)) {
         return inStart ? null : Routes.start;
       }
-      // An old address in the browser, when there is nothing left to choose.
-      final settled =
-          ref.read(farmMembershipProvider) == null ||
-          ref.read(accountProvider).value != null;
-      return inStart && settled ? Routes.today : null;
+      if (!inStart || ref.read(farmMembershipProvider) == null) {
+        return inStart ? Routes.today : null;
+      }
+      // The farm is on the server, so there is nothing to choose any more. But
+      // a worker who was removed by mistake can enter the new code.
+      final settled = ref.read(accountProvider).value != null;
+      final canJoin =
+          state.matchedLocation == Routes.joinFarm &&
+          ref.read(myRoleProvider) != MemberRole.owner;
+      return settled && !canJoin ? Routes.today : null;
     },
     routes: [
       GoRoute(

@@ -53,7 +53,9 @@ class _GroupsCardState extends ConsumerState<GroupsCard> {
     setState(() => _checked = true);
     if (calf == null || steer == null || heifer == null) return;
     FocusScope.of(context).unfocus();
-    showToast(context, AppLocalizations.of(context).doneSaved);
+    final done = AppLocalizations.of(context).doneSaved;
+    // This widget is replaced when the ages change.
+    final navigator = Navigator.of(context);
     await ref
         .read(farmRepositoryProvider)
         .saveSettings(
@@ -63,6 +65,7 @@ class _GroupsCardState extends ConsumerState<GroupsCard> {
             heiferUntilMonths: heifer,
           ),
         );
+    if (navigator.mounted) showToast(navigator.context, done);
   }
 
   @override

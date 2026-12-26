@@ -62,10 +62,13 @@ class _MemberState extends ConsumerState<_Member> with ServerRequest {
     final FarmMember(:displayName, :createdAt) = widget.member;
     final role = l10n.memberRole(widget.member.role.code);
     // The day tells apart workers who gave no name.
-    final since = DateFormat(
-      'd MMMM y',
-      l10n.localeName,
-    ).format(createdAt.toLocal());
+    final day = CalendarDate.onFarm(createdAt);
+    final since = l10n.memberSince(
+      DateFormat(
+        'd MMMM y',
+        l10n.localeName,
+      ).format(DateTime(day.year, day.month, day.day)),
+    );
     final details = displayName == null ? since : '$role, $since';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

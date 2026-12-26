@@ -21,7 +21,7 @@ class StartScreen extends ConsumerWidget {
         TextButton(
           onPressed: () {
             ref.read(firstStartOpenProvider.notifier).postpone();
-            context.go(Routes.today);
+            leaveStart(context, Routes.today);
           },
           child: Text(l10n.startLater),
         ),
@@ -53,7 +53,7 @@ class StartChoices extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => context.push(Routes.restoreFarm),
-          child: Text(l10n.settingsRecoveryKey, textAlign: TextAlign.center),
+          child: Text(l10n.startRestore, textAlign: TextAlign.center),
         ),
       ],
     );

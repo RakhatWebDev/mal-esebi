@@ -90,6 +90,10 @@ void main() {
     );
   }
 
+  Future<void> addAnimal2() => local.animals.add(
+    const AnimalDraft(tag: '2', species: Species.cattle, sex: Sex.female),
+  );
+
   /// The farm that every row on the phone belongs to.
   Future<Set<String>> owners() async => {
     (await farm()).id,
@@ -190,6 +194,76 @@ void main() {
       expect(await membership.join('000000'), isNull);
       expect(await farm(), before);
       expect(await membership.watchUserId().first, isNull);
+    });
+  });
+
+  group('on a phone that is already in a farm of the server', () {
+    /// The farm on this phone as if it was joined long ago and synced.
+    Future<void> syncedFarm(String id) async {
+      await addAnimal();
+      await local.hay.setStock(7);
+      await db.delete(db.ops).go();
+      await db.update(db.farms).write(FarmsCompanion(id: Value(id)));
+      await db
+          .update(db.hayConfigs)
+          .write(HayConfigsCompanion(farmId: Value(id)));
+      await db.update(db.animals).write(AnimalsCompanion(farmId: Value(id)));
+      await db
+          .update(db.weighings)
+          .write(WeighingsCompanion(farmId: Value(id)));
+      await db
+          .update(db.syncStates)
+          .write(
+            SyncStatesCompanion(
+              farmId: Value(id),
+              userId: const Value(_me),
+              serverSeq: const Value(40),
+            ),
+          );
+    }
+
+    test('a removed worker comes back with everything not sent', () async {
+      await syncedFarm(_ownersFarm.id);
+      await local.hay.setStock(9);
+      await membership.join('TEST22');
+      expect((await farm()).joinCode, 'TEST22');
+      expect((await phone()).serverSeq, 0);
+      expect(await local.animals.watchHerd().first, hasLength(1));
+      expect((await local.hay.watch().first).stockT, 9);
+      expect(await ops(), hasLength(1));
+    });
+
+    test('another farm does not get the herd of the first', () async {
+      await syncedFarm(newId());
+      await db
+          .into(db.ops)
+          .insert(
+            OpsCompanion.insert(
+              opId: newId(),
+              entity: OpEntity.animals,
+              entityId: newId(),
+              patch: const {'notes': 'x'},
+              clientTs: DateTime.utc(2026),
+              deviceId: 'phone',
+              status: OpStatus.failed,
+            ),
+          );
+      await membership.join('TEST22');
+      expect(await owners(), {_ownersFarm.id});
+      expect(await db.select(db.animals).get(), isEmpty);
+      expect(await db.select(db.weighings).get(), isEmpty);
+      expect((await local.hay.watch().first).stockT, 0);
+      expect(await ops(), isEmpty);
+    });
+
+    test('changes that can still be sent are not thrown away', () async {
+      final first = newId();
+      await syncedFarm(first);
+      await addAnimal2();
+      await expectLater(membership.join('TEST22'), throwsA(isA<AuthFailure>()));
+      expect(await owners(), {first});
+      expect(await ops(), hasLength(1));
+      expect((await phone()).serverSeq, 40);
     });
   });
 

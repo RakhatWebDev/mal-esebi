@@ -3,8 +3,11 @@ import 'package:app/data/remote/auth_client.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/onboarding/first_start.dart';
 import 'package:app/ui/settings/settings_screen.dart';
+import 'package:app/ui/shell/router.dart';
 import 'package:app/ui/today/today_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -126,15 +129,67 @@ void main() {
 
   testWidgets('a recovery key opens the farm on a new phone', (tester) async {
     final farm = await start(tester);
-    await press(tester, l10n.settingsRecoveryKey);
+    await press(tester, l10n.startRestore);
     await fill(tester, l10n.settingsRecoveryKey, 'ABCDE');
-    await press(tester, l10n.joinSubmit);
+    await press(tester, l10n.startRestore);
     expect(find.text(l10n.errorRecoveryKey), findsOneWidget);
     expect(farm.membership.requests, 0);
     await fill(tester, l10n.settingsRecoveryKey, FakeFarmMembership.key);
-    await press(tester, l10n.joinSubmit);
+    await press(tester, l10n.startRestore);
     expect(find.byType(TodayScreen), findsOneWidget);
     expect((await farmOf(tester, farm)).name, 'Other');
+  });
+
+  group('an old address in the browser', () {
+    Future<void> goTo(WidgetTester tester, String route) async {
+      GoRouter.of(tester.element(find.byType(TodayScreen))).go(route);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('leads the owner to the app', (tester) async {
+      final farm = FakeFarm()..membership.signIn(MemberRole.owner);
+      await pumpApp(tester, farm: farm);
+      for (final route in [Routes.start, Routes.createFarm, Routes.joinFarm]) {
+        await goTo(tester, route);
+        expect(find.byType(TodayScreen), findsOneWidget, reason: route);
+      }
+    });
+
+    testWidgets('lets a worker only enter another code', (tester) async {
+      final farm = FakeFarm()..membership.signIn(MemberRole.worker);
+      await pumpApp(tester, farm: farm);
+      for (final route in [Routes.start, Routes.createFarm]) {
+        await goTo(tester, route);
+        expect(find.byType(TodayScreen), findsOneWidget, reason: route);
+      }
+      await goTo(tester, Routes.joinFarm);
+      expect(find.text(l10n.fieldJoinCode), findsOneWidget);
+    });
+
+    testWidgets('leads to the app when it has no server', (tester) async {
+      await pumpApp(tester, farm: FakeFarm(hasServer: false));
+      await goTo(tester, Routes.start);
+      expect(find.byType(TodayScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('the browser forgets the first screen when it is left', (
+    tester,
+  ) async {
+    final reported = <Map<Object?, Object?>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (call) async {
+        if (call.method == 'routeInformationUpdated') {
+          reported.add(call.arguments as Map<Object?, Object?>);
+        }
+        return null;
+      },
+    );
+    await start(tester);
+    await press(tester, l10n.startLater);
+    expect(reported.last['uri'], Routes.today);
+    expect(reported.last['replace'], isTrue);
   });
 
   testWidgets('Back returns to the choice', (tester) async {
@@ -160,7 +215,7 @@ void main() {
           null,
           l10n.startCreate,
           l10n.startJoin,
-          l10n.settingsRecoveryKey,
+          l10n.startRestore,
         ]) {
           await tester.pumpWidget(const SizedBox());
           await pumpApp(

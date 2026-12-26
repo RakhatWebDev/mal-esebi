@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -44,7 +43,7 @@ class _CreateFarmScreenState extends ConsumerState<CreateFarmScreen>
         final code = farm.joinCode!;
         showToast(context, AppLocalizations.of(context).doneFarmCreated(code));
         // The code stays there, with a button that sends it.
-        context.go(Routes.settings);
+        leaveStart(context, Routes.settings);
       },
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/models.dart';
@@ -40,10 +39,7 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
       return;
     }
     await ask(
-      (farm) => farm.join(
-        _code.text.replaceAll(RegExp(r'[\s-]'), ''),
-        displayName: textOrNull(_person),
-      ),
+      (farm) => farm.join(_code.text, displayName: textOrNull(_person)),
       (farm) => farm == null
           ? setState(() => _wrong = true)
           : openJoinedFarm(context, ref, farm),
@@ -81,5 +77,5 @@ class _JoinFarmScreenState extends ConsumerState<JoinFarmScreen>
 void openJoinedFarm(BuildContext context, WidgetRef ref, Farm farm) {
   ref.read(firstStartOpenProvider.notifier).done();
   showToast(context, AppLocalizations.of(context).doneJoined(farm.name));
-  context.go(Routes.today);
+  leaveStart(context, Routes.today);
 }

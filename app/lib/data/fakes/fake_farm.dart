@@ -24,7 +24,11 @@ import '../services/sync_service.dart';
 /// );
 /// ```
 class FakeFarm {
-  FakeFarm({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  FakeFarm({DateTime Function()? now, this.hasServer = true})
+    : _now = now ?? DateTime.now;
+
+  /// False for an app that was built without the address of a server.
+  final bool hasServer;
 
   final DateTime Function() _now;
   final _changes = StreamController<void>.broadcast(sync: true);
@@ -49,7 +53,7 @@ class FakeFarm {
     weighingRepositoryProvider.overrideWithValue(weighings),
     hayRepositoryProvider.overrideWithValue(hay),
     farmRepositoryProvider.overrideWithValue(farm),
-    farmMembershipProvider.overrideWithValue(membership),
+    farmMembershipProvider.overrideWithValue(hasServer ? membership : null),
     syncServiceProvider.overrideWithValue(sync),
     lidarWeighServiceProvider.overrideWithValue(lidar),
   ];
@@ -363,6 +367,10 @@ class FakeFarmMembership implements FarmMembership {
     requests++;
   }
 
+  /// As the server does.
+  String _clean(String typed) =>
+      typed.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+
   Farm get _other =>
       Farm(id: 'other', name: 'Other', joinCode: code, createdAt: _f._now());
 
@@ -383,7 +391,7 @@ class FakeFarmMembership implements FarmMembership {
   @override
   Future<Farm?> join(String code, {String? displayName}) async {
     await _request();
-    if (code.toUpperCase() != FakeFarmMembership.code) return null;
+    if (_clean(code) != FakeFarmMembership.code) return null;
     _enter(_other, MemberRole.worker, displayName);
     return _f._farm;
   }
@@ -391,7 +399,7 @@ class FakeFarmMembership implements FarmMembership {
   @override
   Future<Farm?> restore(String key) async {
     await _request();
-    if (key != FakeFarmMembership.key) return null;
+    if (_clean(key) != FakeFarmMembership.key) return null;
     _enter(_other, MemberRole.owner, null);
     return _f._farm;
   }

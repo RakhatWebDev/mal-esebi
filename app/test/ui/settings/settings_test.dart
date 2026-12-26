@@ -96,6 +96,22 @@ void main() {
     expect(find.byType(TodayScreen), findsOneWidget);
   });
 
+  testWidgets('without a server nothing that needs it is offered', (
+    tester,
+  ) async {
+    await open(tester, farm: FakeFarm(hasServer: false));
+    expect(find.text(l10n.fieldFarmName), findsOneWidget);
+    for (final label in [
+      l10n.startCreate,
+      l10n.startJoin,
+      l10n.settingsMembers,
+      l10n.settingsRecoveryKey,
+      l10n.settingsSyncNow,
+    ]) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+  });
+
   testWidgets('the code can be sent and changed', (tester) async {
     final shared = <String>[];
     await open(
@@ -136,7 +152,8 @@ void main() {
     await open(tester, role: MemberRole.owner, farm: farm);
     expect(find.text(l10n.memberRemove), findsNWidgets(2));
     // Without a name the role and the date tell who it is.
-    expect(find.textContaining('25 декабря 2026'), findsNWidgets(3));
+    final since = l10n.memberSince('25 декабря 2026');
+    expect(find.textContaining(since), findsNWidgets(3));
     final button = find.widgetWithText(OutlinedButton, l10n.memberRemove).first;
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
@@ -159,6 +176,20 @@ void main() {
     expect(find.text('Ерлан'), findsOneWidget);
     expect(find.text(l10n.memberRemove), findsNothing);
     expect(find.text(l10n.settingsJoinCodeChange), findsNothing);
+  });
+
+  testWidgets('a worker who was removed can enter a new code', (tester) async {
+    final farm = await open(tester, role: MemberRole.worker);
+    await press(tester, l10n.startJoin);
+    await fill(tester, l10n.fieldJoinCode, 'TEST22');
+    await press(tester, l10n.joinSubmit);
+    expect(find.byType(TodayScreen), findsOneWidget);
+    expect((await farmOf(tester, farm)).name, 'Other');
+  });
+
+  testWidgets('the owner is not offered to join another farm', (tester) async {
+    await open(tester, role: MemberRole.owner);
+    expect(find.text(l10n.startJoin), findsNothing);
   });
 
   testWidgets('ages of the groups are saved', (tester) async {
@@ -278,6 +309,7 @@ void main() {
       },
     );
     await open(tester, role: MemberRole.owner);
+    expect(find.text(l10n.settingsRecoveryKeyReplaces), findsOneWidget);
     await press(tester, l10n.settingsRecoveryKeyCreate);
     // In groups, to be copied by hand without mistakes.
     expect(find.text('ABCD EFGH JKLM NPQR STUV WXYZ 23'), findsOneWidget);
