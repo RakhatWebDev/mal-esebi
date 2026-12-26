@@ -6,7 +6,8 @@ abstract interface class WeighingRepository {
   /// History of one animal, newest first.
   Stream<List<Weighing>> watchHistory(String animalId);
 
-  /// Weighings of all live animals on one day, the last entered first.
+  /// Weighings of the herd on one day, the last entered first. Has no animals
+  /// that left it.
   Stream<List<Weighing>> watchDay(CalendarDate day);
 
   /// Returns the id of the new weighing.

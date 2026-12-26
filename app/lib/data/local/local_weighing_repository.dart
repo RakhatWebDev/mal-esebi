@@ -35,7 +35,8 @@ class LocalWeighingRepository implements WeighingRepository {
           ..where(
             w.date.equalsValue(day) &
                 w.deletedAt.isNull() &
-                a.deletedAt.isNull(),
+                a.deletedAt.isNull() &
+                a.leftDate.isNull(),
           )
           ..orderBy([OrderingTerm.desc(w.createdAt), OrderingTerm.desc(w.id)]);
     return query.map((row) => row.readTable(w)).watch();

@@ -46,6 +46,8 @@ final class CalendarDate implements Comparable<CalendarDate> {
   int get month => _utc.month;
   int get day => _utc.day;
 
+  CalendarDate get firstOfMonth => CalendarDate(year, month, 1);
+
   CalendarDate addDays(int days) =>
       CalendarDate._(DateTime.utc(year, month, day + days));
 
