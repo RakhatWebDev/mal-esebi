@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 
+import stacks
 import watched_site
 
 if sys.argv[2] == "apart":
@@ -88,7 +89,11 @@ def once(title, seconds, only_page):
     stop(pids if only_page else [pid for _, pid in processes()])
     time.sleep(3)
     simctl("launch", UDID, "com.apple.mobilesafari")
-    up = comes_up(old, 95)
+    up = comes_up(old, 30)
+    if not up:
+        began = time.time()
+        stacks.show()
+        up = comes_up(old, 65) and f"after {30 + time.time() - began:.0f} s"
     tell("RESULT", title, "| comes up by itself:", up, up and herd(), "| the service worker:", told(at), "| refused:", sorted(set(Handler.refused)))
     if not up:
         shot(title.replace(" ", "-"))
@@ -106,8 +111,8 @@ def main():
     Handler.has_network = True
     open_site()
     ready(240)
-    if not has_service_worker(200):
-        return
+    if not has_service_worker(90):
+        return stacks.show()
     if is_there(EXAMPLES, 10):
         press(EXAMPLES)
     tell("the examples are there:", is_there(DELETE, 30))

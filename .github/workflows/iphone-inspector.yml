@@ -1,0 +1,42 @@
+# Temporary, not for main: does a service worker start in Safari of iOS 27 after
+# iOS stopped the page, with the web inspector as in every simulator and without
+# it as on a phone?
+name: iPhone without the inspector
+on:
+  push:
+    branches: [check/iphone-inspector]
+permissions:
+  contents: read
+jobs:
+  safari:
+    strategy:
+      fail-fast: false
+      matrix:
+        inspector: ['off', 'on']
+        part: [app, page]
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+          xcrun simctl list devices booted | grep Booted
+          echo "the inspector:"
+          xcrun simctl spawn "$UDID" defaults read com.apple.webinspectord || true
+          if [ "${{ matrix.inspector }}" = off ]; then
+            xcrun simctl spawn "$UDID" defaults write com.apple.webinspectord RemoteInspectorEnabled -bool NO
+            xcrun simctl spawn "$UDID" defaults read com.apple.webinspectord
+          fi
+          sleep 60
+      - name: The app
+        if: matrix.part == 'app'
+        run: python3 -u check/app_stopped.py "$UDID" old https://mal-esebi.vercel.app 8171 || echo "== the check itself failed"
+      - name: The page
+        if: matrix.part == 'page'
+        run: |
+          python3 -u check/page_stopped.py "$UDID" old-late "" 8172 || echo "== the check itself failed"
+          python3 -u check/page_stopped.py "$UDID" open-late "" 8173 || echo "== the check itself failed"

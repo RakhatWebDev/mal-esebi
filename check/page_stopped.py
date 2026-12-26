@@ -6,6 +6,7 @@ import time
 
 import remote
 import small_site
+import stacks
 import watched_site
 from remote import UDID, js, leave, simctl, tell
 from small_site import Handler, begin, close_safari, new_page, open_site, page_id, process_of_page, processes, reload, state, stop, stop_process
@@ -26,7 +27,11 @@ def once(title, seconds, only_page=False):
     time.sleep(3)
     at = len(watched_site.lines)
     simctl("launch", UDID, "com.apple.mobilesafari")
-    up = new_page(old, 95)
+    up = new_page(old, 30)
+    if not up:
+        began = time.time()
+        stacks.show()
+        up = new_page(old, 65) and f"after {30 + time.time() - began:.0f} s"
     tell("RESULT", title, "| the page comes up by itself:", up, "| the service worker:", [line for line in watched_site.lines[at:] if line.startswith("SW-")])
     if not up:
         tell("processes", processes())
@@ -57,7 +62,7 @@ def files_taken(title):
 
 def main():
     if not begin():
-        return
+        return stacks.show()
     Handler.has_network = False
     tell("loaded again without a network:", reload(), state())
     close_safari()
