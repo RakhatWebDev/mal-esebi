@@ -251,12 +251,14 @@ const canLoseFiles = (missing) => {
   const {fetch} = window;
   window.fetch = (...args) => (args[0] === missing ? new Promise(() => {}) : fetch(...args));
 
-  const workers = new Set();
   const folders = new Set();
   const ports = new Set();
   const lost = new Set();
+  const {terminate} = Worker.prototype;
+  /** The page has not stopped them yet, whether they still answer or not. */
+  window.workers = new Set();
   window.loseFiles = () => {
-    for (const worker of workers) worker.terminate();
+    for (const worker of workers) terminate.call(worker);
     for (const one of [...folders, ...ports]) lost.add(one);
   };
 
@@ -264,6 +266,11 @@ const canLoseFiles = (missing) => {
     constructor(...args) {
       super(...args);
       workers.add(this);
+    }
+
+    terminate() {
+      workers.delete(this);
+      super.terminate();
     }
   };
 
@@ -416,6 +423,24 @@ test('the herd is opened again without a network and without the service worker'
   await addExamples(page);
   await allExamples(page).waitFor();
   assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('nothing is left of a herd that was lost twice', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await copyOf(page, 'sqlite3.wasm');
+  await page.evaluate(() => loseFiles());
+  await addExamples(page);
+  await allExamples(page).waitFor();
+
+  await page.evaluate(() => loseFiles());
+  await button(page, texts.todayExamplesDelete).click();
+  await button(page, texts.cancel).waitFor();
+  await button(page, texts.todayExamplesDelete).last().click();
+  await button(page, texts.emptyAddExamples).waitFor();
+  assert.equal(await page.evaluate(() => workers.size), 1);
 });
 
 test('the herd is opened again when only a part of the program was copied', async (t) => {
