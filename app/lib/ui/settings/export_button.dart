@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/export/phone_files.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/clock.dart';
 import '../common/toast.dart';
 
 typedef ExportFile = ({String name, String mimeType, Uint8List bytes});
@@ -15,7 +16,7 @@ class ExportButton extends ConsumerStatefulWidget {
     super.key,
     required this.label,
     required this.make,
-    this.onShared,
+    this.onDone,
     this.isMain = false,
   });
 
@@ -23,7 +24,10 @@ class ExportButton extends ConsumerStatefulWidget {
 
   /// Null while the records are not read yet: the button is off.
   final Future<ExportFile> Function()? make;
-  final VoidCallback? onShared;
+
+  /// Called with [ShareOutcome.shared] or [ShareOutcome.downloaded] and the time
+  /// when the file was made.
+  final void Function(ShareOutcome outcome, DateTime madeAt)? onDone;
   final bool isMain;
 
   @override
@@ -31,19 +35,28 @@ class ExportButton extends ConsumerStatefulWidget {
 }
 
 class _ExportButtonState extends ConsumerState<ExportButton> {
+  /// A file that waits for its second tap longer than this is made again: the
+  /// settings may stay open for days while the herd changes.
+  static const _fresh = Duration(minutes: 1);
+
   bool _making = false;
 
   /// Waits for another tap, see [ShareOutcome.needsTap].
-  ExportFile? _ready;
+  ({ExportFile file, DateTime madeAt})? _ready;
 
   Future<void> _press() async {
+    final now = ref.read(clockProvider)();
     try {
-      var file = _ready;
-      if (file == null) {
-        setState(() => _making = true);
-        file = await widget.make!();
+      var ready = _ready;
+      if (ready == null || now.difference(ready.madeAt) > _fresh) {
+        setState(() {
+          _making = true;
+          _ready = null;
+        });
+        ready = (file: await widget.make!(), madeAt: now);
         if (!mounted) return;
       }
+      final (:file, :madeAt) = ready;
       // Nothing may be awaited between a tap and sharing a ready file: the
       // browser opens «Поделиться» only right after a tap.
       final sharing = ref
@@ -52,8 +65,10 @@ class _ExportButtonState extends ConsumerState<ExportButton> {
       setState(() => _making = false);
       final outcome = await sharing;
       if (!mounted) return;
-      setState(() => _ready = outcome == ShareOutcome.needsTap ? file : null);
-      if (outcome == ShareOutcome.shared) widget.onShared?.call();
+      setState(() => _ready = outcome == ShareOutcome.needsTap ? ready : null);
+      if (outcome case ShareOutcome.shared || ShareOutcome.downloaded) {
+        widget.onDone?.call(outcome, madeAt);
+      }
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack),

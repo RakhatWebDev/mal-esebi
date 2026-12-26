@@ -33,6 +33,8 @@ Uint8List csvFile(List<List<Object?>> rows) {
 /// A table for Excel. Unlike CSV it keeps the zero of the tag 0412.
 Uint8List xlsxFile(List<List<Object?>> rows, {required String sheet}) {
   final archive = Archive();
+  final texts = <String, int>{};
+  final worksheet = _worksheet(rows, texts);
   void add(String name, String xml) => archive.add(
     ArchiveFile.string(
       name,
@@ -44,7 +46,8 @@ Uint8List xlsxFile(List<List<Object?>> rows, {required String sheet}) {
   add('xl/workbook.xml', _workbook(sheet));
   add('xl/_rels/workbook.xml.rels', _workbookLinks);
   add('xl/styles.xml', _styles);
-  add('xl/worksheets/sheet1.xml', _worksheet(rows));
+  add('xl/sharedStrings.xml', _sharedStrings(texts, worksheet));
+  add('xl/worksheets/sheet1.xml', worksheet);
   return ZipEncoder().encodeBytes(archive);
 }
 
@@ -61,6 +64,7 @@ const _contentTypes =
     '<Override PartName="/xl/workbook.xml" ContentType="$_types.sheet.main+xml"/>'
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="$_types.worksheet+xml"/>'
     '<Override PartName="/xl/styles.xml" ContentType="$_types.styles+xml"/>'
+    '<Override PartName="/xl/sharedStrings.xml" ContentType="$_types.sharedStrings+xml"/>'
     '</Types>';
 
 const _packageLinks =
@@ -72,6 +76,7 @@ const _workbookLinks =
     '<Relationships xmlns="$_links">'
     '<Relationship Id="rId1" Type="$_office/worksheet" Target="worksheets/sheet1.xml"/>'
     '<Relationship Id="rId2" Type="$_office/styles" Target="styles.xml"/>'
+    '<Relationship Id="rId3" Type="$_office/sharedStrings" Target="sharedStrings.xml"/>'
     '</Relationships>';
 
 // Cell formats by number: 0 usual, 1 the names of the columns, 2 a date.
@@ -98,7 +103,18 @@ String _workbook(String sheet) =>
     '<sheet name="${_escaped(sheet, HtmlEscapeMode.attribute)}" sheetId="1" r:id="rId1"/>'
     '</sheets></workbook>';
 
-String _worksheet(List<List<Object?>> rows) {
+/// The texts of all the cells, which have only the number of their text. A cell
+/// may also hold the text itself, but Apple shows such a cell as empty.
+String _sharedStrings(Map<String, int> texts, String worksheet) =>
+    '<sst xmlns="$_main" count="${' t="s"'.allMatches(worksheet).length}" '
+    'uniqueCount="${texts.length}">'
+    '${[
+      for (final text in texts.keys) '<si><t xml:space="preserve">$text</t></si>', //
+    ].join()}'
+    '</sst>';
+
+/// Adds the texts of the cells to [texts] with their numbers.
+String _worksheet(List<List<Object?>> rows, Map<String, int> texts) {
   final columns = rows.map((row) => row.length).reduce(max);
   final widths = List.filled(columns, 0);
   final cells = StringBuffer();
@@ -106,7 +122,7 @@ String _worksheet(List<List<Object?>> rows) {
     cells.write('<row r="${y + 1}">');
     for (final (x, cell) in row.indexed) {
       widths[x] = max(widths[x], '${cell ?? ''}'.length);
-      cells.write(_cell('${_column(x)}${y + 1}', cell, isName: y == 0));
+      cells.write(_cell('${_column(x)}${y + 1}', cell, texts, isName: y == 0));
     }
     cells.write('</row>');
   }
@@ -123,16 +139,20 @@ String _worksheet(List<List<Object?>> rows) {
       '</worksheet>';
 }
 
-String _cell(String place, Object? cell, {required bool isName}) =>
-    switch (cell) {
-      null => '',
-      num() => '<c r="$place"><v>$cell</v></c>',
-      CalendarDate() =>
-        '<c r="$place" s="2"><v>${cell.daysSince(_dayZero)}</v></c>',
-      _ =>
-        '<c r="$place"${isName ? ' s="1"' : ''} t="inlineStr">'
-            '<is><t xml:space="preserve">${_escaped('$cell')}</t></is></c>',
-    };
+String _cell(
+  String place,
+  Object? cell,
+  Map<String, int> texts, {
+  required bool isName,
+}) => switch (cell) {
+  null => '',
+  num() => '<c r="$place"><v>$cell</v></c>',
+  CalendarDate() =>
+    '<c r="$place" s="2"><v>${cell.daysSince(_dayZero)}</v></c>',
+  _ =>
+    '<c r="$place"${isName ? ' s="1"' : ''} t="s">'
+        '<v>${texts.putIfAbsent(_escaped('$cell'), () => texts.length)}</v></c>',
+};
 
 /// Excel counts days from here.
 final _dayZero = CalendarDate(1899, 12, 30);

@@ -87,8 +87,8 @@ void main() {
       'Салмағы, кг',
       'Өлшенген күні',
       'Салмақ көзі',
-      'Шыққан күні',
-      'Шығу себебі',
+      'Шығарылған күні',
+      'Шығарылу себебі',
     ]);
     expect(row[3], 'Сиыр');
   });
@@ -98,6 +98,22 @@ void main() {
       const HerdEntry(id: 'b', tag: '7', species: Species.sheep, sex: Sex.male),
     ]);
     expect(row, ['7', 'Овца', 'Самец', 'Овца', ...List.filled(10, null)]);
+  });
+
+  test('has no examples', () {
+    expect(
+      table([
+        const HerdEntry(
+          id: 'e',
+          tag: '9001',
+          species: Species.cattle,
+          sex: Sex.female,
+          isExample: true,
+        ),
+        cow,
+      ]).skip(1).map((row) => row.first),
+      ['0412'],
+    );
   });
 
   test('a weight by photo comes with its range', () {

@@ -27,7 +27,11 @@ class PhoneFiles {
 }
 
 enum ShareOutcome {
+  /// An app was chosen in «Поделиться». Whether it sent the file is not known.
   shared,
+
+  /// The browser cannot share such a file and put it in the downloads.
+  downloaded,
 
   /// The person closed «Поделиться».
   cancelled,

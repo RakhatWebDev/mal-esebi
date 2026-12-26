@@ -3,7 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _key = 'last_backup';
 
-/// When the newest copy that left this phone was made, null when there is none.
+/// When the newest copy was made that was shared or put in the downloads, null
+/// when there is none.
 final lastBackupProvider = AsyncNotifierProvider<LastBackup, DateTime?>(
   LastBackup.new,
 );

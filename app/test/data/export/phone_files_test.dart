@@ -22,8 +22,9 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(methods, null));
   }
 
+  late Directory folder;
   setUp(() {
-    final folder = Directory.systemTemp.createTempSync();
+    folder = Directory.systemTemp.createTempSync();
     addTearDown(() => folder.deleteSync(recursive: true));
     phone('plugins.flutter.io/path_provider', (_) => folder.path);
   });
@@ -55,5 +56,22 @@ void main() {
   test('knows when «Поделиться» was closed', () async {
     phone('dev.fluttercommunity.plus/share', (_) => '');
     expect(await share(), ShareOutcome.cancelled);
+  });
+
+  test('does not take a second tap for a saved file', () async {
+    // What the plugin answers to the first call when another one comes.
+    phone(
+      'dev.fluttercommunity.plus/share',
+      (_) => 'dev.fluttercommunity.plus/share/unavailable',
+    );
+    expect(await share(), ShareOutcome.cancelled);
+  });
+
+  test('leaves one file on the phone, not one for every copy', () async {
+    phone('dev.fluttercommunity.plus/share', (_) => 'com.whatsapp');
+    await share();
+    await share();
+    final files = folder.listSync(recursive: true).whereType<File>();
+    expect(files, hasLength(1));
   });
 }

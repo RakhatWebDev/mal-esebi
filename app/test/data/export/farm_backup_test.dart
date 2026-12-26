@@ -252,6 +252,31 @@ void main() {
     );
   });
 
+  test('is one moment of a farm that goes on changing', () async {
+    for (var wait = 0; wait < 30; wait++) {
+      final db = await _newPhone();
+      final farm = await LocalFarm.open(db, farmName: 'Ферма');
+      final copy = _backup(db).make();
+      for (var i = 0; i < wait; i++) {
+        await null;
+      }
+      final added = farm.animals.add(
+        const AnimalDraft(
+          tag: '0500',
+          species: Species.cattle,
+          sex: Sex.female,
+        ),
+      );
+      final tables = _decode(await copy)['tables'] as Map<String, dynamic>;
+      await added;
+      expect(
+        (tables['animals'] as List<dynamic>).length,
+        (tables['ops'] as List<dynamic>).length,
+        reason: 'after $wait steps',
+      );
+    }
+  });
+
   group('versions:', () {
     test('this version makes the recorded copy', () async {
       final copy = const JsonEncoder.withIndent(' ')

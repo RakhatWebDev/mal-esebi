@@ -27,14 +27,17 @@ Future<ShareOutcome> shareFile({
     } on Object catch (error) {
       final reason = error as JSObject;
       if (reason.isA<DOMException>() &&
-          (reason as DOMException).name == 'AbortError') {
+          _notShared.contains((reason as DOMException).name)) {
         return ShareOutcome.cancelled;
       }
     }
   }
   _download(file, name);
-  return ShareOutcome.shared;
+  return ShareOutcome.downloaded;
 }
+
+/// «Поделиться» was closed, or is still open after an earlier tap.
+const _notShared = {'AbortError', 'InvalidStateError'};
 
 void _download(File file, String name) {
   final address = URL.createObjectURL(file);

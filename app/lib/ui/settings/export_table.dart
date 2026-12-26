@@ -14,7 +14,8 @@ List<List<Object?>> herdTable(
   required CalendarDate today,
   required FarmSettings settings,
 }) {
-  // The names of `importColumn` let the same file be loaded back as a list.
+  // The same names as in a list to load. The table is not a way to move the herd
+  // to another phone, though: it also has the animals that left. The copy is.
   final columns = <String, Object? Function(HerdEntry animal)>{
     l10n.importColumn('tag'): (a) => a.tag,
     l10n.importColumn('species'): (a) => l10n.species(a.species.code),
@@ -42,7 +43,7 @@ List<List<Object?>> herdTable(
   return [
     columns.keys.toList(),
     for (final animal in [...sortedByTag(herd, (a) => a.tag), ...left])
-      [for (final cell in columns.values) cell(animal)],
+      if (!animal.isExample) [for (final cell in columns.values) cell(animal)],
   ];
 }
 

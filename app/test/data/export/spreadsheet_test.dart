@@ -43,6 +43,16 @@ void main() {
   });
 
   group('XLSX', () {
+    /// The text of a cell as XML has it. Apple shows no text that is written in
+    /// the sheet itself, so it is in a list of its own.
+    String text(Map<String, String> parts, String place) {
+      final index = RegExp('<c r="$place"[^>]* t="s"><v>(\\d+)</v></c>')
+          .firstMatch(parts['xl/worksheets/sheet1.xml']!)![1]!;
+      final all = RegExp('<si><t xml:space="preserve">(.*?)</t></si>')
+          .allMatches(parts['xl/sharedStrings.xml']!);
+      return all.elementAt(int.parse(index))[1]!;
+    }
+
     final parts = _parts(xlsxFile(sheet: 'Стадо & Ко', _rows));
     final sheet = parts['xl/worksheets/sheet1.xml']!;
 
@@ -55,19 +65,53 @@ void main() {
           'xl/workbook.xml',
           'xl/_rels/workbook.xml.rels',
           'xl/styles.xml',
+          'xl/sharedStrings.xml',
           'xl/worksheets/sheet1.xml',
         ]),
       );
       expect(parts['xl/workbook.xml'], contains('name="Стадо &amp; Ко"'));
     });
 
-    test('keeps a tag as text, with its zero', () {
+    test('has parts that find each other', () {
+      List<String> all(String part, String pattern) => [
+        for (final match in RegExp(pattern).allMatches(parts[part]!)) match[1]!,
+      ];
+      expect(all('_rels/.rels', 'Target="(.*?)"'), ['xl/workbook.xml']);
+      final links = all('xl/_rels/workbook.xml.rels', 'Target="(.*?)"');
+      expect(links, hasLength(3));
+      expect(parts.keys, containsAll(links.map((link) => 'xl/$link')));
       expect(
-        sheet,
-        contains(
-          '<c r="A2" t="inlineStr">'
-          '<is><t xml:space="preserve">0412</t></is></c>',
-        ),
+        all('xl/_rels/workbook.xml.rels', ' Id="(.*?)"'),
+        contains(all('xl/workbook.xml', 'r:id="(.*?)"').single),
+      );
+      expect(
+        parts.keys,
+        containsAll(all('[Content_Types].xml', 'PartName="/(.*?)"')),
+      );
+      final formats = all('xl/styles.xml', '<cellXfs count="(.*?)"').single;
+      for (final format in all('xl/worksheets/sheet1.xml', ' s="(.*?)"')) {
+        expect(int.parse(format), lessThan(int.parse(formats)));
+      }
+    });
+
+    test('keeps a tag as text, with its zero', () {
+      expect(text(parts, 'A2'), '0412');
+      expect(text(parts, 'B1'), 'Туған күні');
+    });
+
+    test('writes the same text once', () {
+      final parts = _parts(
+        xlsxFile(sheet: 'x', [
+          ['Вид'],
+          ['КРС'],
+          ['КРС'],
+        ]),
+      );
+      expect(text(parts, 'A3'), 'КРС');
+      expect('КРС'.allMatches(parts['xl/sharedStrings.xml']!), hasLength(1));
+      expect(
+        parts['xl/sharedStrings.xml'],
+        contains('count="3" uniqueCount="2"'),
       );
     });
 
@@ -78,7 +122,7 @@ void main() {
     });
 
     test('escapes text and skips empty cells', () {
-      expect(sheet, contains('A&amp;B &lt;"7"&gt;'));
+      expect(text(parts, 'A3'), 'A&amp;B &lt;"7"&gt;');
       expect(sheet, isNot(contains('r="B3"')));
     });
 
@@ -88,7 +132,7 @@ void main() {
           ['a\u0000\u000Bb\tc'],
         ]),
       );
-      expect(parts['xl/worksheets/sheet1.xml'], contains('>ab\tc<'));
+      expect(text(parts, 'A1'), 'ab\tc');
     });
 
     test('goes on after column Z', () {

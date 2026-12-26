@@ -280,7 +280,7 @@
 
 | Ключ | Параметры | Где | В прототипе |
 |---|---|---|---|
-| `startTitle`, `startHint` | | Первый экран | |
+| `startTitle`, `startHint`, `startBackupHint` | | Первый экран | |
 | `startCreate`, `startJoin`, `startRestore`, `startLater` | | Кнопки | |
 | `fieldFarmName`, `fieldMemberName`, `fieldJoinCode`, `joinSubmit` | | Поля и кнопка | |
 | `doneFarmCreated` | `code` | Код для работников | |
@@ -306,8 +306,8 @@
 | `settingsBackupLast`, `settingsBackupNever` | `date` | Когда сохранили копию | |
 | `settingsRestore`, `settingsRestoreConfirm`, `settingsRestoreAction`, `settingsRestoreConnected` | | Восстановление | |
 | `settingsRestoreDetails` | `date`, `count`, `current` | Что заменится | |
-| `doneBackup`, `doneRestored` | `count` | Сообщения | |
-| `settingsExportTitle`, `settingsExport`, `settingsExportCsv` | | Таблица для Excel | |
+| `doneBackup`, `doneBackupDownloaded`, `doneDownloaded`, `doneRestored` | `count` | Сообщения | |
+| `settingsExportTitle`, `settingsExport`, `settingsExportCsv`, `settingsExportCsvHint` | | Таблица для Excel | |
 | `exportColumn` | `column` select | Колонки таблицы, которых нет в `importColumn` | |
 | `exportYes` | | В колонке «Дата примерная» | |
 | `exportWait` | | На кнопке, пока файл собирается или копия восстанавливается | |

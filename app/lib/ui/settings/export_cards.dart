@@ -51,10 +51,14 @@ class BackupCard extends ConsumerWidget {
             mimeType: 'application/json',
             bytes: await ref.read(farmBackupProvider).make(),
           ),
-          onShared: () {
-            final now = ref.read(clockProvider)();
-            ref.read(lastBackupProvider.notifier).save(now);
-            showToast(context, l10n.doneBackup);
+          onDone: (outcome, madeAt) {
+            ref.read(lastBackupProvider.notifier).save(madeAt);
+            showToast(
+              context,
+              outcome == ShareOutcome.downloaded
+                  ? l10n.doneBackupDownloaded
+                  : l10n.doneBackup,
+            );
           },
         ),
         ...switch ((account, ref.watch(herdProvider))) {
@@ -192,6 +196,11 @@ class HerdTableCard extends ConsumerWidget {
       required Uint8List Function(List<List<Object?>> rows) write,
     }) => ExportButton(
       label: label,
+      onDone: (outcome, _) {
+        if (outcome == ShareOutcome.downloaded) {
+          showToast(context, l10n.doneDownloaded);
+        }
+      },
       make: herd == null || left == null || settings == null
           ? null
           : () async => (
@@ -225,6 +234,10 @@ class HerdTableCard extends ConsumerWidget {
           extension: 'csv',
           mimeType: 'text/csv',
           write: csvFile,
+        ),
+        Text(
+          l10n.settingsExportCsvHint,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );

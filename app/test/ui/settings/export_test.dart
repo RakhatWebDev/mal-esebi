@@ -8,6 +8,7 @@ import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/ui/settings/export_table.dart';
+import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,14 @@ void main() {
       expect(find.text(l10n.settingsBackupNever), findsNothing);
     });
 
+    testWidgets('in the downloads still has to be sent', (tester) async {
+      files.outcomes = [ShareOutcome.downloaded];
+      await open(tester);
+      await pressText(tester, l10n.settingsBackup);
+      expect(find.text(l10n.doneBackupDownloaded), findsOneWidget);
+      expect(find.text(lastCopy), findsOneWidget);
+    });
+
     testWidgets('that was not sent does not count', (tester) async {
       files.outcomes = [ShareOutcome.cancelled];
       await open(tester);
@@ -161,6 +170,44 @@ void main() {
       expect(find.text(lastCopy), findsOneWidget);
       expect(find.text(l10n.exportReady), findsNothing);
       expect(find.text(l10n.settingsBackup), findsOneWidget);
+    });
+
+    testWidgets('that waited for the tap too long is made again', (
+      tester,
+    ) async {
+      files.outcomes = [
+        ShareOutcome.needsTap,
+        ShareOutcome.needsTap,
+        ShareOutcome.shared,
+      ];
+      await open(tester);
+      await pressText(tester, l10n.settingsBackup);
+      await db.delete(db.animals).go();
+      await tester.pump(const Duration(hours: 20));
+      await pressText(tester, l10n.exportSend);
+      expect(find.text(l10n.exportReady), findsOneWidget);
+      await pressText(tester, l10n.exportSend);
+      expect(
+        files.shared.map((file) => FarmBackup(db).read(file.bytes).heads),
+        [2, 0, 0],
+      );
+      expect(files.shared.last.name, 'mal-esebi-2026-12-26.json');
+      expect(
+        find.text(l10n.settingsBackupLast('26 декабря 2026')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('has the date when it was made', (tester) async {
+      final backup = _SlowBackup(db);
+      await open(tester, backup: backup);
+      // Two minutes before midnight at the farm.
+      await tester.pump(const Duration(hours: 11, minutes: 58));
+      await pressText(tester, l10n.settingsBackup);
+      await tester.pump(const Duration(minutes: 5));
+      backup.waiting.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(lastCopy), findsOneWidget);
     });
 
     testWidgets('that failed is told about and can be made again', (
@@ -336,9 +383,27 @@ void main() {
     );
     expect(rows, hasLength(3));
     expect(csv.bytes, csvFile(rows));
-    expect(excel.bytes, xlsxFile(rows, sheet: l10n.settingsExportTitle));
+    // The archive has the time in it, so only the sheets are the same.
+    List<int> sheet(List<int> xlsx) => ZipDecoder()
+        .decodeBytes(xlsx)
+        .findFile('xl/worksheets/sheet1.xml')!
+        .content;
+    expect(
+      sheet(excel.bytes),
+      sheet(xlsxFile(rows, sheet: l10n.settingsExportTitle)),
+    );
+    expect(find.text(l10n.doneDownloaded), findsNothing);
     // A table does not replace a copy.
     expect(find.text(l10n.doneBackup), findsNothing);
+    expect(find.text(l10n.settingsBackupNever), findsOneWidget);
+  });
+
+  testWidgets('says that the table is in the downloads', (tester) async {
+    files.outcomes = [ShareOutcome.downloaded];
+    await open(tester);
+    expect(find.text(l10n.settingsExportCsvHint), findsOneWidget);
+    await pressText(tester, l10n.settingsExport);
+    expect(find.text(l10n.doneDownloaded), findsOneWidget);
     expect(find.text(l10n.settingsBackupNever), findsOneWidget);
   });
 

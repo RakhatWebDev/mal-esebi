@@ -78,6 +78,7 @@ test('a copy of one phone brings the same herd to another', async (t) => {
   await see(old, texts.settingsBackupNever);
   const copy = await download(old, texts.settingsBackup);
   assert.match(copy.name, /^mal-esebi-\d{4}-\d\d-\d\d\.json$/);
+  await see(old, texts.doneBackupDownloaded);
   await see(old, texts.settingsBackupLast.split('{')[0]);
 
   const phone = await newPhone(t);
@@ -130,13 +131,17 @@ test('a phone that can share is asked to', async (t) => {
   assert.ok(file.size > 1000);
 });
 
-test('closing «Поделиться» leaves everything as it was', async (t) => {
-  const page = await phoneWithHerd(t, sharing("throw new DOMException('', 'AbortError');"));
+test('closing «Поделиться» or a second tap leaves everything as it was', async (t) => {
+  const page = await phoneWithHerd(t, sharing("throw new DOMException('', window.reason);"));
   page.on('download', () => assert.fail('a file was downloaded'));
-  await press(page, texts.settingsBackup);
-  await page.waitForFunction(() => window.shared.length === 1);
-  await see(page, texts.settingsBackupNever);
-  await page.getByRole('button', {name: texts.settingsBackup, exact: true}).waitFor();
+  // Safari refuses the second call while the first one is open.
+  for (const [i, reason] of ['AbortError', 'InvalidStateError'].entries()) {
+    await page.evaluate((reason) => (window.reason = reason), reason);
+    await press(page, texts.settingsBackup);
+    await page.waitForFunction((count) => window.shared.length === count, i + 1);
+    await see(page, texts.settingsBackupNever);
+    await page.getByRole('button', {name: texts.settingsBackup, exact: true}).waitFor();
+  }
 });
 
 test('a file that Chrome does not share is downloaded', async (t) => {

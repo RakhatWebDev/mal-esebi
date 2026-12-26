@@ -1397,6 +1397,10 @@
   "@startHint": {
     "description": "Text of the first screen"
   },
+  "startBackupHint": "Есть резервная копия? Нажмите «Позже» и восстановите её в настройках.",
+  "@startBackupHint": {
+    "description": "На первом экране над кнопкой «Позже»"
+  },
   "startCreate": "Создать ферму",
   "@startCreate": {
     "description": "Button"
@@ -1542,6 +1546,10 @@
   "@settingsExportCsv": {
     "description": "Кнопка: то же стадо в формате CSV, для других программ"
   },
+  "settingsExportCsvHint": "CSV нужен другим программам. Для Excel берите первый файл: в CSV он прочитает бирку 0412 как 412.",
+  "@settingsExportCsvHint": {
+    "description": "Под кнопкой «Выгрузить в CSV»"
+  },
   "settingsExportTitle": "Таблица стада",
   "@settingsExportTitle": {
     "description": "Заголовок раздела с выгрузкой в Excel и CSV"
@@ -1558,7 +1566,7 @@
   "@settingsBackupHint": {
     "description": "Рядом с кнопкой «Сохранить резервную копию»"
   },
-  "settingsBackupKeyHint": "Сохраните и ключ восстановления. Копия его не заменяет: без ключа новый телефон не подключится к вашей ферме.",
+  "settingsBackupKeyHint": "Сохраните и ключ восстановления. Копия его не заменяет: без ключа новый телефон не получит прав владельца.",
   "@settingsBackupKeyHint": {
     "description": "Под пояснением к копии, если ферма уже на сервере"
   },
@@ -1602,13 +1610,21 @@
   "@settingsRestoreAction": {
     "description": "Кнопка в вопросе о восстановлении"
   },
-  "settingsRestoreConnected": "Этот телефон подключён к ферме. Записи приходят с сервера сами, восстанавливать их из копии не нужно.",
+  "settingsRestoreConnected": "Этот телефон подключён к ферме на сервере. Из копии записи восстанавливают до подключения.",
   "@settingsRestoreConnected": {
     "description": "Вместо кнопки «Восстановить из копии», если ферма уже на сервере"
   },
-  "doneBackup": "Копия сохранена",
+  "doneBackup": "Файл с копией передан. Проверьте, что он отправился.",
   "@doneBackup": {
-    "description": "Сообщение после сохранения копии"
+    "description": "Сообщение после выбора приложения в «Поделиться». Отправил ли его мессенджер, телефон не говорит"
+  },
+  "doneBackupDownloaded": "Копия в загрузках. Отправьте её себе.",
+  "@doneBackupDownloaded": {
+    "description": "Вместо doneBackup, если браузер не умеет отправлять такие файлы и положил его в загрузки"
+  },
+  "doneDownloaded": "Файл в загрузках",
+  "@doneDownloaded": {
+    "description": "Таблица для Excel или CSV в загрузках браузера"
   },
   "doneRestored": "Записи восстановлены, голов: {count}",
   "@doneRestored": {
