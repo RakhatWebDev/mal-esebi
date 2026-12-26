@@ -8,26 +8,28 @@ import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../shell/app_page.dart';
+import 'hay_data.dart';
+import 'hay_form.dart';
+import 'hay_frost.dart';
 import 'hay_groups.dart';
 import 'hay_result.dart';
-import 'saved_number_field.dart';
 
 class HayScreen extends ConsumerWidget {
   const HayScreen({super.key});
-
-  /// More than any farm has, and still fits the column on the server.
-  static const _maxStockT = 99999.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final heads = ref.watch(herdCountsProvider)?.byGroup;
     final config = ref.watch(hayConfigProvider).value;
+    final plan = ref.watch(hayPlanProvider);
     return AppPage(
       title: AppLocalizations.of(context).hayTitle,
       slivers: [
-        if (heads != null && config != null)
+        if (heads != null && config != null && plan != null)
           // Not a lazy list: a field that scrolls away keeps its text.
-          SliverToBoxAdapter(child: _content(context, ref, heads, config)),
+          SliverToBoxAdapter(
+            child: _content(context, ref, heads, config, plan),
+          ),
       ],
     );
   }
@@ -37,44 +39,28 @@ class HayScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<AnimalGroup, int> heads,
     HayConfig config,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    final hay = ref.watch(hayRepositoryProvider);
-    final plan = hayCalc(heads, config, today: ref.watch(todayProvider));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: 12,
-          children: [
-            Expanded(
-              child: SavedNumberField(
-                label: l10n.fieldDaysOnHay,
-                value: config.daysOnHay.toDouble(),
-                max: 366,
-                decimals: 0,
-                onSave: (days) => hay.setDaysOnHay(days.round()),
-              ),
-            ),
-            Expanded(
-              child: SavedNumberField(
-                label: l10n.fieldStock,
-                value: plan.hasStock ? config.stockT : null,
-                max: _maxStockT,
-                hint: '0',
-                onSave: hay.setStock,
-              ),
-            ),
-          ],
-        ),
-        // Before the groups: the screen is opened for this answer, and after
-        // six groups it would be under the bottom bar.
-        HayResult(plan: plan, daysOnHay: config.daysOnHay),
-        HayGroups(heads: heads, plan: plan, onNorm: hay.setNorm),
-        Text(l10n.hayNormsHint, style: Theme.of(context).textTheme.bodySmall),
-      ],
-    );
-  }
+    HayPlan plan,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      // The screen is opened for this answer.
+      HayResult(
+        plan: plan,
+        stockDate: config.stockDate,
+        today: ref.watch(todayProvider),
+      ),
+      HayForm(plan: plan, baleKg: config.baleKg),
+      HayFrost(percent: plan.frostPercent),
+      HayGroups(
+        heads: heads,
+        plan: plan,
+        onNorm: ref.watch(hayRepositoryProvider).setNorm,
+      ),
+      Text(
+        AppLocalizations.of(context).hayNormsHint,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ],
+  );
 }

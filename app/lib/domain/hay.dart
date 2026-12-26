@@ -126,23 +126,6 @@ HayPlan hayPlan(
   );
 }
 
-/// [hayPlan] without days: as if the stock was entered [today] and all days on
-/// hay were ahead. For screens that do not know the first day on hay yet.
-HayPlan hayCalc(
-  Map<AnimalGroup, int> heads,
-  HayConfig config, {
-  required CalendarDate today,
-}) => _plan(
-  config,
-  heads,
-  today: today,
-  eaten: 0,
-  season: HaySeason.notSet,
-  winter: null,
-  start: null,
-  daysLeft: config.daysOnHay,
-);
-
 /// A winter on hay. [end] is the first day after it.
 typedef HayWinter = ({CalendarDate first, CalendarDate end, int days});
 

@@ -4,7 +4,7 @@ import '../../domain/models/models.dart';
 import '../common/theme.dart';
 import 'dates.dart';
 
-/// A day that is chosen in the calendar, never later than [today].
+/// A day that is chosen in the calendar.
 class DateField extends StatelessWidget {
   const DateField({
     super.key,
@@ -12,6 +12,7 @@ class DateField extends StatelessWidget {
     required this.date,
     required this.today,
     required this.first,
+    this.last,
     required this.onChanged,
     this.onCleared,
   });
@@ -22,6 +23,9 @@ class DateField extends StatelessWidget {
 
   /// The earliest day in the calendar.
   final CalendarDate first;
+
+  /// The latest day in the calendar, [today] if it is not given.
+  final CalendarDate? last;
   final ValueChanged<CalendarDate> onChanged;
 
   /// Shows a button that empties the field.
@@ -103,6 +107,7 @@ class DateField extends StatelessWidget {
     // The keyboard would cover the calendar and come back after it.
     FocusScope.of(context).unfocus();
     final date = this.date;
+    final last = this.last ?? today;
     final chosen = await showDatePicker(
       context: context,
       initialDate: _toLocal(date ?? today),
@@ -110,7 +115,7 @@ class DateField extends StatelessWidget {
       // An older date can come from another phone.
       firstDate: _toLocal(date != null && date < first ? date : first),
       // And a later one from a phone with a wrong clock.
-      lastDate: _toLocal(date != null && date > today ? date : today),
+      lastDate: _toLocal(date != null && date > last ? date : last),
     );
     if (chosen != null) {
       onChanged(CalendarDate(chosen.year, chosen.month, chosen.day));

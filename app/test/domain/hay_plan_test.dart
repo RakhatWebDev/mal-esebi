@@ -96,11 +96,7 @@ void main() {
     expect((plan.season, plan.feedingFrom), (HaySeason.notSet, null));
     expect((plan.stockT, plan.daysLeft, plan.needT), (100, 170, 170));
     expect((plan.lastsUntil, plan.daysOnHay), (day('2027-04-04'), 170));
-    final old = hayCalc({AnimalGroup.cow: 100}, config, today: today);
-    expect(
-      (plan.dailyT, plan.lastsDays, plan.shortT),
-      (old.dailyT, old.lastsDays, old.shortT),
-    );
+    expect((plan.dailyT, plan.lastsDays, plan.shortT), (1, 100, 70));
   });
 
   test('stock without its day stays', () {
