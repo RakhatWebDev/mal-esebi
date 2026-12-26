@@ -1,5 +1,6 @@
 # Temporary, not for main: does a page open without a network in Safari of an
-# iPhone simulator after iOS stopped its process in the background.
+# iPhone simulator after iOS stopped its process in the background, and when does
+# a new version come.
 name: iPhone stopped page
 on:
   push:
@@ -11,9 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [xcode-27, macos-latest]
+        include:
+          - { system: xcode-27, what: stopped, kinds: old routes race }
+          - { system: xcode-27, what: version, kinds: old routes }
+          - { system: macos-latest, what: both, kinds: routes }
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - name: Boot the simulator
@@ -23,13 +27,25 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
           xcrun simctl list devices booted | grep Booted
-          for i in $(seq 1 20); do
+          for i in $(seq 1 25); do
             load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             echo "$(date -u +%T) load $load"
             if [ "$load" -lt 40 ]; then break; fi
             sleep 10
           done
-      - name: The service worker of the app
-        run: python3 -u check/page_stopped.py "$UDID" 8127 events || echo "== the check itself failed"
-      - name: With routes to the cache
-        run: python3 -u check/page_stopped.py "$UDID" 8128 routes || echo "== the check itself failed"
+      - name: The page is stopped
+        if: matrix.what != 'version'
+        run: |
+          port=8130
+          for kind in ${{ matrix.kinds }}; do
+            port=$((port + 1))
+            python3 -u check/page_stopped.py "$UDID" $kind "" $port || echo "== the check itself failed"
+          done
+      - name: A new version
+        if: matrix.what != 'stopped'
+        run: |
+          port=8140
+          for kind in ${{ matrix.kinds }}; do
+            port=$((port + 1))
+            python3 -u check/new_version.py "$UDID" $kind "" $port || echo "== the check itself failed"
+          done
