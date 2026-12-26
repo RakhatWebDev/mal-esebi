@@ -1,0 +1,40 @@
+# Temporary: what happens to the herd in Safari of an iPhone simulator when the
+# process that opens its files is stopped, as iOS does in the background.
+name: iPhone lost files
+on:
+  push:
+    branches: [check/iphone-lost-files]
+permissions:
+  contents: read
+jobs:
+  safari:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, xcode-27]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          xcrun simctl list devices available | grep -i iphone
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          (xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID") > boot.log 2>&1 &
+      - name: Build
+        run: |
+          git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          (cd app && flutter pub get) | tail -1
+          make gen | tail -1
+          make build-web | tail -1
+      - name: Check in Safari
+        run: |
+          xcrun simctl bootstatus "$UDID" | tail -1
+          python3 check/serve.py app/build/web 8123 > /dev/null 2>&1 &
+          sudo safaridriver --enable
+          safaridriver -p 4444 > driver.log 2>&1 &
+          sleep 2
+          python3 -u check/lost.py "$UDID" old https://mal-esebi.vercel.app/ || true
+          python3 -u check/lost.py "$UDID" new http://localhost:8123/
