@@ -242,35 +242,32 @@ test('saving goes on in a hidden tab', async (t) => {
 
 /**
  * When an iPhone is short of memory, it stops the process that opens files for the
- * page and passes messages through its channels. What the page has got from it is
- * of no use then, and a message to a worker through an old channel takes the page
- * down. Everything that is asked for anew works. `loseFiles` does the same.
+ * page and passes messages through its channels. Nothing that the page has from it
+ * answers any more, and iOS 26 takes the page down at the next message if a channel
+ * from before is still open. `loseFiles` does the same, and so does the first message
+ * with the text `window.loseAt`.
  */
 const canLoseFiles = () => {
-  const workers = [];
+  const workers = new Set();
+  const folders = new Set();
+  const ports = new Set();
+  const lost = new Set();
+  window.loseFiles = () => {
+    for (const worker of workers) worker.terminate();
+    for (const one of [...folders, ...ports]) lost.add(one);
+  };
+
   window.Worker = class extends Worker {
     constructor(...args) {
       super(...args);
-      workers.push(this);
+      workers.add(this);
     }
   };
-  const got = new Set();
-  const lost = new Set();
-  window.MessageChannel = class extends MessageChannel {
-    constructor() {
-      super();
-      got.add(this.port1);
-    }
-  };
-  const {postMessage} = MessagePort.prototype;
-  MessagePort.prototype.postMessage = function (...args) {
-    if (lost.has(this)) location.reload();
-    else postMessage.apply(this, args);
-  };
+
   const {getDirectory} = StorageManager.prototype;
   StorageManager.prototype.getDirectory = async function () {
     const root = await getDirectory.call(this);
-    got.add(root);
+    folders.add(root);
     return root;
   };
   const {getDirectoryHandle} = FileSystemDirectoryHandle.prototype;
@@ -278,10 +275,29 @@ const canLoseFiles = () => {
     if (lost.has(this)) throw new DOMException('Connection is lost', 'UnknownError');
     return getDirectoryHandle.apply(this, args);
   };
-  window.loseFiles = () => {
-    for (const worker of workers.splice(0)) worker.terminate();
-    for (const one of got) lost.add(one);
-    got.clear();
+
+  const onMessage = () => {
+    if ([...ports].some((port) => lost.has(port))) location.reload();
+  };
+  window.MessageChannel = class extends MessageChannel {
+    constructor() {
+      super();
+      ports.add(this.port1);
+      this.port1.addEventListener('message', onMessage);
+    }
+  };
+  const {close, postMessage} = MessagePort.prototype;
+  MessagePort.prototype.close = function () {
+    ports.delete(this);
+    close.call(this);
+  };
+  MessagePort.prototype.postMessage = function (...args) {
+    if (ports.has(this)) onMessage();
+    if (window.loseAt && JSON.stringify(args[0]).includes(loseAt)) {
+      delete window.loseAt;
+      loseFiles();
+    }
+    postMessage.apply(this, args);
   };
 };
 
@@ -314,9 +330,45 @@ test('a tab that lost its files while nobody saw it reads the herd again', async
   const page = await open();
   await addExamples(page);
   await allExamples(page).waitFor();
-  await left.evaluate(() => loseFiles());
+  await left.evaluate(() => {
+    window.isSame = true;
+    loseFiles();
+  });
   await setHidden(false);
   await allExamples(left).waitFor();
+  assert.ok(await left.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('a save that lost the files says so when the app is seen again', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => {
+    window.isSame = true;
+    window.loseAt = 'INSERT';
+  });
+  await button(page, texts.emptyAddExamples).click();
+  await page.waitForFunction(() => !window.loseAt);
+
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText(texts.errorUnknown).first().waitFor();
+  // Chrome needs a moment to take the file from the worker that was saving.
+  await (await takeFile(page)).evaluate((worker) => worker.terminate());
+  await addExamples(page);
+  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('a herd that could not be opened again is opened at the next try', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => loseFiles());
+  const thief = await takeFile(page);
+
+  await button(page, texts.emptyAddExamples).click();
+  await page.getByText(texts.errorUnknown).first().waitFor();
+  await thief.evaluate((worker) => worker.terminate());
+  await addExamples(page);
 });
 
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,

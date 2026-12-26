@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web/web.dart';
 
 import 'browser_storage.dart';
+import 'herd_link_web.dart';
 import 'persistent_storage.dart';
 
 const _openedKey = 'herd_opened';
@@ -16,13 +17,13 @@ const _openedKey = 'herd_opened';
 /// sqlite3 and drift packages, see `test/data/local/web_files_test.dart`.
 QueryExecutor openConnection() => DatabaseConnection.delayed(
   Future(() async {
-    final (connection, files) = await _open();
-    return connection.withExecutor(_Herd(connection.executor, files));
+    final (connection, link) = await _open();
+    return connection.withExecutor(_Herd(connection.executor, link));
   }),
 );
 
 /// Opens the herd with a new worker.
-Future<(DatabaseConnection, _Files?)> _open() async {
+Future<(DatabaseConnection, HerdLink)> _open() async {
   await _untilSeen();
 
   // Drift asks a shared worker first and waits for its answer without an end.
@@ -30,30 +31,31 @@ Future<(DatabaseConnection, _Files?)> _open() async {
   globalContext.delete('SharedWorker'.toJS);
 
   final preferences = SharedPreferencesAsync();
-  final (probe, storage) = await findStorage(
-    () => WasmDatabase.probe(
-      sqlite3Uri: Uri.parse('sqlite3.wasm'),
-      driftWorkerUri: Uri.parse('drift_worker.js'),
-      databaseName: databaseName,
-    ),
-    openedBefore: await preferences
-        .getBool(_openedKey)
-        .then((opened) => opened ?? false)
-        // A browser that blocks storage throws here.
-        .catchError((_) => false),
-  );
-  // Before the herd is opened, so that it cannot be lost unnoticed.
-  final files = storage.storageApi == WebStorageApi.opfs
-      ? await _Files.find()
-      : null;
-  final connection = await probe.open(storage, databaseName);
+  final openedBefore = await preferences
+      .getBool(_openedKey)
+      .then((opened) => opened ?? false)
+      // A browser that blocks storage throws here.
+      .catchError((_) => false);
+  final link = HerdLink();
+  final connection = await link.keep(() async {
+    final (probe, storage) = await findStorage(
+      () => WasmDatabase.probe(
+        sqlite3Uri: Uri.parse('sqlite3.wasm'),
+        driftWorkerUri: Uri.parse(herdWorker),
+        databaseName: databaseName,
+      ),
+      openedBefore: openedBefore,
+    );
+    if (storage.storageApi == WebStorageApi.opfs) await link.watchFiles();
+    return probe.open(storage, databaseName);
+  });
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
   return (
     connection.withExecutor(
       connection.executor.interceptWith(_EndsFailedTransactions()),
     ),
-    files,
+    link,
   );
 }
 
@@ -88,13 +90,18 @@ class _EndsFailedTransactions extends QueryInterceptor {
 /// does not read, it would do that after every change in another one. Saving
 /// never waits: whoever has saved a weight may lock the phone at once.
 ///
-/// When the files are lost, the herd is opened again, and what a person has
-/// typed stays on the screen.
+/// When the link to the herd is lost, the herd is opened again, and what a person
+/// has typed stays on the screen.
 class _Herd extends QueryExecutor {
-  _Herd(this._executor, this._files);
+  _Herd(this._executor, this._link) {
+    // Whoever still waits for an answer has to know that it will not come.
+    _visibilityChange.forTarget(document).listen((_) {
+      if (!document.hidden) ensureOpen(_user).ignore();
+    });
+  }
 
   QueryExecutor _executor;
-  _Files? _files;
+  HerdLink _link;
   bool _isOpen = false;
   Future<void>? _checking;
   late QueryExecutorUser _user;
@@ -116,14 +123,22 @@ class _Herd extends QueryExecutor {
   }
 
   Future<void> _check() async {
-    if (await _files?.areLost ?? false) {
-      final (connection, files) = await _open();
-      // The lost one is not closed: that is a message to its worker.
+    if (await _link.isLost) {
+      _link.close();
+      // Everybody who waits for an answer gets an error.
+      _executor.close().ignore();
+      final (connection, link) = await _open();
       _executor = connection.executor;
-      _files = files;
+      _link = link;
       _isOpen = false;
     }
-    _isOpen = _isOpen || await _executor.ensureOpen(_user);
+    try {
+      _isOpen = _isOpen || await _executor.ensureOpen(_user);
+    } catch (_) {
+      // The worker would say the same for ever, so the next try gets another one.
+      _link.close();
+      rethrow;
+    }
   }
 
   @override
@@ -166,29 +181,6 @@ class _Herd extends QueryExecutor {
 
   @override
   Future<void> close() => _executor.close();
-}
-
-/// Tells whether the browser still has the files that it opened for this page.
-///
-/// When an iPhone is short of memory, it stops the process of the browser that
-/// opens files, mostly while nobody looks at the app. Messages to the worker of
-/// the herd go through that process as well. The page stays, but after that iOS
-/// 27 loses the messages without an error, and iOS 26 takes the page down. A new
-/// worker gets everything from a new process:
-/// https://bugs.webkit.org/show_bug.cgi?id=230805
-class _Files {
-  _Files._(this._root);
-
-  /// It is lost together with the files.
-  final FileSystemDirectoryHandle _root;
-
-  static Future<_Files> find() async =>
-      _Files._(await window.navigator.storage.getDirectory().toDart);
-
-  Future<bool> get areLost => _root
-      .getDirectoryHandle('drift_db')
-      .toDart
-      .then((_) => false, onError: (_) => true);
 }
 
 // `document.onVisibilityChange` listens to the name from before the standard.
