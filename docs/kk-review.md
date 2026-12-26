@@ -300,6 +300,7 @@
 | `doneRestored` | Записи восстановлены, голов: {count} | Жазбалар қалпына келтірілді, бас саны: {count} |  | |
 | `exportReady` | Файл готов | Файл дайын |  | |
 | `exportSend` | Отправить | Жіберу |  | |
+| `exportWait` | Подождите… | Күте тұрыңыз… |  | |
 | `exportColumn` tag | Бирка | Сырға |  | |
 | `exportColumn` species | Вид | Түрі |  | |
 | `exportColumn` sex | Пол | Жынысы |  | |

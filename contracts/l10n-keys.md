@@ -193,6 +193,7 @@
 | `settingsExportTitle`, `settingsExport`, `settingsExportCsv` | | Таблица для Excel | |
 | `exportColumn` | `column` select | Названия колонок таблицы | |
 | `exportYes` | | В колонке «Дата примерная» | |
+| `exportWait` | | На кнопке, пока файл собирается или копия восстанавливается | |
 | `exportReady`, `exportSend` | | Второе нажатие, если файл собирался долго | |
 | `settingsRecoveryKey`, `settingsRecoveryKeyHint` | | Ключ восстановления | |
 | `settingsRecoveryKeyReplaces`, `settingsRecoveryKeyCreate`, `settingsRecoveryKeyOnce` | | Новый ключ | |
