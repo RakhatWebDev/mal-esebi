@@ -4,6 +4,7 @@ import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:app/start.dart';
+import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../sync/fake_connectivity.dart';
 import '../ui/pump_app.dart';
 
 /// A phone with the whole app, its own records and its own account on the
@@ -40,6 +42,7 @@ class Phone {
     usePhone(tester);
     await tester.pumpWidget(const SizedBox());
     SharedPreferencesAsyncPlatform.instance = _preferences;
+    ConnectivityPlatform.instance = FakeConnectivity();
     await start(() => _db, connect: () async => auth);
     await tester.pumpAndSettle();
   }

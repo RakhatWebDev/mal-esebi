@@ -1,14 +1,17 @@
 import 'dart:io';
 
+import 'package:app/data/local/local_farm.dart';
 import 'package:app/data/local/open_database.dart';
 import 'package:app/data/providers.dart';
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
+import 'package:app/domain/models/models.dart';
 import 'package:app/start.dart';
 import 'package:app/ui/common/animal_row.dart';
 import 'package:app/ui/common/farm_data.dart';
 import 'package:app/ui/today/today_screen.dart';
-import 'package:drift/drift.dart' show LazyDatabase, driftRuntimeOptions;
+import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
+import 'package:drift/drift.dart' show LazyDatabase, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
+import 'sync/fake_connectivity.dart';
+import 'sync/test_client.dart';
 import 'ui/form_actions.dart';
 import 'ui/pump_app.dart';
 
@@ -27,14 +33,20 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    ConnectivityPlatform.instance = FakeConnectivity();
   });
 
+  /// [server] is null in an app that was built without a server.
   Future<void> startApp(
     WidgetTester tester,
-    AppDatabase Function() openDatabase,
-  ) async {
+    AppDatabase Function() openDatabase, {
+    SupabaseClient? server,
+  }) async {
     usePhone(tester);
-    await start(openDatabase);
+    await start(
+      openDatabase,
+      connect: () async => server == null ? null : AuthClient(server),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -92,22 +104,69 @@ void main() {
     tester,
   ) async {
     final db = AppDatabase(NativeDatabase.memory());
-    Future<void> startWithServer() async {
-      usePhone(tester);
-      await start(() => db, connect: () async => _Server());
-      await tester.pumpAndSettle();
-    }
+    final server = testClient((_) => fail('Nothing to ask the server'));
 
-    await startWithServer();
+    await startApp(tester, () => db, server: server);
     expect(find.text(l10n.startTitle), findsOneWidget);
     await pressText(tester, l10n.startLater);
     expect(find.byType(TodayScreen), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
+    await leaveApp(tester);
 
-    await startWithServer();
+    await startApp(tester, () => db, server: server);
     expect(find.byType(TodayScreen), findsOneWidget);
     await leaveApp(tester);
+  });
+
+  testWidgets('shows the animals of other phones and stops with the app', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await LocalFarm.open(db, farmName: 'Ақжол');
+    await db
+        .update(db.syncStates)
+        .write(const SyncStatesCompanion(userId: Value('user')));
+    final farm = await db.select(db.farms).getSingle();
+    final cow = Animal(
+      id: newId(),
+      farmId: farm.id,
+      tag: '0412',
+      species: Species.cattle,
+      sex: Sex.female,
+      updatedAt: DateTime.utc(2026, 12, 25),
+    );
+    var requests = 0;
+    final server = testClient((_) {
+      requests++;
+      return jsonResponse(
+        PullResponse(
+          serverSeq: 1,
+          hasMore: false,
+          farm: farm,
+          members: const [],
+          animals: [cow],
+          weighings: const [],
+          photos: const [],
+        ).toJson(),
+      );
+    });
+    await restoreSession(server);
+
+    await startApp(tester, () => db, server: server);
+    await openTab(tester, l10n.tabHerd);
+    for (var i = 0; i < 100 && find.text('0412').evaluate().isEmpty; i++) {
+      // The library reads the answer in an isolate, not in the fake time.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(AnimalRow), findsOneWidget);
+    expect(find.text(l10n.syncSaved), findsOneWidget);
+    expect(requests, 1);
+
+    await leaveApp(tester);
+    await tester.pump(const Duration(minutes: 10));
+    expect(requests, 1);
   });
 
   testWidgets('works on its own when the server cannot be set up', (
@@ -155,12 +214,6 @@ void main() {
     expect(find.text(l10n.emptyTitle), findsOneWidget);
     await leaveApp(tester);
   });
-}
-
-/// Nothing in these tests asks it.
-class _Server implements AuthClient {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 base class _BlockedPreferences extends InMemorySharedPreferencesAsync {
