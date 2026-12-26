@@ -1,6 +1,6 @@
 SUPABASE_VERSION = 3.8.0
 
-.PHONY: setup gen lint test test-db build-web run-web
+.PHONY: setup gen lint test test-db build-web test-web run-web
 
 setup:
 	cd app && flutter pub get
@@ -28,6 +28,11 @@ test-db:
 # Engine files are bundled so the app does not depend on Google servers.
 build-web:
 	cd app && flutter build web --release --no-web-resources-cdn
+	cd app && dart run tool/offline_files.dart build/web
+
+# Opens the web build in Chrome, also without a network.
+test-web:
+	cd app/test_web && npm ci --silent && npm test
 
 run-web:
 	cd app && flutter run -d chrome --no-web-resources-cdn
