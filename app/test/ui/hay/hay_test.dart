@@ -426,6 +426,8 @@ void main() {
       tester,
     ) async {
       await openField(tester, bales, baleKg: 400, textScale: 2);
+      tester.testTextInput.enterText('7');
+      await tester.pumpAndSettle();
       final typed = tester.getRect(field(bales));
       expect(typed.top, greaterThanOrEqualTo(0));
       expect(typed.bottom, lessThanOrEqualTo(left));

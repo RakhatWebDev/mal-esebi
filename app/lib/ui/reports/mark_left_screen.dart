@@ -16,6 +16,7 @@ import '../animal/parents_form.dart';
 import '../animal/saving.dart';
 import '../animal/show_field.dart';
 import '../animal/tag_field.dart';
+import '../common/above_keyboard.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
 import '../common/app_card.dart';
@@ -36,12 +37,10 @@ class MarkLeftScreen extends ConsumerStatefulWidget {
   ConsumerState<MarkLeftScreen> createState() => _MarkLeftScreenState();
 }
 
-class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
-    with WidgetsBindingObserver, Saving {
+class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen> with Saving {
   final _form = LeaveForm();
   final _number = TextEditingController();
   final _numberFocus = FocusNode();
-  final _saveButton = GlobalKey();
   late final _focuses = [_numberFocus, _form.kgFocus, _form.priceFocus];
 
   /// What the numbers are typed for now, to notice when it is changed.
@@ -59,16 +58,11 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _form.addListener(_onForm);
-    for (final focus in _focuses) {
-      focus.addListener(_showNext);
-    }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _form.dispose();
     _number.dispose();
     _numberFocus.dispose();
@@ -92,29 +86,6 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
     if (appOpensKeyboard || _focuses.any((focus) => focus.hasFocus)) {
       field.requestFocus();
     }
-  }
-
-  /// Called while the keyboard opens.
-  @override
-  void didChangeMetrics() => _showNext();
-
-  /// Scrolls what is pressed next above the keyboard: the number keyboard of an
-  /// iPhone has no key for that. After the number of the animal it is the field
-  /// for the weight: on a small phone the button would push the number itself
-  /// out of sight.
-  void _showNext() {
-    if (!_focuses.any((focus) => focus.hasFocus)) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_focuses.any((focus) => focus.hasFocus)) return;
-      // Then one of them is pressed.
-      if (_find(ref.read).herd.length > 1) return;
-      final next = _numberFocus.hasFocus && _form.asksForKg
-          ? _form.kgFocus.context
-          : _saveButton.currentContext;
-      final box = next?.findRenderObject();
-      // With some room, so that a thumb does not hit the keyboard instead.
-      box?.showOnScreen(rect: box.paintBounds.inflate(16));
-    });
   }
 
   CalendarDate _date(CalendarDate today) => _form.date ?? today;
@@ -367,8 +338,6 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
           });
           // The message about the last one lies over the button.
           hideToast(context);
-          // The text under the field moves the next ones down.
-          _showNext();
         },
         onSubmitted: () => _afterNumber(animal),
         trailing: ScanButton(onPressed: _scan),
@@ -387,10 +356,12 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
           form: _form,
           onSubmitted: () => save(() => _mark(animal)),
         ),
-      FilledButton(
-        key: _saveButton,
-        onPressed: () => save(() => _mark(animal)),
-        child: Text(l10n.leaveSubmit, textAlign: TextAlign.center),
+      AboveKeyboard(
+        fields: _focuses,
+        child: FilledButton(
+          onPressed: () => save(() => _mark(animal)),
+          child: Text(l10n.leaveSubmit, textAlign: TextAlign.center),
+        ),
       ),
     ];
   }

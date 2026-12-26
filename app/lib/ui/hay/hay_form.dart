@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../animal/choice.dart';
 import '../animal/date_field.dart';
 import '../animal/saving.dart';
+import '../common/above_keyboard.dart';
 import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/number_field.dart';
@@ -36,8 +37,7 @@ class HayForm extends ConsumerStatefulWidget {
   ConsumerState<HayForm> createState() => _HayFormState();
 }
 
-class _HayFormState extends ConsumerState<HayForm>
-    with WidgetsBindingObserver, Saving {
+class _HayFormState extends ConsumerState<HayForm> with Saving {
   /// More than any farm has, and still fits the column on the server.
   static const _maxStockT = 99999.0;
   static const _maxBaleKg = 2000;
@@ -51,7 +51,6 @@ class _HayFormState extends ConsumerState<HayForm>
   // in the stock again.
   final _days = _Draft(min: 1, max: 366);
   late final _drafts = [_tonnes, _bales, _baleKg, _days];
-  final _saveButton = GlobalKey();
   late bool _inBales;
   bool _isUnitChosen = false;
   CalendarDate? _feedingFrom;
@@ -61,10 +60,6 @@ class _HayFormState extends ConsumerState<HayForm>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    for (final draft in _drafts) {
-      draft.focus.addListener(_showSaveButton);
-    }
     _showSaved();
   }
 
@@ -99,27 +94,11 @@ class _HayFormState extends ConsumerState<HayForm>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     for (final draft in _drafts) {
       draft.text.dispose();
       draft.focus.dispose();
     }
     super.dispose();
-  }
-
-  /// Called while the keyboard opens.
-  @override
-  void didChangeMetrics() => _showSaveButton();
-
-  /// Scrolls the button above the keyboard while a number is typed: the ✓ on
-  /// the number keyboard of an iPhone closes it and saves nothing.
-  void _showSaveButton() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_drafts.any((draft) => draft.focus.hasFocus)) return;
-      final button = _saveButton.currentContext?.findRenderObject();
-      // With some room, so that a thumb does not hit the keyboard instead.
-      button?.showOnScreen(rect: button.paintBounds.inflate(12));
-    });
   }
 
   /// The weight in the field, null when it is not a possible one.
@@ -239,10 +218,12 @@ class _HayFormState extends ConsumerState<HayForm>
             ),
             _field(l10n.fieldDaysOnHay, _days),
           ),
-          FilledButton(
-            key: _saveButton,
-            onPressed: () => save(_save),
-            child: Text(l10n.save),
+          AboveKeyboard(
+            fields: [for (final draft in _drafts) draft.focus],
+            child: FilledButton(
+              onPressed: () => save(_save),
+              child: Text(l10n.save),
+            ),
           ),
         ],
       ),

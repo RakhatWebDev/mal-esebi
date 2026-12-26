@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../animal/dates.dart';
 import '../animal/saving.dart';
 import '../animal/show_field.dart';
+import '../common/above_keyboard.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
 import '../common/app_card.dart';
@@ -39,13 +40,11 @@ class WeighForm extends ConsumerStatefulWidget {
   ConsumerState<WeighForm> createState() => _WeighFormState();
 }
 
-class _WeighFormState extends ConsumerState<WeighForm>
-    with WidgetsBindingObserver, Saving {
+class _WeighFormState extends ConsumerState<WeighForm> with Saving {
   final _tag = TextEditingController();
   final _kg = TextEditingController();
   final _tagFocus = FocusNode();
   final _kgFocus = FocusNode();
-  final _saveButton = GlobalKey();
 
   /// Null is today, also after midnight.
   CalendarDate? _date;
@@ -55,36 +54,12 @@ class _WeighFormState extends ConsumerState<WeighForm>
   bool _checkKg = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _kgFocus.addListener(_showSaveButton);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _tag.dispose();
     _kg.dispose();
     _tagFocus.dispose();
     _kgFocus.dispose();
     super.dispose();
-  }
-
-  /// Called while the keyboard opens.
-  @override
-  void didChangeMetrics() => _showSaveButton();
-
-  /// Scrolls the button above the keyboard while the weight is typed: the
-  /// number keyboard of an iPhone has no key that would save.
-  void _showSaveButton() {
-    if (!_kgFocus.hasFocus) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final button = _saveButton.currentContext?.findRenderObject();
-      if (button == null || !_kgFocus.hasFocus) return;
-      // With some room, so that a thumb does not hit the keyboard instead.
-      button.showOnScreen(rect: button.paintBounds.inflate(12));
-    });
   }
 
   String get _typedTag => _tag.text.trim();
@@ -308,10 +283,12 @@ class _WeighFormState extends ConsumerState<WeighForm>
               isToday: _date == null,
               onPressed: _chooseDate,
             ),
-            FilledButton(
-              key: _saveButton,
-              onPressed: () => save(_weighOnScales),
-              child: Text(l10n.weighSave, textAlign: TextAlign.center),
+            AboveKeyboard(
+              fields: [_kgFocus],
+              child: FilledButton(
+                onPressed: () => save(_weighOnScales),
+                child: Text(l10n.weighSave, textAlign: TextAlign.center),
+              ),
             ),
             if (byPhoto == true && !isSheep)
               OutlinedButton.icon(

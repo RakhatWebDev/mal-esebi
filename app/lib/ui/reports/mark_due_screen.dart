@@ -14,6 +14,7 @@ import '../animal/parents_form.dart';
 import '../animal/saving.dart';
 import '../animal/show_field.dart';
 import '../animal/tag_field.dart';
+import '../common/above_keyboard.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
 import '../common/app_card.dart';
@@ -33,11 +34,9 @@ class MarkDueScreen extends ConsumerStatefulWidget {
   ConsumerState<MarkDueScreen> createState() => _MarkDueScreenState();
 }
 
-class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
-    with WidgetsBindingObserver, Saving {
+class _MarkDueScreenState extends ConsumerState<MarkDueScreen> with Saving {
   final _number = TextEditingController();
   final _numberFocus = FocusNode();
-  final _saveButton = GlobalKey();
   CalendarDate? _month;
 
   /// Shows that the number is wrong after a try to save it.
@@ -47,36 +46,10 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
   final _marked = <String>[];
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _numberFocus.addListener(_showSaveButton);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _number.dispose();
     _numberFocus.dispose();
     super.dispose();
-  }
-
-  /// Called while the keyboard opens.
-  @override
-  void didChangeMetrics() => _showSaveButton();
-
-  /// Scrolls the button above the keyboard: the number keyboard of an iPhone has
-  /// no key that would save.
-  void _showSaveButton() {
-    if (!_numberFocus.hasFocus) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final button = _saveButton.currentContext?.findRenderObject();
-      if (button == null || !_numberFocus.hasFocus) return;
-      // Then one of them is pressed, not the button.
-      if (_find(ref.read(herdProvider).value ?? const []).length > 1) return;
-      // With some room, so that a thumb does not hit the keyboard instead.
-      button.showOnScreen(rect: button.paintBounds.inflate(12));
-    });
   }
 
   /// The females that the typed number can mean. When there are only males, one
@@ -193,21 +166,21 @@ class _MarkDueScreenState extends ConsumerState<MarkDueScreen>
                       setState(() => _checked = false);
                       // The message about the last one lies over the button.
                       hideToast(context);
-                      // The text under the field moves it down.
-                      _showSaveButton();
                     },
                     onSubmitted: () => save(() => _mark(found.singleOrNull)),
                   ),
                   if (found.length > 1)
                     for (final animal in found)
                       _Row(animal, onTap: () => save(() => _mark(animal))),
-                  FilledButton(
-                    key: _saveButton,
-                    // The hint says that it is a bull.
-                    onPressed: found.singleOrNull?.sex == Sex.male
-                        ? null
-                        : () => save(() => _mark(found.singleOrNull)),
-                    child: Text(l10n.save),
+                  AboveKeyboard(
+                    fields: [_numberFocus],
+                    child: FilledButton(
+                      // The hint says that it is a bull.
+                      onPressed: found.singleOrNull?.sex == Sex.male
+                          ? null
+                          : () => save(() => _mark(found.singleOrNull)),
+                      child: Text(l10n.save),
+                    ),
                   ),
                 ],
               ),

@@ -7,6 +7,7 @@ import '../../data/repositories/weighing_repository.dart';
 import '../../domain/age.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/above_keyboard.dart';
 import '../common/app_card.dart';
 import '../common/clock.dart';
 import '../common/number_field.dart';
@@ -70,9 +71,12 @@ class _WeightFormState extends ConsumerState<WeightForm> with Saving {
             first: CalendarDate(last.year - maxAgeYears, 1, 1),
             onChanged: (date) => setState(() => _date = date),
           ),
-          FilledButton(
-            onPressed: () => save(_add),
-            child: Text(l10n.weighSave),
+          AboveKeyboard(
+            fields: [_kgFocus],
+            child: FilledButton(
+              onPressed: () => save(_add),
+              child: Text(l10n.weighSave),
+            ),
           ),
         ],
       ),

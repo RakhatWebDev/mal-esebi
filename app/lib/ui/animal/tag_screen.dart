@@ -6,6 +6,7 @@ import '../../data/repositories/animal_repository.dart';
 import '../../domain/inzh.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/above_keyboard.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../common/toast.dart';
@@ -110,9 +111,12 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
                     onChanged: (date) => setState(() => _registered = date),
                     onCleared: () => setState(() => _registered = null),
                   ),
-                FilledButton(
-                  onPressed: () => save(() => _setTag(animals)),
-                  child: Text(l10n.save),
+                AboveKeyboard(
+                  fields: [_tagFocus, _inzhFocus],
+                  child: FilledButton(
+                    onPressed: () => save(() => _setTag(animals)),
+                    child: Text(l10n.save),
+                  ),
                 ),
               ],
             ),
