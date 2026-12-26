@@ -1,4 +1,5 @@
 import 'package:app/data/fakes/fake_farm.dart';
+import 'package:app/ui/shell/iphone_browser.dart';
 import 'package:app/ui/shell/start_problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,26 @@ void main() {
         '$phone, a herd',
         (tester) async => check(tester, await sampleFarm()),
       );
+      for (final (name, herd) in [
+        ('no animals', () async => null),
+        ('a herd', sampleFarm),
+      ]) {
+        testWidgets('$phone, $name in the browser of an iPhone', (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          await pumpApp(
+            tester,
+            language: language,
+            size: size,
+            textScale: textScale,
+            farm: await herd(),
+            overrides: [inIphoneBrowserProvider.overrideWithValue(true)],
+          );
+          await _expectReadable(tester);
+          semantics.dispose();
+        });
+      }
       for (final (name, problem) in [
         ('no storage', const StartProblem.noStorage()),
         ('a slow database', StartProblem.slow(onRetry: () {})),
