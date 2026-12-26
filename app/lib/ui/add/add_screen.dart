@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
+import '../../domain/inzh.dart';
 import '../../domain/models/models.dart';
 import '../../domain/tagging.dart';
 import '../../domain/tags.dart';
@@ -25,6 +26,9 @@ import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/toast.dart';
 import '../herd/herd_view.dart';
+import '../scan/new_number.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 
@@ -76,7 +80,11 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     // animations, so this is how it learns that it was opened.
     final isOpen = TickerMode.valuesOf(context).enabled;
     if (isOpen && !_isOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _startTyping());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final scanned = ref.read(newNumberProvider.notifier).take();
+        scanned == null ? _startTyping() : _fillNumber(scanned);
+      });
     } else if (!isOpen && _isOpen) {
       // Otherwise the keyboard would stay over the next section, and here it
       // would not open again. Not after the frame: by then the next section can
@@ -114,6 +122,38 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     _age.dispose();
     super.dispose();
   }
+
+  Future<void> _scan() async {
+    final number = await scanForNumber(context);
+    if (number != null && mounted) _fillNumber(number);
+  }
+
+  void _fillNumber(String number) {
+    // The scanned tag is on the animal already.
+    if (_noTag) _setNoTag(false);
+    final inzh = _text[_Field.inzh]!;
+    fillNumber(number, tag: _text[_Field.tag]!, inzh: inzh);
+    if (inzhParts(number)?.species case final species?) {
+      _chosenSpecies = species;
+    }
+    _followMother();
+    final wrongInzh = _inzhError(readInzh(inzh));
+    setState(() {
+      _errors.remove(_Field.tag);
+      wrongInzh == null
+          ? _errors.remove(_Field.inzh)
+          : _errors[_Field.inzh] = wrongInzh;
+    });
+    if (wrongInzh != null) showField(_focus[_Field.inzh]!);
+  }
+
+  FieldError? _inzhError(String? inzh) => inzhError(
+    inzh,
+    animals: [
+      ...?ref.read(herdProvider).value,
+      ...?ref.read(leftHerdProvider).value,
+    ],
+  );
 
   void _setNoTag(bool noTag) {
     setState(() => _noTag = noTag);
@@ -231,6 +271,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       keyboardType: _noTag ? TextInputType.datetime : TextInputType.number,
       error: _errors[_Field.tag]?.call(l10n),
       onChanged: () => _typed(_Field.tag),
+      trailing: ScanButton(onPressed: _scan),
     ),
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
@@ -317,13 +358,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     final inzh = _noTag ? null : readInzh(_text[_Field.inzh]!);
     final birth = _check({
       if (tag.isEmpty) _Field.tag: (l10n) => l10n.errorTagEmpty,
-      _Field.inzh: ?inzhError(
-        inzh,
-        animals: [
-          ...?ref.read(herdProvider).value,
-          ...?ref.read(leftHerdProvider).value,
-        ],
-      ),
+      _Field.inzh: ?_inzhError(inzh),
       if (weight.isNotEmpty && !(kg != null && kg > 0 && kg < Weighing.maxKg))
         _Field.weight: (l10n) => l10n.errorKg,
     });

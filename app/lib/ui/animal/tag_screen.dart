@@ -8,6 +8,9 @@ import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../common/toast.dart';
+import '../scan/new_number.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import 'date_field.dart';
 import 'dates.dart';
@@ -40,6 +43,9 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   /// The vet enters an animal into the register when its first tag is put on.
   late final bool _isFirst = widget.animal.tagTemp;
   late CalendarDate? _registered = ref.read(todayProvider);
+
+  /// Once given, it stays with the animal whatever its tag is.
+  bool get _asksInzh => widget.animal.inzh == null;
 
   @override
   void dispose() {
@@ -79,9 +85,9 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
                   focusNode: _tagFocus,
                   error: _tagError?.call(l10n),
                   onChanged: () => setState(() => _tagError = null),
+                  trailing: ScanButton(onPressed: () => _scan(animals)),
                 ),
-                // Once given, it stays with the animal whatever its tag is.
-                if (widget.animal.inzh == null)
+                if (_asksInzh)
                   InzhField(
                     controller: _inzh,
                     focusNode: _inzhFocus,
@@ -112,6 +118,21 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
         ],
       ),
     );
+  }
+
+  /// [animals] are all that can have the same number already.
+  Future<void> _scan(List<HerdEntry> animals) async {
+    final number = await scanForNumber(context);
+    if (number == null || !mounted) return;
+    fillNumber(number, tag: _tag, inzh: _asksInzh ? _inzh : null);
+    setState(() {
+      _tagError = null;
+      _inzhError = inzhError(
+        readInzh(_inzh),
+        id: widget.animal.id,
+        animals: animals,
+      );
+    });
   }
 
   /// [animals] are all that can have the same number already.

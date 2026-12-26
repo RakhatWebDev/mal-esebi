@@ -22,6 +22,8 @@ import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/theme.dart';
 import '../common/toast.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/router.dart';
 
 final _lidarSupportedProvider = FutureProvider<bool>(
@@ -115,6 +117,16 @@ class _WeighFormState extends ConsumerState<WeighForm>
   /// The one animal to weigh. Null when the tag has to be corrected first.
   HerdEntry? _animal() =>
       _found(ref.read(herdProvider).requireValue).singleOrNull;
+
+  Future<void> _scan() async {
+    final animal = await scanForAnimal(context);
+    if (animal == null || !mounted) return;
+    setState(() {
+      _tag.text = animal.tag;
+      _checkTag = false;
+    });
+    _moveTo(_kgFocus);
+  }
 
   void _askForTag() {
     setState(() => _checkTag = true);
@@ -253,6 +265,7 @@ class _WeighFormState extends ConsumerState<WeighForm>
           children: [
             LabeledField(
               label: l10n.fieldTag,
+              trailing: ScanButton(onPressed: _scan),
               child: TextField(
                 controller: _tag,
                 focusNode: _tagFocus,

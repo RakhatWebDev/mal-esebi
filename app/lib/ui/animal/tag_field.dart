@@ -15,6 +15,7 @@ class TagField extends StatelessWidget {
     this.keyboardType = TextInputType.number,
     this.onChanged,
     this.onSubmitted,
+    this.trailing,
   });
 
   final String label;
@@ -31,9 +32,13 @@ class TagField extends StatelessWidget {
   /// With it, the key of the keyboard does not close it.
   final VoidCallback? onSubmitted;
 
+  /// See [LabeledField.trailing].
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) => LabeledField(
     label: label,
+    trailing: trailing,
     child: TextField(
       controller: controller,
       focusNode: focusNode,

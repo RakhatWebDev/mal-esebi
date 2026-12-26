@@ -12,6 +12,8 @@ import '../common/clock.dart';
 import '../common/empty_herd.dart';
 import '../common/farm_data.dart';
 import '../common/labeled_field.dart';
+import '../scan/scan_button.dart';
+import '../scan/scan_screen.dart';
 import '../shell/app_page.dart';
 import '../shell/router.dart';
 import 'herd_filters.dart';
@@ -88,6 +90,11 @@ class _SearchState extends ConsumerState<_Search> {
     super.dispose();
   }
 
+  Future<void> _scan() async {
+    final animal = await scanForAnimal(context);
+    if (animal != null && mounted) context.go(Routes.animal(animal.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -101,6 +108,7 @@ class _SearchState extends ConsumerState<_Search> {
       children: [
         LabeledField(
           label: l10n.herdSearch,
+          trailing: ScanButton(onPressed: _scan),
           child: TextField(
             controller: _text,
             // Tags are numbers; letters can still be pasted.
@@ -115,10 +123,15 @@ class _SearchState extends ConsumerState<_Search> {
         ),
         // Not inside the field: a screen reader reads that as one thing.
         if (hasText)
-          IconButton(
-            tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
-            onPressed: () => view.search(''),
-            icon: const Icon(Icons.close),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              end: LabeledField.trailingWidth,
+            ),
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+              onPressed: () => view.search(''),
+              icon: const Icon(Icons.close),
+            ),
           ),
       ],
     );

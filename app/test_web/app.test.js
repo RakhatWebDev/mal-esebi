@@ -12,13 +12,19 @@ const app = path.join(__dirname, '..');
 const texts = JSON.parse(fs.readFileSync(path.join(app, 'lib/l10n/app_ru.arb')));
 
 /** Opens the app in a browser of its own. Needs a build: `make build-web`. */
-async function start(t) {
+async function start(t, chromeOptions = []) {
   const site = new Site(path.join(app, 'build/web'));
   await site.start();
   t.after(() => site.stop());
-  const browser = await chromium.launch({channel: 'chrome'});
+  const browser = await chromium.launch({channel: 'chrome', args: chromeOptions});
   t.after(() => browser.close());
   const context = await browser.newContext({locale: 'ru-RU', viewport: {width: 393, height: 852}});
+  /** What was asked from other sites. */
+  const elsewhere = [];
+  context.on('request', (request) => {
+    const url = request.url();
+    if (url.startsWith('http') && !url.startsWith(site.url)) elsewhere.push(url);
+  });
 
   /** `before` runs in the page first, every time it is loaded. */
   const open = async (before) => {
@@ -28,7 +34,7 @@ async function start(t) {
     await showButtons(page);
     return page;
   };
-  return {site, context, open};
+  return {site, elsewhere, open};
 }
 
 /** Flutter draws on a canvas, its buttons are in the page for screen readers. */
@@ -41,13 +47,7 @@ async function addExamples(page) {
 }
 
 test('the herd is there without a network', async (t) => {
-  const {site, context, open} = await start(t);
-  const elsewhere = [];
-  context.on('request', (request) => {
-    const url = request.url();
-    if (url.startsWith('http') && !url.startsWith(site.url)) elsewhere.push(url);
-  });
-
+  const {site, elsewhere, open} = await start(t);
   let page = await open();
   await addExamples(page);
   assert.equal(await page.evaluate(() => crossOriginIsolated), true);
@@ -58,6 +58,42 @@ test('the herd is there without a network', async (t) => {
   page = await open();
   await button(page, texts.todayExamplesDelete).waitFor();
   assert.deepEqual(elsewhere, [], 'the app does not need other sites');
+});
+
+test('a tag is scanned without a network', async (t) => {
+  // A drawing of a tag, no animal has this number.
+  const tag = {inzh: 'KZL112345678', number: '12345678'};
+  const {site, elsewhere, open} = await start(t, [
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    `--use-file-for-fake-video-capture=${path.join(__dirname, 'tag.mjpeg')}`,
+  ]);
+  let page = await open();
+  await addExamples(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.close();
+  await site.stop();
+
+  page = await open(() => {
+    const start = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (wanted) {
+      window.camera = await start.call(this, wanted);
+      return window.camera;
+    };
+  });
+  const cameraState = () => page.evaluate(() => camera.getVideoTracks()[0].readyState);
+  await button(page, texts.tabHerd).click();
+  await button(page, texts.scanTitle).click();
+  await page.getByText(texts.scanNotFound).first().waitFor();
+  assert.equal(await cameraState(), 'live');
+  await button(page, texts.emptyAddOne).click();
+  for (const [name, text] of [[texts.fieldTag, tag.number], [texts.fieldInzh, tag.inzh]]) {
+    // The page has the text of a field only while the cursor is in it.
+    await page.getByLabel(name, {exact: true}).click();
+    await page.waitForFunction((text) => document.activeElement.value === text, text);
+  }
+  await page.waitForFunction(() => camera.getVideoTracks()[0].readyState === 'ended');
+  assert.deepEqual(elsewhere, [], 'the scanner does not need other sites');
 });
 
 // The worker of the database can see the herd, and a browser may fail to start
