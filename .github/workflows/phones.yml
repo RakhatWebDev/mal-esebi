@@ -1,0 +1,53 @@
+# Temporary: which build does not open in Safari of an iPhone.
+name: Phones
+on:
+  push:
+    branches: [claude/project-thread-67mz2m]
+permissions:
+  contents: read
+jobs:
+  web:
+    if: contains(github.event.head_commit.message, 'iPhone')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Build
+        run: |
+          git clone -q --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/builds"
+          for build in mine:HEAD main:origin/main old:8de14b12e3657d4311caf41875fb3069082ceb59; do
+            git worktree add -f "$RUNNER_TEMP/${build%%:*}" "${build#*:}" -q --detach
+            (cd "$RUNNER_TEMP/${build%%:*}" && git log --oneline -1 && (cd app && flutter pub get) | tail -1 && make gen | tail -1 && make build-web | tail -1)
+            cp -r "$RUNNER_TEMP/${build%%:*}/app/build/web" "$RUNNER_TEMP/builds/${build%%:*}"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: builds
+          path: ${{ runner.temp }}/builds
+          include-hidden-files: true
+  safari:
+    needs: web
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" | tail -1
+      - uses: actions/download-artifact@v7
+        with:
+          name: builds
+          path: builds
+      - name: Check in Safari
+        run: |
+          sudo safaridriver --enable
+          safaridriver -p 4444 > driver.log 2>&1 &
+          sleep 2
+          python3 check/open.py "$UDID" mine main old
