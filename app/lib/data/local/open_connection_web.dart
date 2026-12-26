@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -7,15 +8,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web/web.dart';
 
 import 'browser_storage.dart';
+import 'herd_link_web.dart';
+import 'herd_program_web.dart';
 import 'persistent_storage.dart';
 
 const _openedKey = 'herd_opened';
 
+final _program = HerdProgram();
+
 /// `web/sqlite3.wasm` and `web/drift_worker.js` come from the releases of the
 /// sqlite3 and drift packages, see `test/data/local/web_files_test.dart`.
-QueryExecutor openConnection() => DatabaseConnection.delayed(Future(_open));
+QueryExecutor openConnection() => DatabaseConnection.delayed(
+  Future(() async {
+    final (connection, link) = await _open();
+    return connection.withExecutor(_Herd(connection.executor, link));
+  }),
+);
 
-Future<DatabaseConnection> _open() async {
+/// Opens the herd with a new worker.
+Future<(DatabaseConnection, HerdLink)> _open() async {
   await _untilSeen();
 
   // Drift asks a shared worker first and waits for its answer without an end.
@@ -23,27 +34,32 @@ Future<DatabaseConnection> _open() async {
   globalContext.delete('SharedWorker'.toJS);
 
   final preferences = SharedPreferencesAsync();
-  final (probe, storage) = await findStorage(
-    () => WasmDatabase.probe(
-      sqlite3Uri: Uri.parse('sqlite3.wasm'),
-      driftWorkerUri: Uri.parse('drift_worker.js'),
-      databaseName: databaseName,
-    ),
-    openedBefore: await preferences
-        .getBool(_openedKey)
-        .then((opened) => opened ?? false)
-        // A browser that blocks storage throws here.
-        .catchError((_) => false),
-  );
-  final connection = await probe.open(storage, databaseName);
+  final openedBefore = await preferences
+      .getBool(_openedKey)
+      .then((opened) => opened ?? false)
+      // A browser that blocks storage throws here.
+      .catchError((_) => false);
+  final link = HerdLink(_program.take());
+  final connection = await link.keep(() async {
+    final (probe, storage) = await findStorage(
+      () => WasmDatabase.probe(
+        sqlite3Uri: Uri.parse(link.program.sqlite3),
+        driftWorkerUri: Uri.parse(link.program.worker),
+        databaseName: databaseName,
+      ),
+      openedBefore: openedBefore,
+    );
+    if (storage.storageApi == WebStorageApi.opfs) await link.watchFiles();
+    return probe.open(storage, databaseName);
+  });
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
-  return connection.withExecutor(
-    connection.executor
-        .interceptWith(_EndsFailedTransactions())
-        // Not sticky, so that a transaction never waits: whoever has saved a
-        // weight may lock the phone at once.
-        .interceptWith(_ReadWhenSeen(), sticky: false),
+  _program.copy().ignore();
+  return (
+    connection.withExecutor(
+      connection.executor.interceptWith(_EndsFailedTransactions()),
+    ),
+    link,
   );
 }
 
@@ -70,32 +86,105 @@ class _EndsFailedTransactions extends QueryInterceptor {
   }
 }
 
-/// Keeps a tab that nobody sees away from the herd.
+/// The herd while the app is open.
 ///
 /// One tab at a time may use the files, and the others wait for its lock. iOS
 /// puts a hidden tab to sleep, and if that tab has the lock, nothing is read or
-/// saved in the others until somebody opens it again. Without this a hidden tab
-/// would read the herd after every change in another one.
-class _ReadWhenSeen extends QueryInterceptor {
-  bool _isOpen = false;
+/// saved in the others until somebody opens it again. So a tab that nobody sees
+/// does not read, it would do that after every change in another one. Saving
+/// never waits: whoever has saved a weight may lock the phone at once.
+///
+/// When the link to the herd is lost, the herd is opened again, and what a person
+/// has typed stays on the screen.
+class _Herd extends QueryExecutor {
+  _Herd(this._executor, this._link) {
+    // Whoever still waits for an answer has to know that it will not come.
+    _visibilityChange.forTarget(document).listen((_) {
+      if (!document.hidden) ensureOpen(_user).ignore();
+    });
+  }
 
-  /// Drift asks for this before everything it does, and takes the lock again
-  /// even if the database is open.
+  QueryExecutor _executor;
+  HerdLink _link;
+  bool _isOpen = false;
+  Future<void>? _checking;
+  late QueryExecutorUser _user;
+
   @override
-  Future<bool> ensureOpen(
-    QueryExecutor executor,
-    QueryExecutorUser user,
-  ) async => _isOpen = _isOpen || await executor.ensureOpen(user);
+  SqlDialect get dialect => _executor.dialect;
+
+  /// Drift asks for this before everything it does. The executor would take the
+  /// lock every time, even if the database is open.
+  @override
+  Future<bool> ensureOpen(QueryExecutorUser user) async {
+    _user = user;
+    // Drift cancels a reading that is out of date, by its zone. Others may wait
+    // for the same check, so it runs outside of that zone.
+    await (_checking ??= Zone.root
+        .run(_check)
+        .whenComplete(() => _checking = null));
+    return true;
+  }
+
+  Future<void> _check() async {
+    if (await _link.isLost) {
+      _link.close();
+      // Everybody who waits for an answer gets an error.
+      _executor.close().ignore();
+      final (connection, link) = await _open();
+      _executor = connection.executor;
+      _link = link;
+      _isOpen = false;
+    }
+    try {
+      _isOpen = _isOpen || await _executor.ensureOpen(_user);
+    } catch (_) {
+      // The worker would say the same for ever, so the next try gets another one.
+      _link.close();
+      rethrow;
+    }
+  }
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
-    QueryExecutor executor,
     String statement,
     List<Object?> args,
   ) async {
-    await _untilSeen();
-    return executor.runSelect(statement, args);
+    if (document.hidden) {
+      await _untilSeen();
+      await ensureOpen(_user);
+    }
+    return _executor.runSelect(statement, args);
   }
+
+  @override
+  Future<int> runInsert(String statement, List<Object?> args) =>
+      _executor.runInsert(statement, args);
+
+  @override
+  Future<int> runUpdate(String statement, List<Object?> args) =>
+      _executor.runUpdate(statement, args);
+
+  @override
+  Future<int> runDelete(String statement, List<Object?> args) =>
+      _executor.runDelete(statement, args);
+
+  @override
+  Future<void> runCustom(String statement, [List<Object?>? args]) =>
+      _executor.runCustom(statement, args);
+
+  @override
+  Future<void> runBatched(BatchedStatements statements) =>
+      _executor.runBatched(statements);
+
+  @override
+  TransactionExecutor beginTransaction() => _executor.beginTransaction();
+
+  @override
+  QueryExecutor beginExclusive() => _executor.beginExclusive();
+
+  @override
+  Future<void> close() => _executor.close();
 }
 
 // `document.onVisibilityChange` listens to the name from before the standard.

@@ -240,6 +240,219 @@ test('saving goes on in a hidden tab', async (t) => {
   await allExamples(await open()).waitFor();
 });
 
+/**
+ * When an iPhone is short of memory, it stops the process that opens files for the
+ * page and passes messages through its channels. Nothing that the page has from it
+ * answers any more, and iOS 26 takes the page down at the next message if a channel
+ * from before is still open. `loseFiles` does the same, and so does the first message
+ * with the text `window.loseAt`. The page never gets the file `missing`.
+ */
+const canLoseFiles = (missing) => {
+  const {fetch} = window;
+  window.fetch = (...args) => (args[0] === missing ? new Promise(() => {}) : fetch(...args));
+
+  const folders = new Set();
+  const ports = new Set();
+  const lost = new Set();
+  const {terminate} = Worker.prototype;
+  /** The page has not stopped them yet, whether they still answer or not. */
+  window.workers = new Set();
+  window.loseFiles = () => {
+    for (const worker of workers) terminate.call(worker);
+    for (const one of [...folders, ...ports]) lost.add(one);
+  };
+
+  window.Worker = class extends Worker {
+    constructor(...args) {
+      super(...args);
+      workers.add(this);
+    }
+
+    terminate() {
+      workers.delete(this);
+      super.terminate();
+    }
+  };
+
+  const {getDirectory} = StorageManager.prototype;
+  StorageManager.prototype.getDirectory = async function () {
+    const root = await getDirectory.call(this);
+    folders.add(root);
+    return root;
+  };
+  const {getDirectoryHandle} = FileSystemDirectoryHandle.prototype;
+  FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (...args) {
+    if (lost.has(this)) throw new DOMException('Connection is lost', 'UnknownError');
+    return getDirectoryHandle.apply(this, args);
+  };
+
+  const onMessage = () => {
+    if ([...ports].some((port) => lost.has(port))) location.reload();
+  };
+  window.MessageChannel = class extends MessageChannel {
+    constructor() {
+      super();
+      ports.add(this.port1);
+      this.port1.addEventListener('message', onMessage);
+    }
+  };
+  const {close, postMessage} = MessagePort.prototype;
+  MessagePort.prototype.close = function () {
+    ports.delete(this);
+    close.call(this);
+  };
+  MessagePort.prototype.postMessage = function (...args) {
+    if (ports.has(this)) onMessage();
+    if (window.loseAt && JSON.stringify(args[0]).includes(loseAt)) {
+      delete window.loseAt;
+      loseFiles();
+    }
+    postMessage.apply(this, args);
+  };
+};
+
+test('the herd is opened again when the browser has lost its files', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => {
+    window.isSame = true;
+    loseFiles();
+  });
+
+  await button(page, texts.emptyAddExamples).click();
+  await allExamples(page).waitFor();
+  assert.ok(await page.evaluate(() => window.isSame), 'what is typed on the page must stay');
+  await allExamples(await open()).waitFor();
+});
+
+test('a tab that lost its files while nobody saw it reads the herd again', async (t) => {
+  const {open} = await start(t);
+  const left = await open(canLoseFiles);
+  await button(left, texts.emptyAddExamples).waitFor();
+  const setHidden = (hidden) =>
+    left.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', {value, configurable: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+
+  const page = await open();
+  await addExamples(page);
+  await allExamples(page).waitFor();
+  await left.evaluate(() => {
+    window.isSame = true;
+    loseFiles();
+  });
+  await setHidden(false);
+  await allExamples(left).waitFor();
+  assert.ok(await left.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('a save that lost the files says so when the app is seen again', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => {
+    window.isSame = true;
+    window.loseAt = 'INSERT';
+  });
+  await button(page, texts.emptyAddExamples).click();
+  await page.waitForFunction(() => !window.loseAt);
+
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText(texts.errorUnknown).first().waitFor();
+  // Chrome needs a moment to take the file from the worker that was saving.
+  await (await takeFile(page)).evaluate((worker) => worker.terminate());
+  await addExamples(page);
+  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('a herd that could not be opened again is opened at the next try', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => loseFiles());
+  const thief = await takeFile(page);
+
+  await button(page, texts.emptyAddExamples).click();
+  await page.getByText(texts.errorUnknown).first().waitFor();
+  await thief.evaluate((worker) => worker.terminate());
+  await addExamples(page);
+});
+
+test('a new herd is opened once', async (t) => {
+  const {open} = await start(t);
+  const page = await open(() => {
+    window.workers = 0;
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        workers++;
+      }
+    };
+  });
+  await addExamples(page);
+  assert.equal(await page.evaluate(() => workers), 1);
+});
+
+/** The page keeps a copy of the program that opens the herd. */
+const copyOf = (page, file) =>
+  page.waitForFunction(
+    (file) =>
+      performance
+        .getEntriesByType('resource')
+        .some(({name, initiatorType}) => initiatorType === 'fetch' && name.endsWith(file)),
+    file,
+  );
+
+test('the herd is opened again without a network and without the service worker', async (t) => {
+  const {site, open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await copyOf(page, 'sqlite3.wasm');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    await caches.delete('app');
+    window.isSame = true;
+  });
+  await site.stop();
+  await page.evaluate(() => loseFiles());
+
+  await addExamples(page);
+  await allExamples(page).waitFor();
+  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('nothing is left of a herd that was lost twice', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await copyOf(page, 'sqlite3.wasm');
+  await page.evaluate(() => loseFiles());
+  await addExamples(page);
+  await allExamples(page).waitFor();
+
+  await page.evaluate(() => loseFiles());
+  await button(page, texts.todayExamplesDelete).click();
+  await button(page, texts.cancel).waitFor();
+  await button(page, texts.todayExamplesDelete).last().click();
+  await button(page, texts.emptyAddExamples).waitFor();
+  assert.equal(await page.evaluate(() => workers.size), 1);
+});
+
+test('the herd is opened again when only a part of the program was copied', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles, 'sqlite3.wasm');
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await page.evaluate(() => loseFiles());
+
+  await addExamples(page);
+});
+
 // Safari has `navigator.standalone` only on iPhones and iPads: false in a tab,
 // true in an app from the Home Screen.
 test('only the browser of an iPhone sends to the Home Screen', async (t) => {
