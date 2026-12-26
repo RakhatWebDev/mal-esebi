@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/repositories/animal_repository.dart';
 import '../../domain/find.dart';
 import '../../domain/groups.dart';
+import '../../domain/inzh.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/animal_row.dart';
 import '../common/animal_texts.dart';
@@ -95,14 +97,16 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   bool get _isOpen => mounted && (ModalRoute.isCurrentOf(context) ?? false);
 
-  /// The back button of a browser changes the page under this one.
+  /// The back button of a browser changes the page under this one. Closes only
+  /// the scanner, as in the installed app.
   void _closeWithPage() {
-    if (_isOpen && _router.state.uri != _address) Navigator.pop(context);
+    if (!_isOpen || _router.state.uri == _address) return;
+    Navigator.pop(context);
+    scheduleMicrotask(() => _router.go('$_address'));
   }
 
   void _read(List<BarCode> codes) {
-    // The one who types does not aim the camera.
-    if (!_isOpen || MediaQuery.viewInsetsOf(context).bottom > 0) return;
+    if (!_isOpen || _isAnswering) return;
     switch (_checker.add(codes)) {
       case ScannedTag(:final inzh):
         unawaited(HapticFeedback.mediumImpact());
@@ -114,17 +118,24 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     }
   }
 
+  /// The person is typing or choosing. The camera sees the next tag meanwhile,
+  /// and it must not take the place of the answer.
+  bool get _isAnswering =>
+      MediaQuery.viewInsetsOf(context).bottom > 0 ||
+      (widget.findsAnimal ? _find().isNotEmpty : _number.isNotEmpty);
+
   String get _number => readInzhFrom(_text.text) ?? _text.text.trim();
+
+  /// Those that the number can mean.
+  List<HerdEntry> _find() => _number.isEmpty
+      ? const []
+      : findByNumber(ref.read(herdProvider).value ?? const [], _number);
 
   /// Closes the scanner when it is clear which animal or number is meant.
   void _finish() {
-    final number = _number;
-    if (number.isEmpty) return;
-    if (!widget.findsAnimal) return Navigator.pop(context, number);
-    final found = findByNumber(
-      ref.read(herdProvider).value ?? const [],
-      number,
-    );
+    if (_number.isEmpty) return;
+    if (!widget.findsAnimal) return Navigator.pop(context, _number);
+    final found = _find();
     if (found.length == 1) return Navigator.pop(context, found.single);
     setState(() {
       _isWhole = true;
@@ -139,7 +150,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   void _addNew() {
     ref.read(newNumberProvider.notifier).send(_number);
     Navigator.pop(context);
-    _router.go(Routes.add);
+    // As the bottom bar does it: a browser remembers only the open section.
+    Router.neglect(context, () => _router.go(Routes.add));
   }
 
   @override
@@ -152,32 +164,50 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         backLabel: l10n.cancel,
         slivers: [
           SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                _Picture(_camera),
-                _status(l10n),
-                // A part of the field: in a browser a tap outside of it closes
-                // the keyboard, and everything moves under the finger.
-                TextFieldTapRegion(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      _byHand(l10n),
-                      if (widget.findsAnimal && _number.isNotEmpty)
-                        ..._found(l10n, herd),
-                    ],
-                  ),
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (_, place) {
+                // The field has to be seen when the phone lies on its side too.
+                final screen = MediaQuery.sizeOf(context);
+                final width = screen.height < min(480, screen.width)
+                    ? (place.maxWidth - _gap) / 2
+                    : place.maxWidth;
+                return Wrap(
+                  spacing: _gap,
+                  runSpacing: _gap,
+                  children: [
+                    SizedBox(width: width, child: _Picture(_camera)),
+                    SizedBox(width: width, child: _answers(l10n, herd)),
+                  ],
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
+
+  static const _gap = 12.0;
+
+  Widget _answers(AppLocalizations l10n, List<HerdEntry> herd) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: _gap,
+    children: [
+      _status(l10n),
+      // A part of the field: in a browser a tap outside of it closes the
+      // keyboard, and everything moves under the finger.
+      TextFieldTapRegion(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _gap,
+          children: [
+            _byHand(l10n),
+            if (widget.findsAnimal && _number.isNotEmpty) ..._found(l10n, herd),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _status(AppLocalizations l10n) => ValueListenableBuilder(
     valueListenable: _camera.state,
@@ -194,14 +224,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   Widget _byHand(AppLocalizations l10n) => LabeledField(
     label: l10n.scanByHand,
-    trailing: widget.findsAnimal
-        ? null
-        : IconButton.filled(
-            tooltip: MaterialLocalizations.of(context).okButtonLabel,
-            onPressed: _finish,
-            style: LabeledField.buttonStyle,
-            icon: const Icon(Icons.check),
-          ),
+    // The number keyboard of an iPhone has no key for it.
+    trailing: IconButton.filled(
+      tooltip: MaterialLocalizations.of(context).okButtonLabel,
+      onPressed: _finish,
+      style: LabeledField.buttonStyle,
+      icon: const Icon(Icons.check),
+    ),
     child: TextField(
       controller: _text,
       // Tags are numbers; letters can still be pasted.
@@ -242,13 +271,17 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   /// Whether the text can be the beginning of a number that is in the herd.
   bool _canGoOn(List<HerdEntry> herd) {
-    final start = _number.toUpperCase();
-    return start.length < 4 ||
-        herd.any(
-          (animal) =>
-              animal.tag.startsWith(start) ||
-              (animal.inzh?.startsWith(start) ?? false),
-        );
+    final start = withoutSpaces(_text.text).toUpperCase();
+    if (start.length < 4) return true;
+    // The digits under a bar code.
+    if (start.startsWith('398') && start.length < 14) return true;
+    return herd.any(
+      (animal) => [
+        animal.tag,
+        ...animal.oldTags,
+        if (animal.inzh case final inzh?) ...[inzh, ?inzhParts(inzh)?.serial],
+      ].any((number) => number.toUpperCase().startsWith(start)),
+    );
   }
 }
 

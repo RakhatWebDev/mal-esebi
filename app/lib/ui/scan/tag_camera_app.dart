@@ -11,11 +11,7 @@ class PhoneCamera extends TagCamera {
   PhoneCamera() {
     _controller.addListener(_follow);
     _codes = _controller.barcodes.listen(
-      (found) => onCodes?.call([
-        for (final code in found.barcodes)
-          if (code.rawValue case final text?)
-            (text: text, isWhole: !_itf.contains(code.format)),
-      ]),
+      _pass,
       // One bad frame, the next one can be good.
       onError: (Object _) {},
     );
@@ -37,14 +33,32 @@ class PhoneCamera extends TagCamera {
   );
   late final StreamSubscription<BarcodeCapture> _codes;
   bool _isWanted = false;
+  Object? _lastFrame;
 
   /// Android and iPhone have different names for the same code.
   static const _itf = {BarcodeFormat.itf2of5, BarcodeFormat.itf14};
+
+  void _pass(BarcodeCapture frame) {
+    // After a start that has failed, the package gives every frame twice.
+    if (identical(frame.raw, _lastFrame)) return;
+    _lastFrame = frame.raw;
+    onCodes?.call([
+      for (final code in frame.barcodes)
+        if (code.rawValue case final text?)
+          (text: text, isWhole: !_itf.contains(code.format)),
+    ]);
+  }
+
+  /// The scanner that was open before has not let the camera go yet.
+  bool get _isTaken =>
+      _controller.value.error?.errorCode ==
+      MobileScannerErrorCode.controllerAlreadyInitialized;
 
   void _follow() {
     final now = _controller.value;
     state.value = switch (now.error?.errorCode) {
       MobileScannerErrorCode.permissionDenied => CameraState.noAccess,
+      _ when _isTaken => CameraState.starting,
       null => now.isRunning ? CameraState.on : CameraState.starting,
       _ => CameraState.broken,
     };
@@ -54,12 +68,16 @@ class PhoneCamera extends TagCamera {
   }
 
   @override
-  Widget buildView() => MobileScanner(
-    controller: _controller,
-    // The screen tells when to start and to stop.
-    useAppLifecycleState: false,
-    placeholderBuilder: (_) => const SizedBox.expand(),
-    errorBuilder: (_, _) => const SizedBox.expand(),
+  Widget buildView() => LayoutBuilder(
+    builder: (_, place) => MobileScanner(
+      controller: _controller,
+      // Only what the person sees, not all that the camera sees.
+      scanWindow: Offset.zero & place.biggest,
+      // The screen tells when to start and to stop.
+      useAppLifecycleState: false,
+      placeholderBuilder: (_) => const SizedBox.expand(),
+      errorBuilder: (_, _) => const SizedBox.expand(),
+    ),
   );
 
   @override
@@ -68,6 +86,10 @@ class PhoneCamera extends TagCamera {
     if (_controller.value.isStarting) return;
     try {
       await _controller.start();
+      while (_isWanted && _isTaken) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (_isWanted) await _controller.start();
+      }
     } on MobileScannerException {
       // Closed before the camera has started. Other errors are in its value.
     }
@@ -88,6 +110,7 @@ class PhoneCamera extends TagCamera {
 
   @override
   void dispose() {
+    _isWanted = false;
     _controller.removeListener(_follow);
     unawaited(_codes.cancel());
     unawaited(_controller.dispose());

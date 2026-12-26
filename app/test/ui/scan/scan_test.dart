@@ -253,6 +253,39 @@ void main() {
       await openTab(tester, l10n.tabAdd);
       expect(fieldText(tester, l10n.fieldTag), '');
     });
+
+    testWidgets('a typed number does not keep the scanned ИНЖ of another tag', (
+      tester,
+    ) async {
+      await open(tester, l10n.tabAdd);
+      await _openScanner(tester);
+      await scan(tester, _new.bar);
+      camera = FakeCamera();
+      await _openScanner(tester);
+      await type(tester, l10n.scanByHand, '0777');
+      await press(tester, find.byIcon(Icons.check));
+      expect(fieldText(tester, l10n.fieldTag), '0777');
+      expect(fieldText(tester, l10n.fieldInzh), '');
+    });
+
+    testWidgets(
+      'a number from another section is not of the animal begun here',
+      (tester) async {
+        final farm = await open(tester, l10n.tabAdd);
+        await type(tester, l10n.fieldTag, '0500');
+        await type(tester, l10n.fieldMother, '0412');
+        await openTab(tester, l10n.tabHerd);
+        await _openScanner(tester);
+        await scan(tester, _new.bar);
+        await pressText(tester, l10n.emptyAddOne);
+        expect(fieldText(tester, l10n.fieldTag), _new.serial);
+        expect(fieldText(tester, l10n.fieldMother), '');
+        await press(tester, find.widgetWithText(OutlinedButton, l10n.tabToday));
+        await pressText(tester, l10n.save);
+        final sheep = await farm.animal(_new.serial);
+        expect((sheep.inzh, sheep.motherTag), (_new.inzh, null));
+      },
+    );
   });
 
   testWidgets('«Поставили бирку» gets the number and the tag', (tester) async {
@@ -271,6 +304,37 @@ void main() {
     expect(fieldText(tester, l10n.fieldInzh), 'KZL187654321');
     await pressText(tester, l10n.save);
     expect((await farm.animal('87654321')).inzh, 'KZL187654321');
+  });
+
+  group('«Заменить бирку»', () {
+    Future<void> replace(WidgetTester tester, String bar) async {
+      final farm = await _farm();
+      await farm.addAnimal('0500', inzh: 'KZL155555555');
+      await open(tester, l10n.tabHerd, farm: farm);
+      await press(tester, find.textContaining('№ 0500 · '));
+      await pressText(tester, l10n.tagReplace);
+      expect(find.text(l10n.fieldInzh), findsNothing);
+      await _openScanner(tester);
+      await scan(tester, bar);
+    }
+
+    testWidgets('takes a new tag with the same number', (tester) async {
+      await replace(tester, '39807155555555');
+      expect(fieldText(tester, l10n.fieldNewTag), '55555555');
+      expect(find.text(l10n.fieldInzh), findsNothing);
+    });
+
+    testWidgets('does not take the tag of a neighbour', (tester) async {
+      await replace(tester, _cow.bar);
+      expect(find.text(l10n.errorInzhTaken(_cow.tag)), findsOneWidget);
+      await pressText(tester, l10n.save);
+      expect(find.byType(TagScreen), findsOneWidget);
+    });
+
+    testWidgets('shows that the number is another one', (tester) async {
+      await replace(tester, '39807187654321');
+      expect(fieldText(tester, l10n.fieldInzh), 'KZL187654321');
+    });
   });
 
   group('the camera', () {
@@ -309,6 +373,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ScanScreen), findsNothing);
       expect(camera.isDisposed, isTrue);
+      // As in the installed app, only the scanner is closed.
+      expect(find.byType(HerdScreen), findsOneWidget);
     });
 
     testWidgets('is off after the back button of the phone', (tester) async {
@@ -343,6 +409,43 @@ void main() {
       expect(fieldText(tester, l10n.scanByHand), '04');
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
+      await scan(tester, _cow.bar);
+      expect(find.byType(AnimalScreen), findsOneWidget);
+    });
+  });
+
+  group('the next tag does not take the place', () {
+    testWidgets('of a list to choose from', (tester) async {
+      final farm = await _farm();
+      await farm.addAnimal('0999', sex: Sex.male, inzh: _cow.inzh);
+      await farm.addAnimal('0500', inzh: 'KZL155555555');
+      await open(tester, l10n.tabHerd, farm: farm);
+      await _openScanner(tester);
+      await scan(tester, _cow.bar);
+      await scan(tester, '39807155555555');
+      expect(find.text(l10n.scanSeveral), findsOneWidget);
+      await type(tester, l10n.scanByHand, '');
+      await scan(tester, '39807155555555');
+      expect(
+        tester.widget<AnimalScreen>(find.byType(AnimalScreen)).id,
+        '0500-f',
+      );
+    });
+
+    testWidgets('of a typed number', (tester) async {
+      await open(tester, l10n.tabAdd);
+      await _openScanner(tester);
+      await type(tester, l10n.scanByHand, '0777');
+      await scan(tester, _new.bar);
+      await press(tester, find.byIcon(Icons.check));
+      expect(fieldText(tester, l10n.fieldTag), '0777');
+    });
+
+    testWidgets('but it does after an unknown one', (tester) async {
+      await open(tester, l10n.tabHerd);
+      await _openScanner(tester);
+      await scan(tester, _new.bar);
+      expect(find.text(l10n.scanNotFound), findsOneWidget);
       await scan(tester, _cow.bar);
       expect(find.byType(AnimalScreen), findsOneWidget);
     });
@@ -388,6 +491,11 @@ void main() {
         ('0419', true),
         ('KZL1', false),
         ('KZL2', true),
+        // Printed large on the tag.
+        ('1234567', false),
+        ('1234568', true),
+        // The digits under the bar code.
+        ('39807112', false),
       ]) {
         await type(tester, l10n.scanByHand, text);
         expect(
@@ -397,8 +505,7 @@ void main() {
         );
       }
       await type(tester, l10n.scanByHand, '9');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await press(tester, find.byIcon(Icons.check));
       expect(find.text(l10n.scanNotFound), findsOneWidget);
     });
 

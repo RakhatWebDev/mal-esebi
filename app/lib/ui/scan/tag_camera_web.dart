@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart';
 
+import 'scanned_code.dart';
 import 'tag_camera.dart';
 
 /// The camera in a browser. `web/scan/worker.js` reads the codes: Safari cannot
@@ -15,6 +16,7 @@ class PhoneCamera extends TagCamera {
     // Safari would open the video over the whole screen.
     ..playsInline = true
     ..muted = true
+    ..autoplay = true
     ..style.width = '100%'
     ..style.height = '100%'
     ..style.objectFit = 'cover';
@@ -72,8 +74,6 @@ class PhoneCamera extends TagCamera {
         if (turn == _turn) _fail(CameraState.broken);
       }).toJS;
       _video.srcObject = stream;
-      await _video.play().toDart;
-      if (turn != _turn) return;
       state.value = CameraState.on;
       light.value = _hasLight(track) ? false : null;
       unawaited(_read(turn));
@@ -167,15 +167,15 @@ class PhoneCamera extends TagCamera {
     _ => const [],
   };
 
-  static bool _isDenied(Object error) =>
-      (error as JSAny).isA<DOMException>() &&
-      (error as DOMException).name == 'NotAllowedError';
+  /// Not a type check: without HTTPS there is no camera at all, and the error
+  /// is one of Dart.
+  static bool _isDenied(Object error) => '$error'.startsWith('NotAllowedError');
 
   /// Sends one frame after another to the reader.
   ///
   /// The reader finds lines of a bar code only when they cross all of it, which
   /// they do not on a tag that hangs askew. So the frames are turned by
-  /// different angles.
+  /// different angles, until the number of a tag is read.
   Future<void> _read(int turn) async {
     final reader = _reader = Worker('scan/worker.js'.toJS);
     Completer<List<BarCode>>? answer;
@@ -206,11 +206,9 @@ class PhoneCamera extends TagCamera {
         );
         final codes = await answer.future;
         if (turn != _turn) return;
-        if (codes.isEmpty) {
-          i++;
-        } else {
-          onCodes?.call(codes);
-        }
+        // A tag that hangs askew can give pieces of its number as well.
+        if (!codes.any((code) => readInzhFrom(code.text) != null)) i++;
+        if (codes.isNotEmpty) onCodes?.call(codes);
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -231,16 +229,22 @@ class PhoneCamera extends TagCamera {
     if (_canvas.width != w) _canvas.width = w;
     if (_canvas.height != h) _canvas.height = h;
     _frame
-      ..setTransform(1.toJS, 0, 0, 1, 0, 0)
+      ..clearRect(0, 0, w, h)
+      ..save()
       ..translate(w / 2, h / 2)
       ..rotate(angle * pi / 180)
+      // Without the tags around the picture: the person does not see them.
+      ..beginPath()
+      ..rect(-w / 2, -h / 2, w, h)
+      ..clip()
       ..drawImage(
         _video,
         -width * scale / 2,
         -height * scale / 2,
         width * scale,
         height * scale,
-      );
+      )
+      ..restore();
     return _frame.getImageData(0, 0, w, h);
   }
 

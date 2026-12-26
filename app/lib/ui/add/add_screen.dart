@@ -82,8 +82,11 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
     if (isOpen && !_isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final scanned = ref.read(newNumberProvider.notifier).take();
-        scanned == null ? _startTyping() : _fillNumber(scanned);
+        final number = ref.read(newNumberProvider.notifier).take();
+        if (number == null) return _startTyping();
+        // The number is not of the animal that was being added before.
+        _clear();
+        _fillNumber(number);
       });
     } else if (!isOpen && _isOpen) {
       // Otherwise the keyboard would stay over the next section, and here it
@@ -451,11 +454,18 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
 
   /// Empties the form for the next animal and shows what was added.
   void _leave(String message, String address) {
+    _clear();
+    showToast(context, message);
+    Router.neglect(context, () => context.go(address));
+  }
+
+  void _clear() {
     final oldAge = _age;
     setState(() {
       for (final text in _text.values) {
         text.clear();
       }
+      _errors = {};
       _parents.clear();
       _bought = null;
       _noTag = false;
@@ -466,9 +476,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with Saving {
       _sex = Sex.female;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => oldAge.dispose());
-    showToast(context, message);
     final top = _focus[widget.many ? _Field.firstTag : _Field.tag]!.context;
     if (top != null) Scrollable.of(top).position.jumpTo(0);
-    Router.neglect(context, () => context.go(address));
   }
 }

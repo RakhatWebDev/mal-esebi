@@ -26,19 +26,20 @@ class NewNumber extends Notifier<String?> {
 /// The tag has only the end of the number in the state register printed large.
 /// So that goes into the field for the tag, unless a person has typed something
 /// else there. [inzh] is null in a form without that field.
+///
+/// What was scanned before goes away: it was another tag.
 void fillNumber(
   String number, {
   required TextEditingController tag,
   required TextEditingController? inzh,
 }) {
   final serial = inzhParts(number)?.serial;
+  final isScanned = tag.text == inzhParts(inzh?.text ?? '')?.serial;
   if (serial == null) {
     tag.text = number;
+    if (isScanned) inzh?.clear();
     return;
   }
-  final scannedBefore = inzhParts(inzh?.text ?? '')?.serial;
-  if (inzh == null || tag.text.isEmpty || tag.text == scannedBefore) {
-    tag.text = serial;
-  }
+  if (inzh == null || tag.text.isEmpty || isScanned) tag.text = serial;
   inzh?.text = number;
 }

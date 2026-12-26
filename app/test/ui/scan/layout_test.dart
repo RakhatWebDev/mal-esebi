@@ -16,6 +16,8 @@ void main() {
       (const Size(320, 568), 1.0),
       (const Size(360, 640), 2.0),
       (iPhonePro, 1.0),
+      // On its side.
+      (const Size(800, 360), 1.0),
     ]) {
       testWidgets('$language ${size.width}, text x$textScale', (tester) async {
         final semantics = tester.ensureSemantics();
@@ -42,6 +44,10 @@ void main() {
         await type(tester, l10n.herdSearch, '0998');
         await check();
         await press(tester, find.byType(ScanButton));
+        if (textScale == 1) {
+          expect(find.text(l10n.scanLight).hitTestable(), findsOneWidget);
+          expect(field(l10n.scanByHand).hitTestable(), findsOneWidget);
+        }
         await check();
         await pressText(tester, l10n.scanLight);
         await check();
@@ -50,6 +56,8 @@ void main() {
         // The answer is on the screen without scrolling.
         expect(find.text(l10n.scanSeveral).hitTestable(), findsOneWidget);
         await check();
+        // The list waits for an answer.
+        await type(tester, l10n.scanByHand, '');
         camera.scan('39807187654321');
         await tester.pumpAndSettle();
         expect(find.text(l10n.scanNotFound).hitTestable(), findsOneWidget);

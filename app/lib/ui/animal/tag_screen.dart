@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/animal_repository.dart';
+import '../../domain/inzh.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/clock.dart';
@@ -44,8 +45,8 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   late final bool _isFirst = widget.animal.tagTemp;
   late CalendarDate? _registered = ref.read(todayProvider);
 
-  /// Once given, it stays with the animal whatever its tag is.
-  bool get _asksInzh => widget.animal.inzh == null;
+  /// Once given, the number stays with the animal whatever its tag is.
+  late bool _asksInzh = widget.animal.inzh == null;
 
   @override
   void dispose() {
@@ -124,8 +125,12 @@ class _TagScreenState extends ConsumerState<TagScreen> with Saving {
   Future<void> _scan(List<HerdEntry> animals) async {
     final number = await scanForNumber(context);
     if (number == null || !mounted) return;
-    fillNumber(number, tag: _tag, inzh: _asksInzh ? _inzh : null);
     setState(() {
+      // Then the tag is of another animal, or the number on the card is wrong.
+      if (inzhParts(number) != null && number != widget.animal.inzh) {
+        _asksInzh = true;
+      }
+      fillNumber(number, tag: _tag, inzh: _asksInzh ? _inzh : null);
       _tagError = null;
       _inzhError = inzhError(
         readInzh(_inzh),

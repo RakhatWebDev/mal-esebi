@@ -9,19 +9,23 @@
 
 importScripts('zxing_reader.js');
 
+// Without this the page would wait for an answer that never comes.
+const fail = (error) => setTimeout(() => { throw error; });
+
 // By default the library loads its other half from a CDN.
 ZXingWASM.prepareZXingModule({
   overrides: {locateFile: (file) => new URL(file, location.href).href},
   fireImmediately: true,
-}).catch((error) => setTimeout(() => { throw error; }));
+}).catch(fail);
 
 const options = {
   formats: ['Code128', 'Code39', 'ITF', 'EAN13', 'QRCode', 'DataMatrix'],
   tryInvert: false,
 };
 
-onmessage = async ({data: {pixels, width, height}}) => {
+onmessage = ({data: {pixels, width, height}}) => {
   const image = {data: new Uint8ClampedArray(pixels), width, height};
-  const codes = await ZXingWASM.readBarcodes(image, options);
-  postMessage(codes.map(({text, format}) => ({text, format})));
+  ZXingWASM.readBarcodes(image, options)
+    .then((codes) => postMessage(codes.map(({text, format}) => ({text, format}))))
+    .catch(fail);
 };
