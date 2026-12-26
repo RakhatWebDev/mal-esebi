@@ -144,7 +144,8 @@ def once(title, *lost, seconds=5):
         add_or_delete(f"{title}, one more")
 
 
-def main():
+def is_on_home_screen():
+    """The site is opened in Safari and put on the home screen, as a person does it."""
     simctl("openurl", UDID, f"http://localhost:{remote.PORT}/?n=safari")
     ready(240)
     has_service_worker(120)
@@ -158,6 +159,12 @@ def main():
     time.sleep(3)
     simctl("terminate", UDID, "com.apple.mobilesafari")
     time.sleep(2)
+    return True
+
+
+def main():
+    if not is_on_home_screen():
+        return
     # Safari has saved the files of the app. Does the home screen have them, too?
     Handler.has_network = False
     open_app()
@@ -194,8 +201,13 @@ def main():
     once("11 with a network closed", APP)
 
 
-try:
-    main()
-except Exception as error:  # What is known by now must be seen.
-    tell("the check itself failed:", repr(error))
-ask(do="quit")
+def run(steps):
+    try:
+        steps()
+    except Exception as error:  # What is known by now must be seen.
+        tell("the check itself failed:", repr(error))
+    ask(do="quit")
+
+
+if __name__ == "__main__":
+    run(main)

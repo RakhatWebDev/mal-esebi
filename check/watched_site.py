@@ -55,8 +55,8 @@ self.addEventListener('message', (event) => event.waitUntil(self.clients.claim()
     return worker
 
 
-def copy_site(source):
-    """Its service worker knows all the files."""
+def copy_site(source, version="first"):
+    """Its service worker knows all the files, its pages say which version they are."""
     site = pathlib.Path(tempfile.mkdtemp())
 
     def get(path):
@@ -95,7 +95,7 @@ def copy_site(source):
         hashed = "sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
         worker = worker.replace(files[path], hashed)
 
-    change("index.html", "<head>", "<head><script>" + (site / "spy.js").read_text() + "</script>")
+    change("index.html", "<head>", f"<head><script>window.version = '{version}';" + (site / "spy.js").read_text() + "</script>")
     change("manifest.json", '"start_url": "."', f'"start_url": "{START}"')
     (site / "service_worker.js").write_text(worker)
     print("copied", len(files), "files", flush=True)
