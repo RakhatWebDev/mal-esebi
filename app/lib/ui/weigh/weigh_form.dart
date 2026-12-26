@@ -125,6 +125,8 @@ class _WeighFormState extends ConsumerState<WeighForm>
       _tag.text = animal.tag;
       _checkTag = false;
     });
+    // The message about the last one lies over the button.
+    hideToast(context);
     _moveTo(_kgFocus);
   }
 

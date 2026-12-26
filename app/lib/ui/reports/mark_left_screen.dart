@@ -186,6 +186,8 @@ class _MarkLeftScreenState extends ConsumerState<MarkLeftScreen>
       _chosenId = animal.id;
       _checked = false;
     });
+    // The message about the last one lies over the button.
+    hideToast(context);
     if (_form.asksForKg) _moveTo(_form.kgFocus);
   }
 
