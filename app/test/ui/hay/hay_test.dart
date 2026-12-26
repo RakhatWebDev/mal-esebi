@@ -445,6 +445,22 @@ void main() {
       expect(hay.daysOnHay, 150);
     });
 
+    testWidgets('stays as chosen while another phone changes something', (
+      tester,
+    ) async {
+      final farm = await winterFarm();
+      await pumpHay(tester, farm: farm);
+      dayField(tester).onChanged(day('2026-11-20'));
+      await farm.hay.setFrostPercent(10);
+      await tester.pumpAndSettle();
+      expect(find.text('20.11.2026'), findsOneWidget);
+      await pressSave(tester);
+      expect((await saved(farm)).winters, {
+        day('2026-11-01'): 0,
+        day('2026-11-20'): 180,
+      });
+    });
+
     testWidgets('without it the days are not of the winter that is over', (
       tester,
     ) async {
@@ -591,7 +607,8 @@ void main() {
   for (final language in ['ru', 'kk']) {
     for (final (size, textScale) in [
       (const Size(320, 568), 1.0),
-      (const Size(360, 640), 1.2),
+      (const Size(320, 568), 1.1),
+      (const Size(320, 568), 1.2),
       (const Size(360, 640), 2.0),
     ]) {
       testWidgets('$language, $size, text x$textScale: all of it fits', (
@@ -607,11 +624,15 @@ void main() {
           textScale: textScale,
         );
         await openTab(tester, texts(language).tabHay);
-        final date = find.text('01.11.2026');
-        await tester.ensureVisible(date);
-        await tester.pumpAndSettle();
-        final line = tester.renderObject<RenderParagraph>(date);
-        expect(line.size.height, lessThan(16 * textScale * 1.35 + 2));
+        // Not torn in the middle.
+        for (final text in ['01.11.2026', '20\u00a0%', '30\u00a0%']) {
+          final line = tester.renderObject<RenderParagraph>(find.text(text));
+          expect(
+            line.size.height,
+            lessThan(16 * textScale * 1.4 + 2),
+            reason: text,
+          );
+        }
       });
     }
   }

@@ -114,15 +114,44 @@ HayPlan hayPlan(
     null when winters.isEmpty => (HaySeason.notSet, today, config.daysOnHay),
     null => (HaySeason.over, today, 0),
   };
-  return _plan(
-    config,
-    heads,
-    today: today,
-    eaten: _eaten(config, [...herd, ...left], settings, today),
+
+  final byGroup = {
+    for (final group in AnimalGroup.values)
+      group: (heads[group] ?? 0) * _norm(config, group, today),
+  };
+  final daily = byGroup.values.fold(0, (sum, amount) => sum + amount);
+  final entered = (config.stockT * 1000 * 1000).round() * 100;
+  final eaten = _eaten(config, [...herd, ...left], settings, today);
+  final stock = max(0, entered - eaten);
+  final need = daily * daysLeft;
+  final lastsDays = daily == 0 ? null : stock ~/ daily;
+  final baleKg = config.baleKg;
+
+  return HayPlan(
     season: season,
-    winter: winter,
-    start: start,
+    feedingFrom: winter?.first,
+    daysOnHay: winter?.days ?? config.daysOnHay,
+    normsKg: {
+      for (final group in AnimalGroup.values)
+        group: config.norms.of(group, today),
+    },
+    frostPercent: config.frostOn(today),
+    // Without the first day on hay the stock does not run out, so a zero is a
+    // number that was erased.
+    hasStock:
+        entered > 0 || (config.stockDate != null && season != HaySeason.notSet),
+    stockT: stock / _inTonne,
+    stockBales: baleKg == null ? null : stock / (baleKg * (_inTonne ~/ 1000)),
+    dailyByGroupT: byGroup.map((g, amount) => MapEntry(g, amount / _inTonne)),
+    dailyT: daily / _inTonne,
+    lastsDays: lastsDays,
+    lastsUntil: lastsDays == null
+        ? null
+        : start.addDays(min(lastsDays, _century)),
     daysLeft: daysLeft,
+    needT: need / _inTonne,
+    shortT: max(0, need - stock) / _inTonne,
+    leftT: max(0, stock - need) / _inTonne,
   );
 }
 
@@ -206,54 +235,5 @@ CalendarDate? _nextMonthOfAge(HerdEntry animal, CalendarDate day) =>
       final birth? => dayOfAge(birth, ageMonths(birth, day) + 1),
       null => null,
     };
-
-HayPlan _plan(
-  HayConfig config,
-  Map<AnimalGroup, int> heads, {
-  required CalendarDate today,
-  required int eaten,
-  required HaySeason season,
-  required HayWinter? winter,
-  required CalendarDate? start,
-  required int daysLeft,
-}) {
-  final byGroup = {
-    for (final group in AnimalGroup.values)
-      group: (heads[group] ?? 0) * _norm(config, group, today),
-  };
-  final daily = byGroup.values.fold(0, (sum, amount) => sum + amount);
-  final entered = (config.stockT * 1000 * 1000).round() * 100;
-  final stock = max(0, entered - eaten);
-  final need = daily * daysLeft;
-  final lastsDays = daily == 0 ? null : stock ~/ daily;
-  final baleKg = config.baleKg;
-
-  return HayPlan(
-    season: season,
-    feedingFrom: winter?.first,
-    daysOnHay: winter?.days ?? config.daysOnHay,
-    normsKg: {
-      for (final group in AnimalGroup.values)
-        group: config.norms.of(group, today),
-    },
-    frostPercent: config.frostOn(today),
-    // Without the first day on hay the stock does not run out, so a zero is a
-    // number that was erased.
-    hasStock:
-        entered > 0 || (config.stockDate != null && season != HaySeason.notSet),
-    stockT: stock / _inTonne,
-    stockBales: baleKg == null ? null : stock / (baleKg * (_inTonne ~/ 1000)),
-    dailyByGroupT: byGroup.map((g, amount) => MapEntry(g, amount / _inTonne)),
-    dailyT: daily / _inTonne,
-    lastsDays: lastsDays,
-    lastsUntil: lastsDays == null
-        ? null
-        : start?.addDays(min(lastsDays, _century)),
-    daysLeft: daysLeft,
-    needT: need / _inTonne,
-    shortT: max(0, need - stock) / _inTonne,
-    leftT: max(0, stock - need) / _inTonne,
-  );
-}
 
 const _century = 36525;

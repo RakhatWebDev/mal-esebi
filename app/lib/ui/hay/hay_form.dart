@@ -16,6 +16,7 @@ import '../common/clock.dart';
 import '../common/number_field.dart';
 import '../common/numbers.dart';
 import '../common/toast.dart';
+import 'large_text.dart';
 
 /// The stock and the winter, saved with a button.
 ///
@@ -270,8 +271,7 @@ class _Pair extends StatelessWidget {
   final Widget second;
 
   @override
-  Widget build(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(16) > 20
+  Widget build(BuildContext context) => hasLargeText(context)
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,

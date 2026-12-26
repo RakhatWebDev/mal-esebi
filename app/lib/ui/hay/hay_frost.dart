@@ -7,6 +7,7 @@ import '../animal/choice.dart';
 import '../animal/saving.dart';
 import '../common/app_card.dart';
 import '../common/numbers.dart';
+import 'large_text.dart';
 
 /// The addition for frost. It is saved at once and acts from today until 0 is
 /// chosen.
@@ -20,28 +21,35 @@ class HayFrost extends ConsumerStatefulWidget {
 }
 
 class _HayFrostState extends ConsumerState<HayFrost> with Saving {
-  static const _percents = [0, 10, 20, 30];
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    final rows = hasLargeText(context)
+        ? const [
+            [0, 10],
+            [20, 30],
+          ]
+        : const [
+            [0, 10, 20, 30],
+          ];
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
           Text(l10n.fieldFrost, style: text.titleMedium),
-          Choice(
-            options: {
-              for (final percent in _percents)
-                percent: l10n.valuePercent(formatNumber(percent)),
-            },
-            chosen: widget.percent,
-            onChosen: (percent) => save(
-              () => ref.read(hayRepositoryProvider).setFrostPercent(percent),
+          for (final percents in rows)
+            Choice(
+              options: {
+                for (final percent in percents)
+                  percent: l10n.valuePercent(formatNumber(percent)),
+              },
+              chosen: widget.percent,
+              onChosen: (percent) => save(
+                () => ref.read(hayRepositoryProvider).setFrostPercent(percent),
+              ),
             ),
-          ),
           Text(l10n.fieldFrostHint, style: text.bodySmall),
         ],
       ),
