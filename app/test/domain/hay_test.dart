@@ -10,8 +10,13 @@ HayConfig _config({
   HayNorms norms = const HayNorms(),
 }) => HayConfig(farmId: 'farm', stockT: stock, daysOnHay: days, norms: norms);
 
-HayPlan _plan(Map<AnimalGroup, int> heads, HayConfig config) =>
-    hayCalc(heads, config, today: today);
+HayPlan _plan(Map<AnimalGroup, int> heads, HayConfig config) => hayPlan(
+  config,
+  herd: herdOf(heads),
+  left: const [],
+  settings: settings,
+  today: today,
+);
 
 void main() {
   test('tonnes a day for every group', () {

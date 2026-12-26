@@ -67,9 +67,19 @@ extension HayChanges on HayConfig {
   /// A day before the end of a winter corrects it, and what was eaten is
   /// counted anew. A later day begins the next winter, and this one ends
   /// [today].
-  HayConfig withFeedingFrom(CalendarDate? day, CalendarDate today) {
+  ///
+  /// [days] is the length of the winter that begins on [day], from 0 to 366,
+  /// also when it is over by now. Without it this winter keeps its days, and
+  /// the next one gets [HayConfig.daysOnHay].
+  HayConfig withFeedingFrom(
+    CalendarDate? day,
+    CalendarDate today, {
+    int? days,
+  }) {
+    if (days != null) RangeError.checkValueInInterval(days, 0, 366);
     final all = wintersOf(this);
     return copyWith(
+      daysOnHay: days ?? daysOnHay,
       winters: {
         ...winters,
         for (final winter in all)
@@ -77,7 +87,7 @@ extension HayChanges on HayConfig {
             winter.first: 0
           else if (winter.end > today)
             winter.first: max(0, today.daysSince(winter.first)),
-        ?day: presentWinter(all, today)?.days ?? daysOnHay,
+        ?day: days ?? presentWinter(all, today)?.days ?? daysOnHay,
       },
     );
   }

@@ -4,21 +4,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/hay.dart';
 import '../../domain/herd.dart';
+import '../../domain/models/models.dart';
 import '../../domain/today.dart';
 import '../../l10n/app_localizations.dart';
 import '../animal/dates.dart';
+import '../common/clock.dart';
 import '../common/numbers.dart';
 import '../common/task_card.dart';
+import '../hay/hay_texts.dart';
 import '../herd/herd_view.dart';
 import '../shell/router.dart';
 import 'examples_banner.dart';
 
 /// The card of one [TodayTask].
 class TaskView extends ConsumerWidget {
-  const TaskView(this.task, {super.key, required this.daysOnHay});
+  const TaskView(this.task, {super.key});
 
   final TodayTask task;
-  final int daysOnHay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,7 +62,7 @@ class TaskView extends ConsumerWidget {
         action: l10n.todayOpenList,
         onTap: () => openHerd(filter: HerdFilter.needsWeighing),
       ),
-      HayTask(:final plan) => _hay(context, plan),
+      HayTask(:final plan) => _hay(context, plan, ref.watch(todayProvider)),
       ApproxAgeTask(:final count) => TaskCard(
         title: l10n.todayApprox(count),
         hint: l10n.todayApproxHint,
@@ -76,35 +78,44 @@ class TaskView extends ConsumerWidget {
     };
   }
 
-  Widget _hay(BuildContext context, HayPlan plan) {
+  Widget _hay(BuildContext context, HayPlan plan, CalendarDate today) {
     final l10n = AppLocalizations.of(context);
-    final days = formatNumber(daysOnHay);
-    final daily = l10n.todayHayDaily(formatTonnes(plan.dailyT));
-    final (title, hint, tone) = switch (plan) {
-      HayPlan(hasStock: false) => (
-        l10n.todayHayNoStock,
-        daily,
-        TaskTone.warning,
-      ),
-      HayPlan(:final shortT, :final lastsDays?) when shortT > 0 => (
-        l10n.todayHayLasts(formatNumber(lastsDays)),
-        l10n.todayHayShort(days, formatTonnes(shortT)),
-        TaskTone.warning,
-      ),
-      HayPlan(:final lastsDays?) => (
-        l10n.todayHayLasts(formatNumber(lastsDays)),
-        l10n.todayHayEnough(days),
-        TaskTone.normal,
-      ),
-      // Every norm is 0.
-      _ => (daily, l10n.todayHayEnough(days), TaskTone.normal),
-    };
+    void openHay() => context.go(Routes.hay);
+    if (plan.season == HaySeason.over) {
+      return TaskCard(
+        title: l10n.tabHay,
+        hint: plan.overText(l10n),
+        action: l10n.todayOpenHay,
+        tone: TaskTone.quiet,
+        onTap: openHay,
+      );
+    }
+    final daily = l10n.todayHayDaily(formatHay(plan.dailyT));
+    final days = formatNumber(plan.daysLeft);
     return TaskCard(
-      title: title,
-      hint: hint,
+      title: plan.lastsText(l10n, today: today) ?? daily,
+      hint: [
+        ?switch (plan) {
+          // There is nothing to say about the stock.
+          HayPlan(hasStock: false) || HayPlan(stockT: 0, shortT: 0) =>
+            plan.season == HaySeason.ahead ? null : daily,
+          HayPlan(season: HaySeason.now || HaySeason.ahead) => plan.seasonText(
+            l10n,
+          ),
+          HayPlan(:final shortT) when shortT > 0 => l10n.todayHayShort(
+            days,
+            formatHay(shortT),
+          ),
+          _ => l10n.todayHayEnough(days),
+        },
+        ?plan.startsText(l10n, today: today),
+        ?plan.frostText(l10n),
+      ].join('\n'),
       action: l10n.todayOpenHay,
-      tone: tone,
-      onTap: () => context.go(Routes.hay),
+      tone: !plan.hasStock || plan.shortT > 0
+          ? TaskTone.warning
+          : TaskTone.normal,
+      onTap: openHay,
     );
   }
 }

@@ -213,7 +213,7 @@
       }
     }
   },
-  "todayHayShort": "На {days} дн. не хватает {tonnes} т",
+  "todayHayShort": "На {days} дн. не хватает {tonnes}\u00a0т",
   "@todayHayShort": {
     "description": "Task card text; both values are already formatted",
     "placeholders": {
@@ -238,7 +238,7 @@
   "@todayHayNoStock": {
     "description": "Task card title when the stock is 0"
   },
-  "todayHayDaily": "Расход сейчас {tonnes} т в день",
+  "todayHayDaily": "Расход сейчас {tonnes}\u00a0т в день",
   "@todayHayDaily": {
     "description": "Task card text; tonnes is already formatted",
     "placeholders": {
@@ -1265,7 +1265,7 @@
   "@hayLasts": {
     "description": "Result label, followed by valueDays"
   },
-  "hayShort": "Не хватает {tonnes} т сена",
+  "hayShort": "Не хватает {tonnes}\u00a0т сена",
   "@hayShort": {
     "description": "Result; tonnes is already formatted",
     "placeholders": {
@@ -1274,7 +1274,7 @@
       }
     }
   },
-  "hayEnough": "Запаса хватает, остаток {tonnes} т",
+  "hayEnough": "Запаса хватает, остаток {tonnes}\u00a0т",
   "@hayEnough": {
     "description": "Result; tonnes is already formatted",
     "placeholders": {
@@ -1334,7 +1334,7 @@
       }
     }
   },
-  "hayLeft": "Осталось {tonnes} т",
+  "hayLeft": "Осталось {tonnes}\u00a0т",
   "@hayLeft": {
     "description": "What is left today",
     "placeholders": {
@@ -1343,7 +1343,7 @@
       }
     }
   },
-  "hayLeftBales": "{bales, plural, one{Осталось {tonnes} т, это {bales} рулон} few{Осталось {tonnes} т, это {bales} рулона} many{Осталось {tonnes} т, это {bales} рулонов} other{Осталось {tonnes} т, это {bales} рулона}}",
+  "hayLeftBales": "{bales, plural, one{Осталось {tonnes}\u00a0т, это {bales} рулон} few{Осталось {tonnes}\u00a0т, это {bales} рулона} many{Осталось {tonnes}\u00a0т, это {bales} рулонов} other{Осталось {tonnes}\u00a0т, это {bales} рулона}}",
   "@hayLeftBales": {
     "description": "What is left today",
     "placeholders": {
@@ -1356,7 +1356,7 @@
       }
     }
   },
-  "haySeasonShort": "До конца зимовки не хватит {tonnes} т",
+  "haySeasonShort": "До конца зимовки не хватит {tonnes}\u00a0т",
   "@haySeasonShort": {
     "description": "The hay runs out before the season ends",
     "placeholders": {
@@ -1365,7 +1365,7 @@
       }
     }
   },
-  "haySeasonSpare": "До конца зимовки хватит, останется {tonnes} т",
+  "haySeasonSpare": "До конца зимовки хватит, останется {tonnes}\u00a0т",
   "@haySeasonSpare": {
     "description": "There is more hay than needed",
     "placeholders": {
@@ -1383,7 +1383,7 @@
       }
     }
   },
-  "haySeasonOver": "Зимовка закончилась, осталось {tonnes} т. Когда привезёте новое сено, впишите запас и дату.",
+  "haySeasonOver": "Зимовка закончилась, осталось {tonnes}\u00a0т. Когда привезёте новое сено, впишите запас и дату.",
   "@haySeasonOver": {
     "description": "After the last day on hay",
     "placeholders": {

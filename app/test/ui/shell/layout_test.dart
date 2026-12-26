@@ -117,7 +117,14 @@ void main() {
 Future<void> _expectReadable(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  // On a screen for the whole page. A text that is half under the bottom bar is
+  // measured together with the line of the bar, and fails.
+  final size = tester.view.physicalSize;
+  tester.view.physicalSize = Size(size.width, 4 * size.height);
+  await tester.pumpAndSettle();
   await expectLater(tester, meetsGuideline(textContrastGuideline));
+  tester.view.physicalSize = size;
+  await tester.pumpAndSettle();
   expect(_smallestFont(tester), greaterThanOrEqualTo(16));
 }
 

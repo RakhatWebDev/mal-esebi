@@ -395,8 +395,8 @@ class _FakeHay implements HayRepository {
       _save((hay, today) => hay.withDaysOnHay(days, today));
 
   @override
-  Future<void> setFeedingFrom(CalendarDate? day) =>
-      _save((hay, today) => hay.withFeedingFrom(day, today));
+  Future<void> setFeedingFrom(CalendarDate? day, {int? days}) =>
+      _save((hay, today) => hay.withFeedingFrom(day, today, days: days));
 
   @override
   Future<void> setStock(double tonnes) =>
@@ -416,7 +416,10 @@ class _FakeHay implements HayRepository {
   Future<void> _save(
     HayConfig Function(HayConfig hay, CalendarDate today) change,
   ) async {
-    _f._hay = change(_f._hay, CalendarDate.onFarm(_f._now()));
+    final after = change(_f._hay, CalendarDate.onFarm(_f._now()));
+    // The database tells nothing either when nothing has changed.
+    if (after == _f._hay) return;
+    _f._hay = after;
     _f._changes.add(null);
   }
 }
