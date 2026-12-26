@@ -78,5 +78,5 @@ jobs:
           cd app && flutter build apk --debug --target-platform android-x64 | tail -1
       - name: Check on Android
         run: |
-          tail -3 emulator.log
+          pip install -q --break-system-packages pillow
           PATH="$ANDROID_HOME/platform-tools:$PATH" python3 check/android.py app/build/app/outputs/flutter-apk/app-debug.apk

@@ -25,11 +25,11 @@ def shell(command, **options):
 def shot(name):
     data = adb("exec-out", "screencap", "-p", text=False)
     open(f"{name}.png", "wb").write(data)
-    subprocess.run(["convert", f"{name}.png", "-resize", "x1000", "-quality", "60", f"{name}.jpg"], check=False)
-    try:
-        encoded = base64.b64encode(open(f"{name}.jpg", "rb").read()).decode()
-    except FileNotFoundError:
-        encoded = base64.b64encode(data).decode()
+    from PIL import Image
+    picture = Image.open(f"{name}.png").convert("RGB")
+    picture.thumbnail((1000, 1000))
+    picture.save(f"{name}.jpg", quality=60)
+    encoded = base64.b64encode(open(f"{name}.jpg", "rb").read()).decode()
     print(f"<<<IMAGE {name}")
     for i in range(0, len(encoded), 4000):
         print(encoded[i : i + 4000])
