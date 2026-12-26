@@ -9,9 +9,12 @@ import 'package:web/web.dart';
 
 import 'browser_storage.dart';
 import 'herd_link_web.dart';
+import 'herd_program_web.dart';
 import 'persistent_storage.dart';
 
 const _openedKey = 'herd_opened';
+
+final _program = HerdProgram();
 
 /// `web/sqlite3.wasm` and `web/drift_worker.js` come from the releases of the
 /// sqlite3 and drift packages, see `test/data/local/web_files_test.dart`.
@@ -36,12 +39,12 @@ Future<(DatabaseConnection, HerdLink)> _open() async {
       .then((opened) => opened ?? false)
       // A browser that blocks storage throws here.
       .catchError((_) => false);
-  final link = HerdLink();
+  final link = HerdLink(_program.take());
   final connection = await link.keep(() async {
     final (probe, storage) = await findStorage(
       () => WasmDatabase.probe(
-        sqlite3Uri: Uri.parse('sqlite3.wasm'),
-        driftWorkerUri: Uri.parse(herdWorker),
+        sqlite3Uri: Uri.parse(link.program.sqlite3),
+        driftWorkerUri: Uri.parse(link.program.worker),
         databaseName: databaseName,
       ),
       openedBefore: openedBefore,
@@ -51,6 +54,7 @@ Future<(DatabaseConnection, HerdLink)> _open() async {
   });
   requestPersistentStorage();
   preferences.setBool(_openedKey, true).ignore();
+  _program.copy().ignore();
   return (
     connection.withExecutor(
       connection.executor.interceptWith(_EndsFailedTransactions()),

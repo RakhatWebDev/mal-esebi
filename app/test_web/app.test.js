@@ -245,9 +245,12 @@ test('saving goes on in a hidden tab', async (t) => {
  * page and passes messages through its channels. Nothing that the page has from it
  * answers any more, and iOS 26 takes the page down at the next message if a channel
  * from before is still open. `loseFiles` does the same, and so does the first message
- * with the text `window.loseAt`.
+ * with the text `window.loseAt`. The page never gets the file `missing`.
  */
-const canLoseFiles = () => {
+const canLoseFiles = (missing) => {
+  const {fetch} = window;
+  window.fetch = (...args) => (args[0] === missing ? new Promise(() => {}) : fetch(...args));
+
   const workers = new Set();
   const folders = new Set();
   const ports = new Set();
@@ -368,6 +371,60 @@ test('a herd that could not be opened again is opened at the next try', async (t
   await button(page, texts.emptyAddExamples).click();
   await page.getByText(texts.errorUnknown).first().waitFor();
   await thief.evaluate((worker) => worker.terminate());
+  await addExamples(page);
+});
+
+test('a new herd is opened once', async (t) => {
+  const {open} = await start(t);
+  const page = await open(() => {
+    window.workers = 0;
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        workers++;
+      }
+    };
+  });
+  await addExamples(page);
+  assert.equal(await page.evaluate(() => workers), 1);
+});
+
+/** The page keeps a copy of the program that opens the herd. */
+const copyOf = (page, file) =>
+  page.waitForFunction(
+    (file) =>
+      performance
+        .getEntriesByType('resource')
+        .some(({name, initiatorType}) => initiatorType === 'fetch' && name.endsWith(file)),
+    file,
+  );
+
+test('the herd is opened again without a network and without the service worker', async (t) => {
+  const {site, open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await copyOf(page, 'sqlite3.wasm');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    await caches.delete('app');
+    window.isSame = true;
+  });
+  await site.stop();
+  await page.evaluate(() => loseFiles());
+
+  await addExamples(page);
+  await allExamples(page).waitFor();
+  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('the herd is opened again when only a part of the program was copied', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles, 'sqlite3.wasm');
+  await button(page, texts.emptyAddExamples).waitFor();
+  await copyOf(page, 'drift_worker.js');
+  await page.evaluate(() => loseFiles());
+
   await addExamples(page);
 });
 

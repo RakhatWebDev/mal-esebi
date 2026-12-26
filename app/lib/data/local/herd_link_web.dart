@@ -3,7 +3,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart';
 
-const herdWorker = 'drift_worker.js';
+import 'herd_program_web.dart';
 
 /// What a page has from the browser while the herd is open: the worker, the
 /// channel to it and the files.
@@ -18,6 +18,9 @@ const herdWorker = 'drift_worker.js';
 /// https://bugs.webkit.org/show_bug.cgi?id=327470 and
 /// https://bugs.webkit.org/show_bug.cgi?id=319881
 class HerdLink {
+  HerdLink(this.program);
+
+  final ProgramAddress program;
   final _workers = <Worker>[];
   final _channels = <MessageChannel>[];
   FileSystemDirectoryHandle? _root;
@@ -30,7 +33,7 @@ class HerdLink {
     final channel = globalContext['MessageChannel']! as JSObject;
     globalContext['Worker'] = _watched(worker, (made, args) {
       // The scanner of tags may start its own one at the same time.
-      if ((args.first! as JSString).toDart == herdWorker) {
+      if ((args.first! as JSString).toDart == program.worker) {
         _workers.add(made as Worker);
       }
     });
@@ -60,8 +63,9 @@ class HerdLink {
     try {
       await _root?.getDirectoryHandle('drift_db').toDart;
       return false;
-    } catch (_) {
-      return true;
+    } catch (error) {
+      // A new herd has no folder yet.
+      return (error as DOMException).name != 'NotFoundError';
     }
   }
 
@@ -75,6 +79,7 @@ class HerdLink {
     for (final channel in _channels) {
       channel.port1.close();
     }
+    HerdProgram.release(program);
   }
 }
 
