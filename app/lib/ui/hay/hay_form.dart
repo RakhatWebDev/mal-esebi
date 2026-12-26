@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../data/repositories/hay_repository.dart';
 import '../../domain/hay.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
@@ -40,8 +43,10 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
   // a person changes the field here.
   final _tonnes = _Draft(max: _maxStockT, decimals: 1);
   final _bales = _Draft(max: _maxStockT);
-  final _baleKg = _Draft(max: double.infinity);
-  final _days = _Draft(max: 366);
+  final _baleKg = _Draft(min: 1);
+  // Without a day on hay there was no winter, and all that was eaten would be
+  // in the stock again.
+  final _days = _Draft(min: 1, max: 366);
   late bool _inBales;
   bool _isUnitChosen = false;
   CalendarDate? _feedingFrom;
@@ -63,11 +68,24 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
   void _showSaved() {
     final HayForm(:plan, :baleKg) = widget;
     _tonnes.showSaved(plan.hasStock ? plan.stockT : null);
-    _bales.showSaved(plan.hasStock ? plan.stockBales : null);
     _baleKg.showSaved(baleKg?.toDouble());
+    _showSavedBales();
     _days.showSaved(plan.daysOnHay.toDouble());
-    if (!_isUnitChosen) _inBales = baleKg != null;
+    // Another phone must not take away the field with a typed number.
+    final isStockTyped = [_tonnes, _bales, _baleKg].any((it) => it.isTyped);
+    if (!_isUnitChosen && !isStockTyped) _inBales = baleKg != null;
     if (!_isDayChosen) _feedingFrom = plan.feedingFrom;
+  }
+
+  /// Follows the weight while it is typed: the tonnes stay as they are, and
+  /// only a typed number of bales changes them.
+  void _showSavedBales() {
+    final kg = _typedBaleKg;
+    _bales.showSaved(
+      kg != null && widget.plan.hasStock
+          ? widget.plan.stockT * 1000 / kg
+          : null,
+    );
   }
 
   @override
@@ -80,7 +98,7 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
 
   /// The weight in the field, null when it is not a possible one.
   int? get _typedBaleKg => switch (_baleKg.number?.round()) {
-    final kg? when kg >= 1 && kg <= _maxBaleKg => kg,
+    final kg? when kg <= _maxBaleKg => kg,
     _ => null,
   };
 
@@ -90,8 +108,9 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
       return;
     }
     FocusScope.of(context).unfocus();
-    await _saveStock();
-    await _saveWinter();
+    final hay = ref.read(hayRepositoryProvider);
+    await _saveStock(hay);
+    await _saveWinter(hay);
     if (!mounted) return;
     setState(() {
       for (final draft in _inBales ? [_tonnes] : [_bales, _baleKg]) {
@@ -107,38 +126,28 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
 
   /// The stock is saved only when a person has typed it. What this phone has
   /// counted can be wrong: it may not know yet that animals were sold.
-  Future<void> _saveStock() async {
-    final hay = ref.read(hayRepositoryProvider);
-    if (!_inBales) {
-      final tonnes = _tonnes.typed;
-      await hay.setBaleKg(null);
-      if (tonnes != null) await hay.setStock(tonnes);
-      return;
-    }
-    final baleKg = _typedBaleKg!;
-    // With another weight the same bales are another stock.
-    final bales =
-        _bales.typed ?? (_baleKg.typed == null ? null : _bales.number);
-    await hay.setBaleKg(baleKg);
-    if (bales != null) {
-      await hay.setStock((bales * baleKg / 1000).clamp(0, _maxStockT));
-    }
+  Future<void> _saveStock(HayRepository hay) async {
+    final baleKg = _inBales ? _typedBaleKg : null;
+    final stock = baleKg == null
+        ? _tonnes.typed
+        : switch (_bales.typed) {
+            final bales? => math.min(bales * baleKg / 1000, _maxStockT),
+            null => null,
+          };
+    // Tonnes alone do not undo the bales that another phone has chosen.
+    if (_inBales || _isUnitChosen) await hay.setBaleKg(baleKg);
+    if (stock != null) await hay.setStock(stock);
   }
 
-  Future<void> _saveWinter() async {
-    final hay = ref.read(hayRepositoryProvider);
+  /// The days alone never change a winter that is over, so they are given with
+  /// the first day only when that is another one.
+  Future<void> _saveWinter(HayRepository hay) async {
     final days = _days.typed?.round();
-    final from = _isDayChosen ? _feedingFrom : null;
-    // The new number of days is for the new winter, so its first day goes
-    // first. But a winter that is already over is not changed any more, so it
-    // has to begin with the right number.
-    final isOver =
-        from != null &&
-        days != null &&
-        from.addDays(days) <= ref.read(todayProvider);
-    if (days != null && isOver) await hay.setDaysOnHay(days);
-    if (from != null) await hay.setFeedingFrom(from);
-    if (days != null && !isOver) await hay.setDaysOnHay(days);
+    if (_isDayChosen && _feedingFrom != widget.plan.feedingFrom) {
+      await hay.setFeedingFrom(_feedingFrom, days: days);
+    } else if (days != null) {
+      await hay.setDaysOnHay(days);
+    }
   }
 
   @override
@@ -202,13 +211,19 @@ class _HayFormState extends ConsumerState<HayForm> with Saving {
         hint: hint,
         error: error,
         textInputAction: TextInputAction.done,
-        onChanged: (_) => setState(() => draft.isTyped = true),
+        onChanged: (_) => setState(() {
+          draft.isTyped = true;
+          if (draft == _baleKg) _showSavedBales();
+        }),
       );
 }
 
 /// The number in a field: the saved one, or what a person has typed over it.
 class _Draft {
-  _Draft({required this.max, this.decimals = 0});
+  _Draft({this.min = 0, this.max = double.infinity, this.decimals = 0});
+
+  /// A smaller number is the same as an empty field.
+  final double min;
 
   /// A larger number is saved as this one.
   final double max;
@@ -217,7 +232,10 @@ class _Draft {
   bool isTyped = false;
   double? _saved;
 
-  double? get number => parseNumber(text.text)?.clamp(0, max).toDouble();
+  double? get number => switch (parseNumber(text.text)) {
+    final number? when number >= min => math.min(number, max),
+    _ => null,
+  };
 
   /// Null when there is nothing to save. An emptied field keeps the number
   /// from before.

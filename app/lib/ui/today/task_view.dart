@@ -66,7 +66,7 @@ class TaskView extends ConsumerWidget {
     if (plan.season == HaySeason.over) {
       return TaskCard(
         title: l10n.tabHay,
-        hint: l10n.haySeasonOver(formatHay(plan.stockT)),
+        hint: plan.overText(l10n),
         action: l10n.todayOpenHay,
         tone: TaskTone.quiet,
         onTap: openHay,
@@ -77,8 +77,10 @@ class TaskView extends ConsumerWidget {
     return TaskCard(
       title: plan.lastsText(l10n, today: today) ?? daily,
       hint: [
-        switch (plan) {
-          HayPlan(hasStock: false) => daily,
+        ?switch (plan) {
+          // There is nothing to say about the stock.
+          HayPlan(hasStock: false) || HayPlan(stockT: 0, shortT: 0) =>
+            plan.season == HaySeason.ahead ? null : daily,
           HayPlan(season: HaySeason.now || HaySeason.ahead) => plan.seasonText(
             l10n,
           ),

@@ -41,6 +41,10 @@ void main() {
     }
     for (final bad in [-1, 367]) {
       expect(() => _winter.withDaysOnHay(bad, today), throwsRangeError);
+      expect(
+        () => _winter.withFeedingFrom(today, today, days: bad),
+        throwsRangeError,
+      );
     }
     for (final bad in [-1, 101]) {
       expect(() => _winter.withFrostPercent(bad, today), throwsRangeError);
@@ -174,6 +178,28 @@ void main() {
       final corrected = config.withFeedingFrom(day('2026-11-15'), today);
       expect(_winters(corrected), {'2026-11-15': 180});
       expect(config.withFeedingFrom(day('2026-11-01'), today), config);
+    });
+
+    test('with the days corrects both, also when it is over by then', () {
+      final config = _winter.withFeedingFrom(
+        day('2026-12-01'),
+        today,
+        days: 20,
+      );
+      expect(_winters(config), {'2026-12-01': 20});
+      expect(config.daysOnHay, 20);
+      expect(_left(config), 180);
+    });
+
+    test('of the next winter with its days leaves this one', () {
+      final next = _winter.withFeedingFrom(day('2027-11-10'), today, days: 30);
+      expect(_winters(next), {'2026-11-01': 54, '2027-11-10': 30});
+      expect(_left(next), _left(_winter));
+    });
+
+    test('that is erased leaves the days for the next winter', () {
+      final config = _winter.withFeedingFrom(null, _summer, days: 90);
+      expect(config, _winter.copyWith(daysOnHay: 90));
     });
   });
 

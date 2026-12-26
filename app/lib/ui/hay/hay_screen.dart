@@ -40,27 +40,27 @@ class HayScreen extends ConsumerWidget {
     Map<AnimalGroup, int> heads,
     HayConfig config,
     HayPlan plan,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 12,
-    children: [
-      // The screen is opened for this answer.
-      HayResult(
-        plan: plan,
-        stockDate: config.stockDate,
-        today: ref.watch(todayProvider),
-      ),
-      HayForm(plan: plan, baleKg: config.baleKg),
-      HayFrost(percent: plan.frostPercent),
-      HayGroups(
-        heads: heads,
-        plan: plan,
-        onNorm: ref.watch(hayRepositoryProvider).setNorm,
-      ),
-      Text(
-        AppLocalizations.of(context).hayNormsHint,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-    ],
-  );
+  ) {
+    final today = ref.watch(todayProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        // The screen is opened for this answer.
+        HayResult(plan: plan, stockDate: config.stockDate, today: today),
+        // A stock that was typed yesterday and not saved is not today's.
+        HayForm(key: ValueKey(today), plan: plan, baleKg: config.baleKg),
+        HayFrost(percent: plan.frostPercent),
+        HayGroups(
+          heads: heads,
+          plan: plan,
+          onNorm: ref.watch(hayRepositoryProvider).setNorm,
+        ),
+        Text(
+          AppLocalizations.of(context).hayNormsHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
 }

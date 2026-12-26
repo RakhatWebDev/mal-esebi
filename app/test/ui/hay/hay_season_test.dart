@@ -48,6 +48,21 @@ void main() {
     );
   });
 
+  testWidgets('before the winter without a stock', (tester) async {
+    final farm = await winterFarm(from: '2027-01-10', stock: null);
+    await pumpApp(tester, farm: farm);
+    final starts = l10n.haySeasonStarts('10\u00a0января');
+    await expectBoth(
+      tester,
+      texts: [l10n.todayHayNoStock, starts],
+      without: ['Осталось', 'До конца зимовки'],
+      title: l10n.todayHayNoStock,
+      // Not what they eat now: they do not yet.
+      hint: [starts],
+      tone: TaskTone.warning,
+    );
+  });
+
   testWidgets('in the middle of the winter', (tester) async {
     await pumpApp(tester, farm: await winterFarm());
     final lasts = l10n.hayLastsUntil('11\u00a0марта');
@@ -95,6 +110,14 @@ void main() {
     );
   });
 
+  testWidgets('a day almost a year ahead has its year', (tester) async {
+    final farm = await winterFarm(from: '2027-11-10');
+    await pumpApp(tester, farm: farm);
+    final starts = l10n.haySeasonStarts('10\u00a0ноября\u00a02027\u202fг.');
+    await openTab(tester, l10n.tabHay);
+    expect(find.text(starts), findsOneWidget);
+  });
+
   testWidgets('a day after more than a year has its year', (tester) async {
     await pumpApp(tester, farm: await winterFarm(stock: 1000));
     final lasts = l10n.hayLastsUntil('27\u00a0августа\u00a02029\u202fг.');
@@ -121,6 +144,19 @@ void main() {
     );
   });
 
+  testWidgets('after the winter without a stock', (tester) async {
+    final farm = await winterFarm(from: '2026-06-01', stock: null);
+    await pumpApp(tester, farm: farm);
+    await expectBoth(
+      tester,
+      texts: [l10n.todayHayNoStock],
+      without: ['осталось', 'Нужно на', 'Расход в день'],
+      title: l10n.tabHay,
+      hint: [l10n.todayHayNoStock],
+      tone: TaskTone.quiet,
+    );
+  });
+
   testWidgets('when the hay has run out', (tester) async {
     await pumpApp(tester, farm: await winterFarm(stock: 20));
     final short = l10n.haySeasonShort('126');
@@ -130,6 +166,32 @@ void main() {
       without: ['Осталось', 'Сена хватит'],
       title: l10n.hayRunOut,
       hint: [short],
+      tone: TaskTone.warning,
+    );
+  });
+
+  testWidgets('when the hay has run out and nobody eats it', (tester) async {
+    final farm = await winterFarm(stock: 0);
+    await farm.hay.setNorm(AnimalGroup.cow, 0);
+    await pumpApp(tester, farm: farm);
+    await expectBoth(
+      tester,
+      texts: [l10n.hayRunOut],
+      without: ['Осталось', 'До конца зимовки'],
+      title: l10n.hayRunOut,
+      hint: [l10n.todayHayDaily('0')],
+      tone: TaskTone.normal,
+    );
+  });
+
+  testWidgets('less than half a bale', (tester) async {
+    await pumpApp(tester, farm: await winterFarm(stock: 24.1, baleKg: 400));
+    final lasts = l10n.hayLastsUntil('25\u00a0декабря');
+    await expectBoth(
+      tester,
+      texts: [lasts, l10n.hayLeft('0,1')],
+      title: lasts,
+      hint: [l10n.haySeasonShort('126')],
       tone: TaskTone.warning,
     );
   });

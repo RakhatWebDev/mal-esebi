@@ -28,7 +28,7 @@ class HayResult extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     if (plan.season == HaySeason.over) {
-      return AppCard(child: Text(l10n.haySeasonOver(formatHay(plan.stockT))));
+      return AppCard(child: Text(plan.overText(l10n)));
     }
     final lasts = plan.lastsText(l10n, today: today);
     final starts = plan.startsText(l10n, today: today);

@@ -522,6 +522,17 @@ void _tests(
         expect((await plan()).stockT, 0.98);
       });
 
+      test('is counted once when the days are corrected with it', () async {
+        await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 28), days: 3);
+        final hay = await farm.hay.watch().first;
+        expect(hay.winters, {
+          CalendarDate(2026, 11, 15): 0,
+          CalendarDate(2026, 12, 28): 3,
+        });
+        expect(hay.daysOnHay, 3);
+        expect((await plan()).stockT, 0.97);
+      });
+
       // With the first digits of 150 the winter looks as if it was over.
       test('is the same after days on hay typed digit by digit', () async {
         await farm.hay.setFeedingFrom(CalendarDate(2026, 12, 10));
@@ -535,6 +546,12 @@ void _tests(
     test('refuses impossible numbers', () async {
       for (final bad in [0, 2001]) {
         await expectLater(() => farm.hay.setBaleKg(bad), throwsRangeError);
+      }
+      for (final bad in [-1, 367]) {
+        await expectLater(
+          () => farm.hay.setFeedingFrom(today, days: bad),
+          throwsRangeError,
+        );
       }
       for (final bad in [-1, 101]) {
         await expectLater(

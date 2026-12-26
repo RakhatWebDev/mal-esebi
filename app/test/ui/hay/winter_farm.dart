@@ -5,7 +5,7 @@ import '../sample_farm.dart';
 /// 100 cows eat a tonne a day. The [stock] was entered on [stockOn], and since
 /// [from] they are on hay for 180 days.
 Future<FakeFarm> winterFarm({
-  double stock = 100,
+  double? stock = 100,
   String stockOn = '2026-12-01',
   String? from = '2026-11-01',
   int? baleKg,
@@ -17,7 +17,7 @@ Future<FakeFarm> winterFarm({
   ]);
   if (from != null) await farm.hay.setFeedingFrom(day(from));
   if (baleKg != null) await farm.hay.setBaleKg(baleKg);
-  await farm.hay.setStock(stock);
+  if (stock != null) await farm.hay.setStock(stock);
   now = noon;
   return farm;
 }

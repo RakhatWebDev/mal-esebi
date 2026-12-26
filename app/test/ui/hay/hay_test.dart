@@ -316,12 +316,65 @@ void main() {
       await farm.hay.setFeedingFrom(day('2026-11-10'));
       await farm.hay.setBaleKg(350);
       await tester.pumpAndSettle();
-      // The stock is in bales now, and this phone shows it at once.
-      expect(fieldText(tester, bales), '220');
       expect(fieldText(tester, days), '150');
       expect(find.text('10.11.2026'), findsOneWidget);
-      await pressText(tester, tonnes);
+      // Not in bales, or the typed number would be lost.
       expect(fieldText(tester, stock), '40,');
+      await pressSave(tester);
+      final hay = await saved(farm);
+      expect((hay.stockT, hay.stockDate, hay.baleKg), (40, today, 350));
+      expect(find.text(l10n.hayLeftBales('40', 114)), findsOneWidget);
+    });
+
+    testWidgets('keeps typed bales when another phone chooses tonnes', (
+      tester,
+    ) async {
+      final farm = await winterFarm(baleKg: 400);
+      await pumpHay(tester, farm: farm);
+      await type(tester, bales, '250');
+      await farm.hay.setBaleKg(null);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, bales), '250');
+      await pressSave(tester);
+      expect(find.text(l10n.errorBaleKg), findsOneWidget);
+      await type(tester, baleKg, '400');
+      await pressSave(tester);
+      final hay = await saved(farm);
+      expect((hay.stockT, hay.stockDate, hay.baleKg), (100, today, 400));
+    });
+
+    testWidgets('shows bales as soon as another phone counts in them', (
+      tester,
+    ) async {
+      final farm = await winterFarm();
+      await pumpHay(tester, farm: farm);
+      await type(tester, days, '150');
+      await farm.hay.setBaleKg(400);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, bales), '190');
+      expect(fieldText(tester, baleKg), '400');
+    });
+
+    testWidgets('takes no days on hay for an empty field', (tester) async {
+      final farm = await winterFarm();
+      await pumpHay(tester, farm: farm);
+      final before = await saved(farm);
+      await type(tester, days, '0');
+      await pressSave(tester);
+      expect(await saved(farm), before);
+      expect(fieldText(tester, days), '180');
+    });
+
+    testWidgets('does not save what was typed the day before', (tester) async {
+      final farm = await winterFarm();
+      await pumpHay(tester, farm: farm);
+      await type(tester, stock, '40');
+      await tester.pump(const Duration(days: 1));
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, stock), '75');
+      final before = await saved(farm);
+      await pressSave(tester);
+      expect(await saved(farm), before);
     });
   });
 
@@ -364,6 +417,45 @@ void main() {
       expect(hay.winters, {day('2026-11-01'): 54, day('2027-11-10'): 30});
       expect(hay.daysOnHay, 30);
       expect(find.text(l10n.hayLeft('76')), findsOneWidget);
+    });
+
+    testWidgets('is corrected together with the days', (tester) async {
+      final farm = await winterFarm(stockOn: '2026-10-20');
+      await pumpHay(tester, farm: farm);
+      expect(find.text(l10n.hayLeft('46')), findsOneWidget);
+      dayField(tester).onChanged(day('2026-12-01'));
+      await type(tester, days, '20');
+      await pressSave(tester);
+      final hay = await saved(farm);
+      expect(hay.winters, {day('2026-11-01'): 0, day('2026-12-01'): 20});
+      // The hay of the 20 days is eaten once.
+      expect(find.text(l10n.haySeasonOver('80')), findsOneWidget);
+    });
+
+    testWidgets('that is the same leaves only the days to save', (
+      tester,
+    ) async {
+      final farm = await winterFarm();
+      await pumpHay(tester, farm: farm);
+      dayField(tester).onChanged(day('2026-11-01'));
+      await type(tester, days, '150');
+      await pressSave(tester);
+      final hay = await saved(farm);
+      expect(hay.winters, {day('2026-11-01'): 150});
+      expect(hay.daysOnHay, 150);
+    });
+
+    testWidgets('without it the days are not of the winter that is over', (
+      tester,
+    ) async {
+      final farm = await winterFarm(from: '2026-06-01', stockOn: '2026-11-01');
+      await pumpHay(tester, farm: farm);
+      await type(tester, days, '150');
+      await pressSave(tester);
+      final hay = await saved(farm);
+      expect(hay.winters, {day('2026-06-01'): 180});
+      expect(hay.daysOnHay, 150);
+      expect(find.text(l10n.haySeasonOver('73')), findsOneWidget);
     });
 
     testWidgets('and the days can be of a winter that is over', (tester) async {
@@ -421,15 +513,48 @@ void main() {
       expect(fieldText(tester, stock), '76');
     });
 
-    testWidgets('of another weight are another stock', (tester) async {
+    testWidgets('are counted again when only their weight is changed', (
+      tester,
+    ) async {
       final farm = await winterFarm(baleKg: 400);
       await pumpHay(tester, farm: farm);
-      expect(fieldText(tester, bales), '190');
+      // The second one corrects a mistake in the first one.
+      for (final (kg, count) in [('40', '1\u00a0900'), ('380', '200')]) {
+        await type(tester, baleKg, kg);
+        expect(fieldText(tester, bales), count);
+        await pressSave(tester);
+        final hay = await saved(farm);
+        expect(
+          (hay.stockT, hay.stockDate, hay.baleKg),
+          (100, day('2026-12-01'), int.parse(kg)),
+        );
+        expect(fieldText(tester, bales), count);
+      }
+    });
+
+    testWidgets('typed with another weight are another stock', (tester) async {
+      final farm = await winterFarm(baleKg: 400);
+      await pumpHay(tester, farm: farm);
+      await type(tester, bales, '200');
       await type(tester, baleKg, '350');
+      expect(fieldText(tester, bales), '200');
       await pressSave(tester);
       final hay = await saved(farm);
-      expect((hay.stockT, hay.stockDate, hay.baleKg), (66.5, today, 350));
+      expect((hay.stockT, hay.stockDate, hay.baleKg), (70, today, 350));
+    });
+
+    testWidgets('are not saved with the same weight typed again', (
+      tester,
+    ) async {
+      final farm = await winterFarm(baleKg: 400);
+      await pumpHay(tester, farm: farm);
+      final before = await saved(farm);
+      await type(tester, baleKg, '');
+      expect(fieldText(tester, bales), '');
+      await type(tester, baleKg, '400');
       expect(fieldText(tester, bales), '190');
+      await pressSave(tester);
+      expect(await saved(farm), before);
     });
 
     testWidgets('can be left for tonnes', (tester) async {
