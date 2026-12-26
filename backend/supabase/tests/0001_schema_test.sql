@@ -11,7 +11,7 @@ select columns_are('public', 'farm_members', array['farm_id', 'user_id', 'role',
 select columns_are('public', 'animals', array['id', 'farm_id', 'tag', 'tag_temp', 'old_tags', 'species', 'sex', 'breed', 'birth_date', 'birth_approx', 'mother_tag', 'sire_tag', 'sire_no', 'inzh', 'registered_date', 'ibspr_no', 'due_date', 'purchase_date', 'left_date', 'left_reason', 'sale_price', 'breeding_status', 'photo_id', 'avatar', 'notes', 'is_example', 'tag_conflict', 'deleted_at', 'field_ts', 'updated_at', 'updated_by', 'server_seq']);
 select columns_are('public', 'weighings', array['id', 'farm_id', 'animal_id', 'date', 'kg', 'kg_low', 'kg_high', 'source', 'photo_id', 'measurements', 'model_version', 'deleted_at', 'created_at', 'created_by', 'server_seq']);
 select columns_are('public', 'photos', array['id', 'farm_id', 'animal_id', 'storage_path', 'taken_at', 'kind', 'width', 'height', 'deleted_at', 'server_seq']);
-select columns_are('public', 'hay_config', array['farm_id', 'days_on_hay', 'feeding_from', 'stock_t', 'stock_date', 'bale_kg', 'frost_percent', 'norms', 'field_ts', 'server_seq']);
+select columns_are('public', 'hay_config', array['farm_id', 'days_on_hay', 'winters', 'stock_t', 'stock_date', 'bale_kg', 'frost', 'norms', 'field_ts', 'server_seq']);
 
 select is_empty(
   $$ select tablename from pg_tables where schemaname = 'public' and not rowsecurity $$,
@@ -110,8 +110,8 @@ select throws_ok(
 -- hay
 insert into public.hay_config (farm_id) values ('00000000-0000-7000-8000-0000000000a1');
 select results_eq(
-  $$ select days_on_hay, stock_t, (norms ->> 'sheep')::numeric from public.hay_config $$,
-  $$ values (180, 0.0, 1.5) $$, 'hay starts with the usual norms'
+  $$ select days_on_hay, winters, stock_t, frost, (norms ->> 'sheep')::numeric from public.hay_config $$,
+  $$ values (180, '{}'::jsonb, 0.0, '{}'::jsonb, 1.5) $$, 'hay starts with the usual norms'
 );
 select throws_ok(
   $$ update public.hay_config set stock_t = -1 $$,

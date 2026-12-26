@@ -92,7 +92,9 @@ void main() {
   test('a norm changes only its group', () async {
     await farm.hay.setNorm(AnimalGroup.sheep, 1.8);
     final hay = await farm.hay.watch().first;
-    expect((hay.norms.sheep, hay.norms.cow), (1.8, 10));
+    final today = CalendarDate(2026, 12, 25);
+    expect(hay.norms.of(AnimalGroup.sheep, today), 1.8);
+    expect(hay.norms.of(AnimalGroup.cow, today), 10);
   });
 
   test('screens get the fakes through the providers', () {

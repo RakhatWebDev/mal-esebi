@@ -14,13 +14,11 @@ class HayGroups extends StatelessWidget {
     super.key,
     required this.heads,
     required this.plan,
-    required this.norms,
     required this.onNorm,
   });
 
   final Map<AnimalGroup, int> heads;
   final HayPlan plan;
-  final HayNorms norms;
   final Future<void> Function(AnimalGroup group, double kg) onNorm;
 
   static const _maxNormKg = 999.0;
@@ -43,7 +41,7 @@ class HayGroups extends StatelessWidget {
                 Expanded(
                   child: SavedNumberField(
                     label: l10n.groupPlural(group.code),
-                    value: norms.of(group),
+                    value: plan.normsKg[group],
                     max: _maxNormKg,
                     onSave: (kg) => onNorm(group, kg),
                   ),

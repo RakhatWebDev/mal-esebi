@@ -116,7 +116,7 @@ async function load(db: Database, sender: Sender, ops: Op[]): Promise<Merge> {
         select id, settings, field_ts from public.farms
          where id = $1) r) as farms,
       (select jsonb_agg(to_jsonb(r)) from (
-        select farm_id, norms, field_ts from public.hay_config
+        select farm_id, norms, winters, frost, field_ts from public.hay_config
          where farm_id = $1) r) as hay_config,
       (select jsonb_agg(to_jsonb(r)) from (
         select id, tag, field_ts from public.animals

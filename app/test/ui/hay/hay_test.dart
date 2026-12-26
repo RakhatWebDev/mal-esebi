@@ -36,6 +36,7 @@ class _FullHay implements HayRepository {
 
 void main() {
   final l10n = texts('ru');
+  final today = CalendarDate.onFarm(noon);
 
   final days = l10n.fieldDaysOnHay;
   final stock = l10n.fieldStock;
@@ -167,7 +168,7 @@ void main() {
     expect((await now(farm.hay.watch())).stockT, 40.5);
     await type(tester, norm(AnimalGroup.cow), '12,5');
     final norms = (await now(farm.hay.watch())).norms;
-    expect(norms, const HayNorms(cow: 12.5));
+    expect(norms.of(AnimalGroup.cow, today), 12.5);
   });
 
   testWidgets('a number that is deleted digit by digit stays saved', (
@@ -190,7 +191,8 @@ void main() {
       expect(fieldText(tester, label), before);
     }
     final hay = await now(farm.hay.watch());
-    expect((hay.daysOnHay, hay.stockT, hay.norms.cow), (180, 40.5, 10));
+    expect((hay.daysOnHay, hay.stockT), (180, 40.5));
+    expect(hay.norms.of(AnimalGroup.cow, today), 10);
   });
 
   testWidgets('a number that was not saved is not lost in silence', (

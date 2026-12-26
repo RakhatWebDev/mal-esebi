@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../domain/hay.dart';
 import '../../domain/models/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/clock.dart';
 import '../common/farm_data.dart';
 import '../shell/app_page.dart';
 import 'hay_groups.dart';
@@ -39,7 +40,7 @@ class HayScreen extends ConsumerWidget {
   ) {
     final l10n = AppLocalizations.of(context);
     final hay = ref.watch(hayRepositoryProvider);
-    final plan = hayCalc(heads, config);
+    final plan = hayCalc(heads, config, today: ref.watch(todayProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -71,12 +72,7 @@ class HayScreen extends ConsumerWidget {
         // Before the groups: the screen is opened for this answer, and after
         // six groups it would be under the bottom bar.
         HayResult(plan: plan, daysOnHay: config.daysOnHay),
-        HayGroups(
-          heads: heads,
-          plan: plan,
-          norms: config.norms,
-          onNorm: hay.setNorm,
-        ),
+        HayGroups(heads: heads, plan: plan, onNorm: hay.setNorm),
         Text(l10n.hayNormsHint, style: Theme.of(context).textTheme.bodySmall),
       ],
     );

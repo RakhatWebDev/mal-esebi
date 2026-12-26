@@ -190,10 +190,17 @@ void main() {
           farmId: farm.id,
           stockT: 900.25,
           stockDate: CalendarDate(2026, 12, 25),
-          feedingFrom: CalendarDate(2026, 11, 15),
+          winters: {
+            CalendarDate(2026, 11, 1): 0,
+            CalendarDate(2026, 11, 15): 180,
+          },
           baleKg: 250,
-          frostPercent: 10,
-          norms: const HayNorms(sheep: 1.8),
+          frost: {CalendarDate(2026, 12, 25): 10},
+          norms: HayNorms(
+            changes: {
+              AnimalGroup.sheep: {CalendarDate(2026, 12, 25): 1.8},
+            },
+          ),
         ),
       );
       expect(page.farm.settings, const FarmSettings(heiferUntilMonths: 28));
@@ -442,6 +449,46 @@ void main() {
         'norms.bull': _minutes(2),
         'norms.sheep': _minutes(2),
         'days_on_hay': _minutes(2),
+      });
+    });
+
+    _inBothOrders('norms, frost and winters of different days do not collide', (
+      inOrder,
+    ) async {
+      await inOrder([
+        () => owner.send([
+          owner.op(OpEntity.hayConfig, farm.id, const {
+            'norms': {'cow@2026-12-01': 11, 'cow@2026-12-05': 12},
+            'frost': {'2026-12-01': 10, '2026-12-05': 20},
+            'winters': {'2026-11-01': 180},
+          }, at: _minutes(1)),
+        ]),
+        () => worker.send([
+          worker.op(OpEntity.hayConfig, farm.id, const {
+            'norms': {'cow@2026-12-05': 13},
+            'frost': {'2026-12-05': 0},
+            'winters': {'2026-11-01': 0, '2026-11-15': 150},
+          }, at: _minutes(2)),
+        ]),
+      ]);
+      final hay = (await owner.pullAll()).hayConfig!;
+      final first = CalendarDate(2026, 12, 1);
+      final fifth = CalendarDate(2026, 12, 5);
+      expect(hay.norms.changes, {
+        AnimalGroup.cow: {first: 11, fifth: 13},
+      });
+      expect(hay.frost, {first: 10, fifth: 0});
+      expect(hay.winters, {
+        CalendarDate(2026, 11, 1): 0,
+        CalendarDate(2026, 11, 15): 150,
+      });
+      expect(hay.fieldTs, {
+        'norms.cow@2026-12-01': _minutes(1),
+        'norms.cow@2026-12-05': _minutes(2),
+        'frost.2026-12-01': _minutes(1),
+        'frost.2026-12-05': _minutes(2),
+        'winters.2026-11-01': _minutes(2),
+        'winters.2026-11-15': _minutes(2),
       });
     });
 
@@ -949,12 +996,32 @@ void main() {
           {'stock_t': -1},
           {'stock_t': null},
           {'stock_date': '25.12.2026'},
-          {'feeding_from': true},
           {'bale_kg': 0},
           {'bale_kg': 2001},
           {'bale_kg': 250.5},
-          {'frost_percent': 101},
-          {'frost_percent': null},
+          {'winters': null},
+          {'winters': <String, num>{}},
+          {
+            'winters': {'2026-11': 180},
+          },
+          {
+            'winters': {'2026-11-01': 367},
+          },
+          {
+            'winters': {'2026-11-01': null},
+          },
+          {'frost': 20},
+          {'frost': <String, num>{}},
+          {
+            'frost': {'25.12.2026': 20},
+          },
+          {
+            'frost': {'2026-12-25': 101},
+          },
+          {
+            'frost': {'2026-12-25': 0.5},
+          },
+          {'norms': 5},
           {'norms': <String, num>{}},
           {
             'norms': {'cow': -1},
@@ -962,7 +1029,18 @@ void main() {
           {
             'norms': {'goat': 1},
           },
-          {'norms': 5},
+          {
+            'norms': {'cow@2026-12-25': null},
+          },
+          {
+            'norms': {'cow@': 1},
+          },
+          {
+            'norms': {'2026-12-25': 1},
+          },
+          {
+            'norms': {'cow@2026-12-25@2026-12-26': 1},
+          },
         ],
       ),
       (
@@ -1002,8 +1080,9 @@ void main() {
     );
   });
 
-  test('values that the contract allows and the database does not', () async {
+  test('values that the contract allows and the server does not', () async {
     final cow = await addCow();
+    final before = (await owner.pullAll()).hayConfig;
     final weighing = _weight(cow, 400);
     final results = await owner.push([
       owner.edit(cow, {'birth_date': '2026-02-30'}),
@@ -1011,12 +1090,23 @@ void main() {
       owner.op(OpEntity.weighings, newId(), {...weighing, 'kg': 0.01}),
       owner.op(OpEntity.weighings, newId(), {...weighing, 'kg_low': 401}),
       owner.op(OpEntity.hayConfig, farm.id, {'stock_t': 1e9}),
+      owner.op(OpEntity.hayConfig, farm.id, {
+        'winters': {'2026-02-30': 180},
+      }),
+      owner.op(OpEntity.hayConfig, farm.id, {
+        'frost': {'2026-13-01': 10},
+      }),
+      owner.op(OpEntity.hayConfig, farm.id, {
+        'norms': {'cow@2026-12-00': 10},
+      }),
       owner.edit(cow, {'notes': 'good'}, at: _minutes(1)),
     ]);
     expect(results.map((r) => r.error), [
-      for (var i = 0; i < 5; i++) OpErrorCode.invalid,
+      for (var i = 0; i < 8; i++) OpErrorCode.invalid,
       null,
     ]);
-    expect((await owner.animal(cow)).notes, 'good');
+    final after = await owner.pullAll();
+    expect(after.animals.single.notes, 'good');
+    expect(after.hayConfig, before);
   });
 }

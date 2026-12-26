@@ -1,8 +1,7 @@
-import '../../domain/hay.dart';
+import '../../domain/hay_changes.dart';
 import '../../domain/models/models.dart';
 import '../repositories/hay_repository.dart';
 import '../schema/app_database.dart';
-import 'herd_entries.dart';
 import 'local_store.dart';
 import 'rows.dart';
 
@@ -17,113 +16,48 @@ class LocalHayRepository implements HayRepository {
   Stream<HayConfig> watch() => _db.select(_db.hayConfigs).watchSingle();
 
   @override
-  Future<void> setDaysOnHay(int days) async {
-    RangeError.checkValueInInterval(days, 0, 366, 'days');
-    await _save((hay, _) => hay.copyWith(daysOnHay: days));
-  }
+  Future<void> setDaysOnHay(int days) =>
+      _save((hay, today) => hay.withDaysOnHay(days, today));
 
   @override
   Future<void> setFeedingFrom(CalendarDate? day) =>
-      _save((hay, _) => hay.copyWith(feedingFrom: day));
+      _save((hay, today) => hay.withFeedingFrom(day, today));
 
   @override
-  Future<void> setStock(double tonnes) async {
-    // The server keeps kilograms.
-    final stock = (_notNegative(tonnes) * 1000).round() / 1000;
-    await _save((hay, today) => hay.copyWith(stockT: stock, stockDate: today));
-  }
+  Future<void> setStock(double tonnes) =>
+      _save((hay, today) => hay.withStock(tonnes, today));
 
   @override
-  Future<void> setBaleKg(int? kg) async {
-    if (kg != null) RangeError.checkValueInInterval(kg, 1, 2000, 'kg');
-    await _save((hay, _) => hay.copyWith(baleKg: kg));
-  }
+  Future<void> setBaleKg(int? kg) => _save((hay, _) => hay.withBaleKg(kg));
 
   @override
-  Future<void> setNorm(AnimalGroup group, double kg) async {
-    _notNegative(kg);
-    await _save(
-      (hay, _) => hay.copyWith(
-        norms: HayNorms.fromJson({...hay.norms.toJson(), group.code: kg}),
-      ),
-    );
-  }
+  Future<void> setNorm(AnimalGroup group, double kg) =>
+      _save((hay, today) => hay.withNorm(group, kg, today));
 
   @override
-  Future<void> setFrostPercent(int percent) async {
-    RangeError.checkValueInInterval(percent, 0, 100, 'percent');
-    await _save((hay, _) => hay.copyWith(frostPercent: percent));
-  }
-
-  double _notNegative(double value) =>
-      value >= 0 && value.isFinite ? value : throw ArgumentError.value(value);
+  Future<void> setFrostPercent(int percent) =>
+      _save((hay, today) => hay.withFrostPercent(percent, today));
 
   /// Saves what [change] does, if anything.
   Future<void> _save(
     HayConfig Function(HayConfig hay, CalendarDate today) change,
   ) => _store.write((write) async {
-    final today = CalendarDate.onFarm(write.now);
-    var hay = await _db.select(_db.hayConfigs).getSingle();
-    final after = change(hay, today);
-    if (after == hay) return;
-    if (actsFromToday(hay, after, today)) {
-      hay = await _saveStockOfToday(write, hay, today);
-    }
-    await _saveFields(write, hay, change(hay, today));
-  });
-
-  Future<HayConfig> _saveStockOfToday(
-    LocalWrite write,
-    HayConfig hay,
-    CalendarDate today,
-  ) async {
-    if (eatenDays(hay, today) == null) return hay;
-    final farm = await _db.select(_db.farms).getSingle();
-    final after = withStockOfToday(
-      hay,
-      herd: await herdEntries(_db, withWeighings: false).get(),
-      left: await leftEntries(_db, withWeighings: false).get(),
-      settings: farm.settings,
-      today: today,
-    );
-    // Replaces only the stock from which it is counted, not one that was
-    // entered meanwhile on another phone.
-    final entered = hay.fieldTs['stock_date'];
-    return _saveFields(
-      write,
-      hay,
-      after,
-      at: entered?.add(const Duration(milliseconds: 1)),
-    );
-  }
-
-  /// Without [at] the time is that of [write].
-  Future<HayConfig> _saveFields(
-    LocalWrite write,
-    HayConfig before,
-    HayConfig after, {
-    DateTime? at,
-  }) async {
+    final before = await _db.select(_db.hayConfigs).getSingle();
+    final after = change(before, CalendarDate.onFarm(write.now));
     final json = after.toJson();
     final patch = changedFields(before.toJson(), json);
+    if (patch.isEmpty) return;
     // Always sent together: their values must win or lose at the same time.
     const stock = ['stock_t', 'stock_date'];
     if (stock.any(patch.containsKey)) {
       patch.addAll({for (final field in stock) field: json[field]});
     }
-    final norms = changedFields(before.norms.toJson(), after.norms.toJson());
-    if (norms.isNotEmpty) patch['norms'] = norms;
-    // Named as in `field_ts`: a norm is `norms.cow`.
-    final fields = [
-      ...patch.keys.where((field) => field != 'norms'),
-      for (final group in norms.keys) 'norms.$group',
-    ];
-    final time = at ?? write.timeFor(fields, before.fieldTs);
-    final saved = after.copyWith(
-      fieldTs: {...before.fieldTs, for (final field in fields) field: time},
-    );
-    await _db.update(_db.hayConfigs).replace(saved.toRow());
-    await write.queue(OpEntity.hayConfig, before.farmId, patch, at: time);
-    return saved;
-  }
+    final fields = fieldNames(patch);
+    final at = write.timeFor(fields, before.fieldTs);
+    final fieldTs = {...before.fieldTs, for (final field in fields) field: at};
+    await _db
+        .update(_db.hayConfigs)
+        .replace(after.copyWith(fieldTs: fieldTs).toRow());
+    await write.queue(OpEntity.hayConfig, before.farmId, patch, at: at);
+  });
 }

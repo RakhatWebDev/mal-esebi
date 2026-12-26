@@ -42,6 +42,20 @@ class FieldTsConverter extends TypeConverter<Map<String, DateTime>, String> {
   );
 }
 
+/// Stores numbers by day as a JSON object.
+class ByDayConverter extends TypeConverter<Map<CalendarDate, int>, String> {
+  const ByDayConverter();
+
+  static const _json = IntByDayConverter();
+
+  @override
+  Map<CalendarDate, int> fromSql(String fromDb) =>
+      _json.fromJson(jsonDecode(fromDb) as Map<String, dynamic>);
+
+  @override
+  String toSql(Map<CalendarDate, int> value) => jsonEncode(_json.toJson(value));
+}
+
 /// Stores texts as a JSON array.
 class TextListConverter extends TypeConverter<List<String>, String> {
   const TextListConverter();
