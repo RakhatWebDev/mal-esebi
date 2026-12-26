@@ -1,6 +1,6 @@
 SUPABASE_VERSION = 3.8.0
 
-.PHONY: setup gen lint test test-db build-web run-web
+.PHONY: setup gen lint test test-db test-server build-web run-web
 
 setup:
 	cd app && flutter pub get
@@ -24,6 +24,17 @@ test-db:
 	cd backend && npx -y supabase@$(SUPABASE_VERSION) db start
 	cd backend && npx -y supabase@$(SUPABASE_VERSION) db reset --local
 	cd backend && npx -y supabase@$(SUPABASE_VERSION) test db
+
+# Runs app/test/server/ with the whole local server, and leaves it running. When
+# only the database runs, `start` does not add the rest, hence `stop`.
+test-server:
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) stop
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) start \
+		-x realtime,studio,imgproxy,logflare,vector,supavisor,postgres-meta,mailpit
+	cd backend && npx -y supabase@$(SUPABASE_VERSION) db reset --local
+	cd app && env $$(cd ../backend && npx -y supabase@$(SUPABASE_VERSION) status -o env \
+		| grep -E '^(API_URL|PUBLISHABLE_KEY)=' | tr -d '"') \
+		flutter test --run-skipped -t server
 
 # Engine files are bundled so the app does not depend on Google servers.
 build-web:
