@@ -8,6 +8,12 @@ class RefusedChangesException implements Exception {
   final int count;
 }
 
+/// The server has the animals of this phone in another farm, as after a backup
+/// was opened on a new phone, and an animal cannot be in two.
+class HerdTakenException implements Exception {
+  const HerdTakenException();
+}
+
 /// Moves the farm of this phone to the server and decides who works on it.
 ///
 /// Everything here needs a network. Every method that asks the server throws
@@ -31,16 +37,17 @@ abstract interface class FarmMembership {
   /// Animals of a farm that is only on this phone move there too. If the phone
   /// was in another farm of the server, their animals leave the phone. Changes
   /// that the server refused are nowhere else and would be lost, so without
-  /// [forgetRefused] the phone stays in the previous farm then, and
-  /// [RefusedChangesException] is thrown.
+  /// [forgetRefused] it throws [RefusedChangesException] then. Can also throw
+  /// [HerdTakenException]. In both cases the person is not in the new farm.
   Future<Farm?> join(
     String code, {
     String? displayName,
     bool forgetRefused = false,
   });
 
-  /// Opens the farm of a lost phone. Null when the key is wrong. Never loses
-  /// refused changes: throws [RefusedChangesException], see [join].
+  /// Opens the farm of a lost phone: of several the one that is already here, or
+  /// else the last. Null when the key is wrong. Throws the same exceptions as
+  /// [join], and the key works again after them.
   Future<Farm?> restore(String key);
 
   /// Replaces the code for workers. Owner only.

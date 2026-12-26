@@ -1802,6 +1802,10 @@
   "@errorBackupNewer": {
     "description": "Копия с телефона, где приложение новее"
   },
+  "errorJoinOther": "Животные на этом телефоне уже записаны в другой ферме. Вступите по её коду или восстановите её по ключу.",
+  "@errorJoinOther": {
+    "description": "Instead of joining a farm when the server has the animals of this phone in another one"
+  },
   "errorRecoveryKey": "Ключ не подошёл. Проверьте, все ли знаки вписаны.",
   "@errorRecoveryKey": {
     "description": "Form error"

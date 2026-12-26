@@ -1,13 +1,14 @@
 -- Creating a farm, joining it by code and moving to another phone.
 begin;
-select plan(46);
+select plan(51);
 
 delete from public.farms;
 insert into auth.users (id) values
   ('00000000-0000-4000-8000-0000000000a0'),
   ('00000000-0000-4000-8000-0000000000b0'),
   ('00000000-0000-4000-8000-0000000000c0'),
-  ('00000000-0000-4000-8000-0000000000d0');
+  ('00000000-0000-4000-8000-0000000000d0'),
+  ('00000000-0000-4000-8000-0000000000e0');
 
 create function pg_temp.sign_in(who uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true),
@@ -73,6 +74,19 @@ select isnt_empty($$ select * from public.join_farm('АКМТХ7') $$, 'the code
 select isnt_empty($$ select * from public.join_farm('акм-тх7') $$, 'also in small ones and with a dash');
 select pg_temp.sign_in('00000000-0000-4000-8000-0000000000b0');
 
+-- A phone that would lose records in another farm
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000c0');
+select is(
+  (select id from public.join_farm((select value from saved where name = 'code'), null, '00000000-0000-7000-8000-0000000000f1')),
+  '00000000-0000-7000-8000-0000000000a1'::uuid, 'a phone that has to stay learns whose code it is'
+);
+select is_empty('select * from public.farms', 'and the person is not in that farm');
+select isnt_empty(
+  $$ select * from public.join_farm('AKMTX7', null, '00000000-0000-7000-8000-0000000000f1') $$, 'the code of the same farm is answered too'
+);
+select results_eq('select name from public.farms', $$ values ('Farm F') $$, 'and lets the person in');
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000b0');
+
 -- Members change only through the functions
 select throws_ok($$ update public.farm_members set role = 'owner' $$, '42501', null, 'a worker cannot become the owner');
 select throws_ok($$ insert into public.farm_members (farm_id, user_id, role) values ('00000000-0000-7000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c0', 'owner') $$, '42501', null, 'members cannot be added past the code');
@@ -117,6 +131,24 @@ select isnt_empty($$ select * from public.use_recovery_key((select value from sa
 select results_eq(
   $$ select user_id, role::text from public.farm_members where farm_id = '00000000-0000-7000-8000-0000000000a1' $$,
   $$ values ('00000000-0000-4000-8000-0000000000b0'::uuid, 'owner') $$, 'a worker with the key of the owner becomes the owner'
+);
+
+-- A lost phone that had changed farms, and a new one that is in a farm too
+reset role;
+insert into public.farms (id, name, join_code) values
+  ('00000000-0000-7000-8000-0000000000e1', 'First', 'FARM22'),
+  ('00000000-0000-7000-8000-0000000000e2', 'Last', 'FARM33'),
+  ('00000000-0000-7000-8000-0000000000e3', 'Of the new phone', 'FARM44');
+insert into public.farm_members (farm_id, user_id, role, created_at) values
+  ('00000000-0000-7000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e0', 'worker', now() - interval '2 days'),
+  ('00000000-0000-7000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000e0', 'worker', now() - interval '1 day'),
+  ('00000000-0000-7000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000c0', 'worker', now());
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000e0');
+insert into saved values ('key of two farms', public.create_recovery_key());
+select pg_temp.sign_in('00000000-0000-4000-8000-0000000000c0');
+select results_eq(
+  $$ select name from public.use_recovery_key((select value from saved where name = 'key of two farms')) $$,
+  $$ values ('Last'), ('First') $$, 'the farm that the lost phone was in last comes first'
 );
 
 -- Removing a member

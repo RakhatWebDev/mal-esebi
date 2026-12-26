@@ -2,6 +2,7 @@
 library;
 
 import 'package:app/app.dart';
+import 'package:app/data/fakes/fake_farm.dart';
 import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:flutter/widgets.dart';
@@ -67,6 +68,21 @@ void main() {
       await expectLater(
         find.byType(MalEsebiApp),
         matchesGoldenFile('goldens/start_$language.png'),
+      );
+    });
+
+    testWidgets('the code of a farm that cannot be joined in $language', (
+      tester,
+    ) async {
+      final l10n = texts(language);
+      final farm = await pumpApp(tester, language: language, firstStart: true);
+      farm.membership.isHerdTaken = true;
+      await pressText(tester, l10n.startJoin);
+      await type(tester, l10n.fieldJoinCode, FakeFarmMembership.code);
+      await pressText(tester, l10n.joinSubmit);
+      await expectLater(
+        find.byType(MalEsebiApp),
+        matchesGoldenFile('goldens/join_$language.png'),
       );
     });
   }
