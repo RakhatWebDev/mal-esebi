@@ -26,7 +26,7 @@ QueryExecutor openConnection() => DatabaseConnection.delayed(
 );
 
 /// Opens the herd with a new worker.
-Future<(DatabaseConnection, HerdLink)> _open() async {
+Future<(DatabaseConnection, HerdLink)> _open({Duration? limit}) async {
   await _untilSeen();
 
   // Drift asks a shared worker first and waits for its answer without an end.
@@ -39,7 +39,7 @@ Future<(DatabaseConnection, HerdLink)> _open() async {
       .then((opened) => opened ?? false)
       // A browser that blocks storage throws here.
       .catchError((_) => false);
-  final link = HerdLink(_program.take());
+  final link = HerdLink(_program.take(), limit: limit);
   final connection = await link.keep(() async {
     final (probe, storage) = await findStorage(
       () => WasmDatabase.probe(
@@ -97,6 +97,9 @@ class _EndsFailedTransactions extends QueryInterceptor {
 /// When the link to the herd is lost, the herd is opened again, and what a person
 /// has typed stays on the screen.
 class _Herd extends QueryExecutor {
+  /// To open the herd again takes a second or two.
+  static const _limit = Duration(seconds: 15);
+
   _Herd(this._executor, this._link) {
     // Whoever still waits for an answer has to know that it will not come.
     _visibilityChange.forTarget(document).listen((_) {
@@ -131,18 +134,12 @@ class _Herd extends QueryExecutor {
       _link.close();
       // Everybody who waits for an answer gets an error.
       _executor.close().ignore();
-      final (connection, link) = await _open();
+      final (connection, link) = await _open(limit: _limit);
       _executor = connection.executor;
       _link = link;
       _isOpen = false;
     }
-    try {
-      _isOpen = _isOpen || await _executor.ensureOpen(_user);
-    } catch (_) {
-      // The worker would say the same for ever, so the next try gets another one.
-      _link.close();
-      rethrow;
-    }
+    _isOpen = _isOpen || await _link.answer(_executor.ensureOpen(_user));
   }
 
   @override

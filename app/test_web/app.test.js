@@ -261,11 +261,22 @@ const canLoseFiles = (missing) => {
     for (const worker of workers) terminate.call(worker);
     for (const one of [...folders, ...ports]) lost.add(one);
   };
+  /** The files are lost just before the first message with `window.loseAt` in it. */
+  const loseInTime = (message) => {
+    if (!window.loseAt || !JSON.stringify(message).includes(loseAt)) return;
+    delete window.loseAt;
+    loseFiles();
+  };
 
   window.Worker = class extends Worker {
     constructor(...args) {
       super(...args);
       workers.add(this);
+    }
+
+    postMessage(...args) {
+      loseInTime(args[0]);
+      super.postMessage(...args);
     }
 
     terminate() {
@@ -303,10 +314,7 @@ const canLoseFiles = (missing) => {
   };
   MessagePort.prototype.postMessage = function (...args) {
     if (ports.has(this)) onMessage();
-    if (window.loseAt && JSON.stringify(args[0]).includes(loseAt)) {
-      delete window.loseAt;
-      loseFiles();
-    }
+    loseInTime(args[0]);
     postMessage.apply(this, args);
   };
 };
@@ -422,6 +430,32 @@ test('the herd is opened again without a network and without the service worker'
 
   await addExamples(page);
   await allExamples(page).waitFor();
+  assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
+});
+
+test('the herd is opened again when it was lost while it was being opened', async (t) => {
+  const {open} = await start(t);
+  const page = await open(canLoseFiles);
+  await button(page, texts.emptyAddExamples).waitFor();
+  await page.evaluate(() => {
+    window.isSame = true;
+    // The app waits longer, but not in this test.
+    const {setTimeout} = window;
+    window.setTimeout = (run, ms, ...args) => setTimeout(run, ms > 10000 ? 1000 : ms, ...args);
+  });
+  // The worker is asked about the files first, then it opens the herd.
+  for (const message of ['RequestCompatibilityCheck', '[0,{"i":0,']) {
+    await page.evaluate((message) => {
+      loseFiles();
+      window.loseAt = message;
+    }, message);
+    await button(page, texts.emptyAddExamples).click();
+    await page.getByText(texts.errorUnknown).first().waitFor();
+    assert.ok(await page.evaluate(() => !window.loseAt), `lost at ${message}`);
+    await page.getByText(texts.errorUnknown).first().waitFor({state: 'detached'});
+  }
+
+  await addExamples(page);
   assert.ok(await page.evaluate(() => window.isSame), 'the page must stay');
 });
 

@@ -18,9 +18,14 @@ import 'herd_program_web.dart';
 /// https://bugs.webkit.org/show_bug.cgi?id=327470 and
 /// https://bugs.webkit.org/show_bug.cgi?id=319881
 class HerdLink {
-  HerdLink(this.program);
+  HerdLink(this.program, {this.limit});
 
   final ProgramAddress program;
+
+  /// How long to wait for an [answer]. When everything is lost while the herd is
+  /// being opened, no answer comes at all.
+  final Duration? limit;
+
   final _workers = <Worker>[];
   final _channels = <MessageChannel>[];
   FileSystemDirectoryHandle? _root;
@@ -42,13 +47,22 @@ class HerdLink {
       (made, _) => _channels.add(made as MessageChannel),
     );
     try {
-      return await open();
-    } catch (_) {
-      close();
-      rethrow;
+      return await answer(open());
     } finally {
       globalContext['Worker'] = worker;
       globalContext['MessageChannel'] = channel;
+    }
+  }
+
+  /// Waits for [question]. When it fails, everything is closed: the worker would
+  /// say the same for ever.
+  Future<T> answer<T>(Future<T> question) async {
+    try {
+      final limit = this.limit;
+      return await (limit == null ? question : question.timeout(limit));
+    } catch (_) {
+      close();
+      rethrow;
     }
   }
 
