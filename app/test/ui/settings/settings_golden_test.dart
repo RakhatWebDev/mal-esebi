@@ -7,12 +7,19 @@ import 'package:app/data/services/sync_service.dart';
 import 'package:app/domain/models/models.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../form_actions.dart';
 import '../pump_app.dart';
 import '../sample_farm.dart';
 
 void main() {
+  setUp(
+    () => SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty(),
+  );
+
   for (final language in ['ru', 'kk']) {
     testWidgets('settings in $language', (tester) async {
       final farm = await sampleFarm();
@@ -33,7 +40,7 @@ void main() {
         tester,
         language: language,
         farm: farm,
-        size: const Size(393, 1700),
+        size: const Size(393, 2560),
       );
       await press(tester, find.byTooltip(texts(language).settingsTitle));
       await expectLater(

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:app/data/export/farm_backup.dart';
 import 'package:app/data/remote/auth_client.dart';
 import 'package:app/data/schema/app_database.dart';
 import 'package:app/start.dart';
@@ -56,6 +58,15 @@ class Phone {
     'all changes are on the server',
     () async => (await _db.select(_db.ops).get()).isEmpty,
   );
+
+  /// The file that the settings of this phone save as a copy of the farm.
+  Future<Uint8List> copy() => FarmBackup(_db).make();
+
+  /// Opens a file from [copy] in the place of the farm on this phone.
+  Future<void> openCopy(Uint8List file) {
+    final backup = FarmBackup(_db);
+    return backup.restore(backup.read(file));
+  }
 
   Future<void> dispose() async {
     // The database never closes while an app on the screen reads from it.
