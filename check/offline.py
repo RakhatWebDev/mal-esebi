@@ -84,7 +84,8 @@ def start():
     network(True)
     simctl("openurl", UDID, f"http://localhost:{PORT}/?n={NAME}")
     ready(240)
-    js("await navigator.serviceWorker.ready; return 1")
+    if not has_service_worker(300):
+        sys.exit("The files are not saved, there is nothing to check.")
     if is_there(EXAMPLES, 5):
         add_or_delete("0 at first")
 

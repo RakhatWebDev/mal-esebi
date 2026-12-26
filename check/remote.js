@@ -19,3 +19,29 @@ window.toServer = ({ log, state }) => { fetch(log ? '/log' : '/state', { method:
     await pause(150);
   }
 })();
+// What becomes of the service worker.
+(() => {
+  const me = 'page-' + Math.random().toString(36).slice(2, 5);
+  const tell = (...all) => window.toServer({ log: `${me} ${all.join(' ')}` });
+  const watch = (worker) => {
+    if (!worker) return;
+    tell('service worker is', worker.state);
+    worker.addEventListener('statechange', () => tell('service worker is', worker.state));
+    worker.addEventListener('error', (e) => tell('service worker ERROR', e.message));
+  };
+  const { register } = ServiceWorkerContainer.prototype;
+  ServiceWorkerContainer.prototype.register = async function (...args) {
+    try {
+      const registration = await register.apply(this, args);
+      watch(registration.installing ?? registration.waiting ?? registration.active);
+      registration.addEventListener('updatefound', () => watch(registration.installing));
+      return registration;
+    } catch (e) { tell('service worker is not registered:', e); throw e; }
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => tell('has another service worker'));
+  tell('loaded', navigator.serviceWorker.controller ? 'with a service worker' : 'WITHOUT a service worker');
+  window.states = async () => {
+    const r = await navigator.serviceWorker.getRegistration();
+    return `installing ${r?.installing?.state}, waiting ${r?.waiting?.state}, active ${r?.active?.state}, controller ${navigator.serviceWorker.controller?.state}, caches ${await caches.keys()}, files ${(await (await caches.open('app')).keys()).length}`;
+  };
+})();

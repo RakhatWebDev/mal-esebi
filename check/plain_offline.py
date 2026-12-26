@@ -25,7 +25,8 @@ for name in ("index.html", "w.js", "a.txt"):
 files = {name: "sha256-" + base64.b64encode(hashlib.sha256((site / name).read_bytes()).digest()).decode() for name in ("index.html", "w.js", "a.txt")}
 worker = (HERE.parent / "app/web/service_worker.js").read_text()
 assert "const files = {};" in worker
-(site / "service_worker.js").write_text(watched_site.telling(worker.replace("const files = {};", f"const files = {json.dumps(files)};")))
+original = worker.replace("const files = {};", f"const files = {json.dumps(files)};")
+(site / "service_worker.js").write_text(watched_site.telling(original))
 server = watched_site.Server(("127.0.0.1", PORT), functools.partial(Handler, directory=str(site)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -72,9 +73,16 @@ def load_again(title, by="reload"):
 
 def main():
     simctl("openurl", UDID, f"http://localhost:{PORT}/")
-    if js("await navigator.serviceWorker.ready; return window.id", 200) == "NO ANSWER":
+    if js("return window.id", 200) == "NO ANSWER":
         remote.shot("did-not-open")
         return tell("the page did not open")
+    if not remote.has_service_worker(100):
+        # Is it because of what the check has added to it?
+        (site / "service_worker.js").write_text(original)
+        tell("the one of the app:", js("""for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+            await navigator.serviceWorker.register('service_worker.js?original'); return 1"""))
+        if not remote.has_service_worker(60):
+            return
     load_again("1 with a network")
     look("1 with a network")
     network(False)

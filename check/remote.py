@@ -114,6 +114,17 @@ def is_there(label, seconds=20):
     return False
 
 
+def has_service_worker(limit):
+    """From the second time the page has its files without a network."""
+    began = time.time()
+    if js("await navigator.serviceWorker.ready; return 1", limit) == 1:
+        tell(f"the service worker is ready after {time.time() - began:.0f} s:", js("return await window.states()"))
+        return True
+    tell(f"NO SERVICE WORKER after {limit} s:", js("return await window.states()"))
+    shot("no-service-worker")
+    return False
+
+
 def locks():
     tell("locks", json.dumps(js("""const q = await navigator.locks.query();
         const short = (l) => l.map((x) => x.name.slice(0, 18) + ' ' + x.clientId.slice(-6));

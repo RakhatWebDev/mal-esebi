@@ -52,7 +52,13 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" | tail -1
-          xcrun simctl list devices booted
+          xcrun simctl list devices booted | grep Booted
+          for i in $(seq 1 20); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 40 ]; then break; fi
+            sleep 10
+          done
       - name: A small page
         if: matrix.part == 'plain'
         run: python3 -u check/plain_offline.py "$UDID" 8125 || echo "== the check itself failed"
