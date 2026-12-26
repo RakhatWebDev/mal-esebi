@@ -1,6 +1,7 @@
 SUPABASE_VERSION = 3.8.0
+DENO_VERSION = 2.9.10
 
-.PHONY: setup gen lint test test-db test-server build-web test-web run-web
+.PHONY: setup gen lint lint-functions test test-db test-server build-web test-web run-web
 
 setup:
 	cd app && flutter pub get
@@ -14,6 +15,16 @@ gen:
 lint:
 	cd app && dart format --output=none --set-exit-if-changed lib test && flutter analyze
 	cd ml && uv run ruff check . && uv run ruff format --check .
+	$(MAKE) lint-functions
+
+# The functions of the server, backend/supabase/functions/.
+lint-functions:
+	cd backend/supabase/functions && npx -y deno@$(DENO_VERSION) fmt --check
+	cd backend/supabase/functions && npx -y deno@$(DENO_VERSION) lint
+	cd backend/supabase/functions && for name in sync_push sync_pull; do \
+		npx -y deno@$(DENO_VERSION) check --no-lock --config $$name/deno.json $$name/index.ts \
+			|| exit 1; \
+	done
 
 test:
 	cd app && flutter test
@@ -34,7 +45,7 @@ test-server:
 	cd backend && npx -y supabase@$(SUPABASE_VERSION) db reset --local
 	cd app && env $$(cd ../backend && npx -y supabase@$(SUPABASE_VERSION) status -o env \
 		| grep -E '^(API_URL|PUBLISHABLE_KEY)=' | tr -d '"') \
-		flutter test --run-skipped -t server
+		flutter test --run-skipped test/server
 
 # Engine files are bundled so the app does not depend on Google servers.
 build-web:
